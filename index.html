@@ -38,7 +38,46 @@
       background: var(--bg);
       color: var(--text);
       overflow: hidden;
-      overscroll-behavior: none;
+      overscroll-behavior-x: none;
+    }
+
+    /* PULL-TO-REFRESH INDICATOR */
+    .ptr-indicator {
+      position: fixed;
+      top: 0;
+      left: 50%;
+      transform: translate3d(-50%, -56px, 0);
+      background: #0d0d10;
+      border: 1px solid var(--border);
+      border-radius: 99px;
+      padding: 7px 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--muted);
+      z-index: 95;
+      pointer-events: none;
+      opacity: 0;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.75);
+    }
+    .ptr-indicator.ready {
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+    .ptr-spinner {
+      width: 14px;
+      height: 14px;
+      border: 1.5px solid currentColor;
+      border-top-color: transparent;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .ptr-indicator.refreshing .ptr-spinner {
+      animation: ptrSpin 0.7s linear infinite;
+    }
+    @keyframes ptrSpin {
+      to { transform: rotate(360deg); }
     }
 
     /* LAUNCHER HORIZONTAL CAROUSEL SHELL */
@@ -642,6 +681,12 @@
 </head>
 <body>
 
+<!-- PULL-TO-REFRESH BAR -->
+<div class="ptr-indicator" id="ptrIndicator">
+  <span class="ptr-spinner" id="ptrSpinner"></span>
+  <span id="ptrText">Yenilemek için çek</span>
+</div>
+
 <div class="viewport-shell" id="viewportShell">
   <div class="carousel-track" id="carouselTrack"></div>
 </div>
@@ -666,11 +711,12 @@
     <div class="font-pills" id="fontPicker"></div>
   </div>
   <div>
-    <div class="drawer-section-lbl">Obsidian & Yedek</div>
+    <div class="drawer-section-lbl">Obsidian, Yedek & Sistem</div>
     <button class="drawer-item" onclick="exportObsidianVault(); closeDrawer();">Obsidian (memento.md) Aktar</button>
     <button class="drawer-item" onclick="exportICS(); closeDrawer();">Takvim (.ics) Dışa Aktar</button>
     <button class="drawer-item" onclick="exportJSON(); closeDrawer();">JSON Yedek İndir</button>
     <button class="drawer-item" onclick="document.getElementById('jsonFile').click(); closeDrawer();">JSON Yedek Yükle</button>
+    <button class="drawer-item" style="color:var(--gold);" onclick="closeDrawer(); forceAppUpdate();">↻ Uygulamayı Güncelle</button>
     <input type="file" id="jsonFile" accept=".json" style="display:none" onchange="importJSON(event)" />
   </div>
 </aside>
@@ -832,6 +878,34 @@
 
   const NO_AUTOFILL = `autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other" readonly ontouchstart="this.removeAttribute('readonly')" onmousedown="this.removeAttribute('readonly')" onfocus="this.removeAttribute('readonly')"`;
 
+  /* ==================== HARD UPDATE & CACHE CLEAR ==================== */
+  async function forceAppUpdate() {
+    const ptr = document.getElementById('ptrIndicator');
+    const ptrText = document.getElementById('ptrText');
+    if (ptr) {
+      ptr.classList.add('ready', 'refreshing');
+      ptr.style.transition = 'transform 0.2s ease, opacity 0.2s ease';
+      ptr.style.transform = 'translate3d(-50%, 16px, 0)';
+      ptr.style.opacity = '1';
+    }
+    if (ptrText) ptrText.textContent = 'Güncelleniyor...';
+
+    try {
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map(k => caches.delete(k)));
+      }
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map(r => r.update()));
+      }
+    } catch (e) {}
+
+    setTimeout(() => {
+      window.location.reload();
+    }, 320);
+  }
+
   function applyFont(fontId) {
     state.fontId = fontId;
     const f = FONTS.find(x => x.id === fontId) || FONTS[0];
@@ -965,21 +1039,18 @@
   }
 
   function detectAndLearnContext(raw) {
-    // Strip conversational fillers
     let cleaned = raw
       .replace(/[,!.?]+$/g, '')
       .replace(/\b(bu arada|aslında|zaten|biliyorsun|var ya|haberin olsun|not et|bilgin olsun|unutma|dediğim)\b/gi, ' ')
       .replace(/\s+/g, ' ')
       .trim();
 
-    // Pattern: "<Entity> (de/da) (benim/bizim/bir/yeni) <Concept>(dir/tir/dur/tür)"
     const m = cleaned.match(/^([A-Za-zÇĞİÖŞÜçğıöşü0-9\-_'.]+(?:\s+[A-Za-zÇĞİÖŞÜçğıöşü0-9\-_'.]+)?)\s+(?:de\s+|da\s+)?(?:benim\s+|bizim\s+|bir\s+|yeni\s+|eski\s+)?([a-zçğıöşü\s]+?)(?:dir|tir|dur|tür|dır|tır|du|tü|dı|tı)?$/i);
     if (!m) return null;
 
     const candidateEntity = m[1].trim();
     const candidateConcept = m[2].trim();
 
-    // Avoid treating verbs/pronouns as entity names
     const blockedEntities = new Set(['ben', 'sen', 'o', 'bu', 'şu', 'biz', 'siz', 'onlar', 'bugün', 'yarın', 'dün', 'şimdi', 'az önce']);
     if (blockedEntities.has(candidateEntity.toLowerCase())) return null;
 
@@ -1045,7 +1116,7 @@
   }
 
   function focusCapture(e) {
-    if (carouselDragging) return;
+    if (carouselDragging || isPullingDown) return;
     if (e) e.preventDefault();
     const el = document.getElementById('captureInput');
     if (!el) return;
@@ -1119,7 +1190,7 @@
     }
   }
 
-  /* ==================== CLASSIFIER (LEARNED ENTITIES + TURKISH SUFFIX ENGINE) ==================== */
+  /* ==================== CLASSIFIER ==================== */
   function hasWord(text, stems) {
     const pattern = new RegExp(`(?<![a-zçğıöşü])(${stems.join('|')})`, 'i');
     return pattern.test(text);
@@ -1136,7 +1207,6 @@
     const timeMatch = raw.match(/\b([01]?\d|2[0-3]):[0-5]\d\b/);
     const timeSlot = timeMatch ? timeMatch[0] : '';
 
-    // 1. CHECK LEARNED ENTITIES FIRST (e.g., "Leyla" -> Kedi)
     const sortedEntities = [...state.learnedEntities].sort((a, b) => b.key.length - a.key.length);
     for (const ent of sortedEntities) {
       const rx = new RegExp(`(?<![a-zçğıöşü])${escRx(ent.key)}(?:'?[a-zçğıöşü]*)?(?![a-zçğıöşü])`, 'i');
@@ -1153,7 +1223,6 @@
       }
     }
 
-    // 2. IMPULSE BRAKE (24h)
     const isThinkingToBuy = hasWord(t, ['almayı düşünüyorum', 'alsam mı', 'alınır mı', 'alacağım', 'sipariş versem', 'bakıyorum', 'kararsız']);
     if (isThinkingToBuy) {
       return {
@@ -1166,7 +1235,6 @@
       };
     }
 
-    // 3. DOMAIN RULES
     if (hasWord(t, ['şınav', 'squat', 'row', 'plank', 'antrenman', 'spor', 'set', 'tekrar', 'idman', 'koşu', 'yürüyüş', 'kas', 'omuz', 'göğüs', 'sırt', 'bacak'])) {
       return { hub: 'beden', folder: 'workout', tag: '#spor', amount, timeSlot };
     }
@@ -1308,7 +1376,6 @@
     el.value = '';
     updateCaptureUI();
 
-    // 1. Check if the user is teaching context (e.g., "Leyla kedim bu arada")
     const taught = detectAndLearnContext(fullText);
     if (taught) {
       const hubObj = HUBS.find(h => h.id === taught.rule.hub);
@@ -1319,7 +1386,6 @@
       return;
     }
 
-    // 2. Normal entry classification
     const route = classifyInput(fullText);
     const hubObj = HUBS.find(h => h.id === route.hub);
     const folderObj = hubObj.folders.find(f => f.id === route.folder);
@@ -1351,19 +1417,53 @@
     showWhisper(`↳ <span>${hubObj.name}</span> · ${folderObj.name}${learnedTag}${linkText}`);
   }
 
-  /* ==================== LAUNCHER CAROUSEL PHYSICS (1:1 FINGER TRACKING + SPRING SNAP) ==================== */
+  /* ==================== LAUNCHER CAROUSEL + PULL-TO-REFRESH PHYSICS ==================== */
   let touchStartX = 0;
   let touchStartY = 0;
   let touchStartTime = 0;
-  let gestureLock = null; // 'horizontal' | 'vertical' | 'subscroll'
+  let startedAtTop = false;
+  let gestureLock = null; // 'horizontal' | 'pullrefresh' | 'vertical' | 'subscroll'
   let carouselDragging = false;
+  let isPullingDown = false;
   let lastDragDx = 0;
+  let lastPullDist = 0;
 
   function applyTrackTransform(idx, dxPx, animated) {
     const track = document.getElementById('carouselTrack');
     if (!track) return;
     track.style.transition = animated ? 'transform 0.34s cubic-bezier(0.22, 1, 0.36, 1)' : 'none';
     track.style.transform = `translate3d(calc(${-idx * 100}vw + ${dxPx}px), 0, 0)`;
+  }
+
+  function updatePtrUI(dist) {
+    const ptr = document.getElementById('ptrIndicator');
+    const ptrText = document.getElementById('ptrText');
+    const ptrSpinner = document.getElementById('ptrSpinner');
+    if (!ptr) return;
+
+    const y = -56 + dist;
+    const progress = Math.min(1, dist / 68);
+    ptr.style.transition = 'none';
+    ptr.style.transform = `translate3d(-50%, ${y}px, 0)`;
+    ptr.style.opacity = String(progress);
+    if (ptrSpinner) ptrSpinner.style.transform = `rotate(${dist * 4}deg)`;
+
+    if (dist >= 68) {
+      ptr.classList.add('ready');
+      if (ptrText) ptrText.textContent = 'Bırak ve güncelle';
+    } else {
+      ptr.classList.remove('ready');
+      if (ptrText) ptrText.textContent = 'Yenilemek için çek';
+    }
+  }
+
+  function resetPtrUI() {
+    const ptr = document.getElementById('ptrIndicator');
+    if (!ptr) return;
+    ptr.classList.remove('ready', 'refreshing');
+    ptr.style.transition = 'transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease';
+    ptr.style.transform = 'translate3d(-50%, -56px, 0)';
+    ptr.style.opacity = '0';
   }
 
   function updateDotsDOM() {
@@ -1392,7 +1492,17 @@
     touchStartY = t.clientY;
     touchStartTime = Date.now();
     lastDragDx = 0;
+    lastPullDist = 0;
     carouselDragging = false;
+    isPullingDown = false;
+
+    if (screenIndex === 0) {
+      startedAtTop = true;
+    } else {
+      const hub = HUBS[screenIndex - 1];
+      const slideEl = document.getElementById(`hubSlide-${hub.id}`);
+      startedAtTop = !slideEl || slideEl.scrollTop <= 1;
+    }
 
     const subBar = e.target.closest('.subfolder-bar');
     if (subBar && subBar.scrollWidth > subBar.clientWidth) {
@@ -1418,6 +1528,9 @@
         if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
           document.activeElement.blur();
         }
+      } else if (dy > 0 && startedAtTop) {
+        gestureLock = 'pullrefresh';
+        isPullingDown = true;
       } else {
         gestureLock = 'vertical';
       }
@@ -1431,6 +1544,10 @@
       }
       lastDragDx = effectiveDx;
       applyTrackTransform(screenIndex, effectiveDx, false);
+    } else if (gestureLock === 'pullrefresh') {
+      e.preventDefault();
+      lastPullDist = Math.max(0, Math.min(115, dy * 0.5));
+      updatePtrUI(lastPullDist);
     } else if (gestureLock === 'vertical') {
       if (screenIndex === 0) {
         e.preventDefault();
@@ -1438,7 +1555,7 @@
     }
   }, { passive: false });
 
-  function finishCarouselTouch() {
+  function finishTouchGestures() {
     if (gestureLock === 'horizontal') {
       const elapsed = Math.max(1, Date.now() - touchStartTime);
       const velocity = lastDragDx / elapsed;
@@ -1452,14 +1569,25 @@
         nextIdx = Math.max(0, screenIndex - 1);
       }
       goToScreen(nextIdx, true);
+    } else if (gestureLock === 'pullrefresh') {
+      if (lastPullDist >= 68) {
+        forceAppUpdate();
+      } else {
+        resetPtrUI();
+      }
     }
+
     gestureLock = null;
     lastDragDx = 0;
-    setTimeout(() => { carouselDragging = false; }, 40);
+    lastPullDist = 0;
+    setTimeout(() => {
+      carouselDragging = false;
+      isPullingDown = false;
+    }, 45);
   }
 
-  shellEl.addEventListener('touchend', finishCarouselTouch, { passive: true });
-  shellEl.addEventListener('touchcancel', finishCarouselTouch, { passive: true });
+  shellEl.addEventListener('touchend', finishTouchGestures, { passive: true });
+  shellEl.addEventListener('touchcancel', finishTouchGestures, { passive: true });
 
   function selectSubfolder(hubId, folderId) {
     hubActiveFolders[hubId] = folderId;
