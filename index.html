@@ -8,6 +8,9 @@
   <link rel="icon" href="icon.png" type="image/png" />
   <link rel="apple-touch-icon" href="icon.png" />
   <meta name="theme-color" content="#000000" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=Nunito:wght@400;500;600;700&family=Outfit:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
       --bg: #000000;
@@ -15,17 +18,15 @@
       --surface-2: #121215;
       --border: #1e1e22;
       --text: #e6e4df;
-      --muted: #686661;
+      --muted: #6e6c66;
       --gold: #b89858;
-      --green: #388e5a;
-      --amber: #b38b2d;
-      --red: #a84242;
+      --font-main: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     }
     * {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      font-family: var(--font-main);
       -webkit-tap-highlight-color: transparent;
     }
     html, body {
@@ -62,9 +63,10 @@
       outline: none;
       color: var(--text);
       font-size: 21px;
-      line-height: 1.55;
+      font-weight: 400;
+      line-height: 1.6;
       resize: none;
-      min-height: 110px;
+      min-height: 115px;
       caret-color: var(--gold);
     }
     .capture-input::placeholder {
@@ -75,22 +77,20 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      min-height: 28px;
+      min-height: 30px;
     }
     .whisper-status {
       font-size: 12px;
       color: var(--muted);
-      transition: opacity 0.4s ease;
+      transition: opacity 0.35s ease;
     }
-    .whisper-status span {
-      color: var(--gold);
-    }
+    .whisper-status span { color: var(--gold); }
     .send-minimal {
       background: transparent;
       border: 1px solid var(--border);
       color: var(--text);
       padding: 6px 14px;
-      border-radius: 6px;
+      border-radius: 10px;
       font-size: 13px;
       cursor: pointer;
       opacity: 0;
@@ -106,7 +106,7 @@
       color: var(--gold);
     }
 
-    /* SUBTLE PAGE DOTS AT BOTTOM */
+    /* PAGE DOTS */
     .dots-bar {
       position: fixed;
       bottom: 14px;
@@ -126,22 +126,22 @@
       transition: all 0.2s ease;
     }
     .dot.active {
-      width: 12px;
+      width: 14px;
       border-radius: 99px;
-      background: #554c38;
+      background: #61563e;
     }
 
     /* HUB PAGES (SCREENS 1..7) */
     .hub-screen {
       min-height: 100vh;
-      padding-bottom: 52px;
+      padding-bottom: 54px;
       background: #000000;
     }
     .hub-topbar {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 16px 18px;
+      padding: 15px 18px;
       border-bottom: 1px solid var(--border);
       position: sticky;
       top: 0;
@@ -157,14 +157,13 @@
       background: transparent;
       border: none;
       color: var(--muted);
-      font-size: 18px;
+      font-size: 20px;
       cursor: pointer;
       padding: 2px 6px;
     }
     .hub-name {
-      font-size: 15px;
+      font-size: 15.5px;
       font-weight: 600;
-      letter-spacing: 0.4px;
       color: var(--text);
     }
     .hub-step {
@@ -185,13 +184,14 @@
       width: 18px;
       height: 1.5px;
       background: var(--text);
+      border-radius: 2px;
     }
 
     /* HAMBURGER DRAWER */
     .drawer-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.78);
+      background: rgba(0, 0, 0, 0.8);
       z-index: 80;
       display: none;
     }
@@ -201,16 +201,17 @@
       top: 0;
       right: 0;
       bottom: 0;
-      width: 265px;
+      width: 275px;
       background: #08080a;
       border-left: 1px solid var(--border);
-      padding: 20px 16px;
+      padding: 18px 14px;
       z-index: 90;
       transform: translateX(100%);
       transition: transform 0.22s ease;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
+      overflow-y: auto;
     }
     .drawer-panel.open { transform: translateX(0); }
     .drawer-section-lbl {
@@ -226,8 +227,8 @@
       border: none;
       color: var(--text);
       text-align: left;
-      padding: 9px 10px;
-      border-radius: 6px;
+      padding: 8px 10px;
+      border-radius: 8px;
       font-size: 13px;
       cursor: pointer;
       display: flex;
@@ -236,6 +237,25 @@
     }
     .drawer-item:hover, .drawer-item.active {
       background: var(--surface-2);
+      color: var(--gold);
+    }
+    .font-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      padding: 4px 8px;
+    }
+    .font-chip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 4px 8px;
+      border-radius: 8px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .font-chip.active {
+      border-color: var(--gold);
       color: var(--gold);
     }
 
@@ -260,8 +280,8 @@
       background: var(--surface);
       border: 1px solid var(--border);
       color: var(--muted);
-      padding: 6px 12px;
-      border-radius: 6px;
+      padding: 7px 13px;
+      border-radius: 10px;
       font-size: 12px;
       white-space: nowrap;
       cursor: pointer;
@@ -275,7 +295,7 @@
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 8px;
+      border-radius: 12px;
       padding: 14px;
       margin-bottom: 14px;
     }
@@ -305,8 +325,8 @@
       background: #000000;
       border: 1px solid var(--border);
       color: var(--text);
-      padding: 8px 10px;
-      border-radius: 6px;
+      padding: 9px 11px;
+      border-radius: 9px;
       font-size: 13px;
       outline: none;
       width: 100%;
@@ -319,7 +339,7 @@
       border: 1px solid var(--border);
       color: var(--text);
       padding: 7px 12px;
-      border-radius: 6px;
+      border-radius: 9px;
       font-size: 12px;
       cursor: pointer;
     }
@@ -329,18 +349,18 @@
       border-color: var(--gold);
       color: var(--gold);
     }
-    button.btn-xs { padding: 4px 8px; font-size: 11px; }
+    button.btn-xs { padding: 4px 9px; font-size: 11px; border-radius: 7px; }
 
     /* TIMERS & BARS */
     .clock-box {
       font-size: 38px;
-      font-weight: 700;
+      font-weight: 600;
       font-variant-numeric: tabular-nums;
       letter-spacing: 2px;
       text-align: center;
       padding: 14px;
       border: 1px solid var(--border);
-      border-radius: 6px;
+      border-radius: 10px;
       margin: 10px 0;
       color: var(--text);
     }
@@ -367,22 +387,22 @@
     .item-row {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 12px;
+      border-radius: 12px;
+      padding: 13px;
       display: flex;
       flex-direction: column;
       gap: 8px;
     }
     .item-row.done { opacity: 0.45; }
     .item-row.done .item-t { text-decoration: line-through; }
-    .item-t { font-size: 13.5px; font-weight: 600; color: var(--text); }
+    .item-t { font-size: 13.5px; font-weight: 600; color: var(--text); line-height: 1.4; }
     .item-n { font-size: 12px; color: var(--muted); line-height: 1.45; white-space: pre-wrap; }
-    .item-img { max-height: 180px; width: 100%; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); }
+    .item-img { max-height: 180px; width: 100%; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); }
     .meta-strip { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
     .chip {
       font-size: 10.5px;
-      padding: 2px 7px;
-      border-radius: 4px;
+      padding: 3px 8px;
+      border-radius: 7px;
       border: 1px solid var(--border);
       color: var(--muted);
     }
@@ -411,7 +431,7 @@
       color: var(--muted);
       font-size: 12px;
       border: 1px dashed var(--border);
-      border-radius: 8px;
+      border-radius: 12px;
     }
 
     /* MODAL */
@@ -429,7 +449,7 @@
     .modal-card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 8px;
+      border-radius: 12px;
       max-width: 440px;
       width: 100%;
       padding: 16px;
@@ -450,14 +470,17 @@
     </div>
     <div class="drawer-section-lbl">Alanlar</div>
     <div id="drawerHubList"></div>
+
+    <div class="drawer-section-lbl">Yazı Tipi (Oval)</div>
+    <div class="font-pills" id="fontPicker"></div>
   </div>
   <div>
-    <div class="drawer-section-lbl">Veri & Aktarım</div>
+    <div class="drawer-section-lbl">Obsidian & Yedek</div>
+    <button class="drawer-item" onclick="exportObsidianVault(); closeDrawer();">Obsidian (memento.md) Aktar</button>
+    <button class="drawer-item" onclick="exportICS(); closeDrawer();">Takvim (.ics) Dışa Aktar</button>
     <button class="drawer-item" onclick="exportJSON(); closeDrawer();">JSON Yedek İndir</button>
     <button class="drawer-item" onclick="document.getElementById('jsonFile').click(); closeDrawer();">JSON Yedek Yükle</button>
     <input type="file" id="jsonFile" accept=".json" style="display:none" onchange="importJSON(event)" />
-    <button class="drawer-item" onclick="exportICS(); closeDrawer();">Takvim (.ics) Dışa Aktar</button>
-    <button class="drawer-item" onclick="exportMarkdown(); closeDrawer();">Obsidian (.md) Dışa Aktar</button>
   </div>
 </aside>
 
@@ -481,7 +504,14 @@
 </div>
 
 <script>
-  // SCREEN 0 = "..." CAPTURE SCREEN, SCREENS 1..7 = HUBS
+  const FONTS = [
+    { id: 'jakarta', name: 'Plus Jakarta', css: "'Plus Jakarta Sans', sans-serif" },
+    { id: 'outfit', name: 'Outfit', css: "'Outfit', sans-serif" },
+    { id: 'nunito', name: 'Nunito', css: "'Nunito', sans-serif" },
+    { id: 'quicksand', name: 'Quicksand', css: "'Quicksand', sans-serif" },
+    { id: 'dmsans', name: 'DM Sans', css: "'DM Sans', sans-serif" }
+  ];
+
   const HUBS = [
     {
       id: 'talamus',
@@ -527,12 +557,12 @@
       id: 'envanter',
       name: 'Envanter & Alan',
       folders: [
-        { id: 'kitchen', name: 'Mutfak & Market' },
-        { id: 'wardrobe', name: 'Gardırop & Kombin' },
-        { id: 'studio', name: 'Stüdyo & Ekipman' },
-        { id: 'tech', name: 'Teknoloji & Abonelik' },
-        { id: 'home', name: 'Evcil Hayvan & Ev' },
-        { id: 'docs', name: 'Evrak & Garanti' }
+        { id: 'kitchen', name: 'Mutfak & Market', statuses: ['Yeterli', 'Azaldı', 'Kritik'] },
+        { id: 'wardrobe', name: 'Gardırop & Kombin', statuses: ['Temiz', 'Kirli', 'Alınacak'] },
+        { id: 'studio', name: 'Stüdyo & Ekipman', statuses: ['Aktif', 'Bakım / Yenile', 'İstek / Alınacak'] },
+        { id: 'tech', name: 'Teknoloji & Abonelik', statuses: ['Aktif', 'Yenilenecek', 'İptal / Pasif'] },
+        { id: 'home', name: 'Evcil Hayvan & Ev', statuses: ['Yeterli', 'Azaldı', 'Kritik'] },
+        { id: 'docs', name: 'Evrak & Garanti', statuses: ['Geçerli', 'Yaklaşıyor', 'Süresi Doldu'] }
       ]
     },
     {
@@ -557,6 +587,7 @@
   ];
 
   const DEFAULT_STATE = {
+    fontId: 'jakarta',
     items: [],
     workouts: [
       { id: 1, day: '1. Gün (İtiş)', move: 'Şınav / Floor Press', sets: '4x12', weight: 'Vücut / 5kg', done: false },
@@ -580,7 +611,9 @@
   };
 
   let state = JSON.parse(localStorage.getItem('memento_os_v5') || 'null') || DEFAULT_STATE;
-  let screenIndex = 0; // 0 = Capture ("..."), 1..7 = HUBS[0..6]
+  if (!state.fontId) state.fontId = 'jakarta';
+
+  let screenIndex = 0; // 0 = "...", 1..7 = HUBS[0..6]
   let activeFolder = 'inbox';
   let tagFilter = '';
   let whisperTimer = null;
@@ -593,6 +626,14 @@
   let focusOn = false;
   let focusTopic = 'Derin Odak';
   let restSec = 0;
+
+  function applyFont(fontId) {
+    state.fontId = fontId;
+    const f = FONTS.find(x => x.id === fontId) || FONTS[0];
+    document.documentElement.style.setProperty('--font-main', f.css);
+    save();
+  }
+  applyFont(state.fontId);
 
   setInterval(() => {
     let changed = false;
@@ -638,102 +679,157 @@
     return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   }
 
-  /* ==================== AUTO-CLASSIFIER FOR "..." ==================== */
+  /* ==================== TURKISH SUFFIX & INTENT-AWARE CLASSIFIER ==================== */
+  function hasWord(text, stems) {
+    const pattern = new RegExp(`(?<![a-zçğıöşü])(${stems.join('|')})`, 'i');
+    return pattern.test(text);
+  }
+
   function classifyInput(raw) {
     const t = raw.toLowerCase();
 
-    // Extract optional amount in TL
+    // Extract TL amount
     const amountMatch = raw.match(/([+-]?\d+(?:[.,]\d+)?)\s*(?:tl|₺|lira)/i);
-    const amount = amountMatch ? Number(amountMatch[1].replace(',', '.')) * (/\b(harcadım|ödedim|verdim|gitti|aldım)\b/i.test(t) && !amountMatch[1].startsWith('-') ? -1 : 1) : null;
+    const amount = amountMatch
+      ? Number(amountMatch[1].replace(',', '.')) * (hasWord(t, ['harcad', 'ödedi', 'verdi', 'gitti', 'aldım']) && !amountMatch[1].startsWith('-') ? -1 : 1)
+      : null;
 
-    // Extract optional time slot (e.g. 19:30 or saat 14)
+    // Extract time slot
     const timeMatch = raw.match(/\b([01]?\d|2[0-3]):[0-5]\d\b/);
     const timeSlot = timeMatch ? timeMatch[0] : '';
 
+    // 0. PURCHASE DESIRE / HESITATION INTENT ("almayı düşünüyorum", "alsam mı", "kararsızım")
+    const isThinkingToBuy = hasWord(t, ['almayı düşünüyorum', 'alsam mı', 'alınır mı', 'alacağım', 'sipariş versem', 'bakıyorum', 'kararsız']);
+    if (isThinkingToBuy) {
+      return {
+        hub: 'odak',
+        folder: 'brake',
+        tag: '#dürtü-freni',
+        cooldownUntil: Date.now() + 24 * 3600 * 1000,
+        amount,
+        timeSlot
+      };
+    }
+
     // 1. BEDEN & SPOR
-    if (/\b(şınav|squat|row|plank|antrenman|spor|set|tekrar|idman|koşu|yürüyüş|kas|omuz|göğüs|sırt|bacak)\b/.test(t)) {
+    if (hasWord(t, ['şınav', 'squat', 'row', 'plank', 'antrenman', 'spor', 'set', 'tekrar', 'idman', 'koşu', 'yürüyüş', 'kas', 'omuz', 'göğüs', 'sırt', 'bacak'])) {
       return { hub: 'beden', folder: 'workout', tag: '#spor', amount, timeSlot };
     }
-    if (/\b(yemek|kahvaltı|öğle|akşam yemeği|yumurta|tavuk|pilav|makarna|kalori|protein|kcal|su içtim|öğün|beslenme)\b/.test(t)) {
+    if (hasWord(t, ['yemek', 'kahvaltı', 'öğle', 'akşam yemeği', 'yumurta', 'tavuk', 'pilav', 'makarna', 'kalori', 'protein', 'kcal', 'su iç', 'öğün', 'beslenme'])) {
       return { hub: 'beden', folder: 'nutrition', tag: '#beslenme', amount, timeSlot };
     }
-    if (/\b(kilo|tartı|kg|ölçüm)\b/.test(t)) {
+    if (hasWord(t, ['kilo', 'tartı', 'kg', 'ölçüm'])) {
       return { hub: 'beden', folder: 'weight', tag: '#ölçüm', amount, timeSlot };
     }
-    if (/\b(uyku|uyudum|uyandım|yorgun|enerji|dinlendim)\b/.test(t)) {
+    if (hasWord(t, ['uyku', 'uyudu', 'uyandı', 'yorgun', 'enerji', 'dinlendi'])) {
       return { hub: 'beden', folder: 'sleep', tag: '#uyku', amount, timeSlot };
     }
 
-    // 2. ENVANTER & ALAN
-    if (/\b(kedi|mama|kum|tırmalama|veteriner)\b/.test(t)) {
-      return { hub: 'envanter', folder: 'home', tag: '#kedi', status: /bitti|azaldı|alınacak/.test(t) ? 'Kritik' : 'Yeterli', amount, timeSlot };
+    // 2. ENVANTER & ALAN (Turkish suffix-safe)
+    if (hasWord(t, ['kedi', 'mama', 'kum', 'tırmalama', 'veteriner'])) {
+      return {
+        hub: 'envanter',
+        folder: 'home',
+        tag: '#kedi',
+        status: hasWord(t, ['bitti', 'azaldı', 'alınacak', 'eksik']) ? 'Kritik' : 'Yeterli',
+        amount,
+        timeSlot
+      };
     }
-    if (/\b(tişört|pantolon|gömlek|ceket|mont|ayakkabı|kombin|kıyafet|gardırop|çorap|sweat)\b/.test(t)) {
-      return { hub: 'envanter', folder: 'wardrobe', tag: '#gardırop', status: 'Yeterli', amount, timeSlot };
+    if (hasWord(t, ['tişört', 'pantolon', 'gömlek', 'ceket', 'mont', 'ayakkabı', 'kombin', 'kıyafet', 'gardırop', 'çorap', 'sweat'])) {
+      return {
+        hub: 'envanter',
+        folder: 'wardrobe',
+        tag: '#gardırop',
+        status: hasWord(t, ['kirli', 'yıkanacak']) ? 'Kirli' : 'Temiz',
+        amount,
+        timeSlot
+      };
     }
-    if (/\b(mikrofon|evo|rode|kulaklık|monitör|stüdyo|beat|fl studio|kayıt|gitar|midi|ses kartı)\b/.test(t)) {
-      return { hub: 'envanter', folder: 'studio', tag: '#stüdyo', status: 'Yeterli', amount, timeSlot };
+    if (hasWord(t, ['mikrofon', 'evo', 'rode', 'kulaklık', 'monitör', 'stüdyo', 'beat', 'fl studio', 'kayıt', 'gitar', 'midi', 'ses kartı'])) {
+      return {
+        hub: 'envanter',
+        folder: 'studio',
+        tag: '#stüdyo',
+        status: hasWord(t, ['bozuk', 'bakım', 'arıza']) ? 'Bakım / Yenile' : 'Aktif',
+        amount,
+        timeSlot
+      };
     }
-    if (/\b(mutfak|market|bulaşık|sebze|meyve|kahve|çay|süt|peynir|zeytin|deterjan)\b/.test(t)) {
-      return { hub: 'envanter', folder: 'kitchen', tag: '#mutfak', status: /bitti|azaldı|eksik|alınacak/.test(t) ? 'Kritik' : 'Yeterli', amount, timeSlot };
+    if (hasWord(t, ['abonelik', 'internet', 'turksat', 'türknet', 'superonline', 'telefon', 'bilgisayar', 'netflix', 'spotify', 'youtube', 'icloud', 'hetzner', 'hat', 'turkcell', 'xiaomi'])) {
+      return {
+        hub: 'envanter',
+        folder: 'tech',
+        tag: '#abonelik',
+        status: hasWord(t, ['iptal', 'bitti', 'yenile']) ? 'Yenilenecek' : 'Aktif',
+        amount,
+        timeSlot
+      };
     }
-    if (/\b(telefon|pc|bilgisayar|abonelik|netflix|spotify|internet|hat|turkcell|xiaomi)\b/.test(t)) {
-      return { hub: 'envanter', folder: 'tech', tag: '#teknoloji', status: 'Yeterli', amount, timeSlot };
+    if (hasWord(t, ['mutfak', 'market', 'bulaşık', 'sebze', 'meyve', 'kahve', 'çay', 'süt', 'peynir', 'zeytin', 'deterjan'])) {
+      return {
+        hub: 'envanter',
+        folder: 'kitchen',
+        tag: '#mutfak',
+        status: hasWord(t, ['bitti', 'azaldı', 'eksik', 'alınacak']) ? 'Kritik' : 'Yeterli',
+        amount,
+        timeSlot
+      };
     }
-    if (/\b(garanti|fatura|evrak|sözleşme|kimlik|pasaport)\b/.test(t)) {
-      return { hub: 'envanter', folder: 'docs', tag: '#evrak', status: 'Yeterli', amount, timeSlot };
+    if (hasWord(t, ['garanti', 'fatura', 'evrak', 'sözleşme', 'kimlik', 'pasaport'])) {
+      return { hub: 'envanter', folder: 'docs', tag: '#evrak', status: 'Geçerli', amount, timeSlot };
     }
 
     // 3. FİNANS & SİSTEM
-    if (/\b(bist|hisse|borsa|portföy|lejyoner|trade|kripto|dolar|altın|viop)\b/.test(t)) {
+    if (hasWord(t, ['bist', 'hisse', 'borsa', 'portföy', 'lejyoner', 'trade', 'kripto', 'dolar', 'altın', 'viop'])) {
       return { hub: 'finans', folder: 'market', tag: '#piyasa', amount, timeSlot };
     }
-    if (/\b(borç|alacak|taksit|kredi kartı)\b/.test(t)) {
+    if (hasWord(t, ['borç', 'alacak', 'taksit', 'kredi kartı'])) {
       return { hub: 'finans', folder: 'debts', tag: '#borç', amount, timeSlot };
     }
-    if (amount !== null || /\b(para|maaş|ödeme|harcama|fiyat|tl|₺)\b/.test(t)) {
+    if (amount !== null || hasWord(t, ['para', 'maaş', 'ödeme', 'harcama', 'fiyat'])) {
       return { hub: 'finans', folder: 'cashflow', tag: '#finans', amount, timeSlot };
     }
 
     // 4. ODAK & FREN
-    if (/\b(fren|alma|dürtü|vazgeç|bekle|24 saat|sabret)\b/.test(t)) {
+    if (hasWord(t, ['fren', 'dürtü', 'vazgeç', '24 saat', 'sabret'])) {
       return { hub: 'odak', folder: 'brake', tag: '#fren', cooldownUntil: Date.now() + 24 * 3600 * 1000, amount, timeSlot };
     }
-    if (/\b(odak|çalıştım|kodladım|bitirdim|proje|eliar|iş)\b/.test(t)) {
+    if (hasWord(t, ['odak', 'çalıştı', 'kodladı', 'bitirdi', 'proje', 'eliar', 'iş'])) {
       return { hub: 'odak', folder: 'projects', tag: '#odak', progress: 20, amount, timeSlot };
     }
 
     // 5. AKIŞ & TAKVİM
-    if (/\b(seyahat|otobüs|bilet|otel|tatil|kastamonu|çorlu|istanbul|mekan|restoran)\b/.test(t)) {
+    if (hasWord(t, ['seyahat', 'otobüs', 'bilet', 'otel', 'tatil', 'kastamonu', 'çorlu', 'istanbul', 'mekan', 'restoran'])) {
       return { hub: 'akis', folder: 'travel', tag: '#seyahat', amount, timeSlot };
     }
-    if (timeSlot || /\b(yarın|bugün|pazartesi|salı|çarşamba|perşembe|cuma|cumartesi|pazar|randevu|toplantı|saat)\b/.test(t)) {
+    if (timeSlot || hasWord(t, ['yarın', 'bugün', 'pazartesi', 'salı', 'çarşamba', 'perşembe', 'cuma', 'cumartesi', 'pazar', 'randevu', 'toplantı', 'saat'])) {
       return { hub: 'akis', folder: 'daily', tag: '#plan', amount, timeSlot };
     }
 
     // 6. HAFIZA & İNSANLAR
-    if (/\b(kitap|film|dizi|oyun|valorant|rdr2|satranç|müzik|albüm)\b/.test(t)) {
+    if (hasWord(t, ['kitap', 'film', 'dizi', 'oyun', 'valorant', 'rdr2', 'satranç', 'müzik', 'albüm'])) {
       return { hub: 'hafiza', folder: 'media', tag: '#medya', amount, timeSlot };
     }
-    if (/\b(psikoloji|hissettim|fark ettim|duygu|kaygı|stres|karakter|davranış)\b/.test(t)) {
+    if (hasWord(t, ['psikoloji', 'hissetti', 'fark etti', 'duygu', 'kaygı', 'stres', 'karakter', 'davranış'])) {
       return { hub: 'hafiza', folder: 'psych', tag: '#içgörü', amount, timeSlot };
     }
-    if (/\b(arkadaş|sevgili|annem|babam|konuştuk|buluştuk|tanıştım|ekip)\b/.test(t)) {
+    if (hasWord(t, ['arkadaş', 'sevgili', 'annem', 'babam', 'konuştu', 'buluştu', 'tanıştı', 'ekip'])) {
       return { hub: 'hafiza', folder: 'people', tag: '#insanlar', amount, timeSlot };
     }
 
-    // 7. TALAMUS & ZİHİN (DEFAULT)
-    if (/\b(fikir|acaba|yapsam mı|tasarım|konsept)\b/.test(t)) {
+    // 7. TALAMUS & ZİHİN
+    if (hasWord(t, ['fikir', 'acaba', 'yapsam mı', 'tasarım', 'konsept'])) {
       return { hub: 'talamus', folder: 'ideas', tag: '#fikir', amount, timeSlot };
     }
-    if (/\b(karar|seçenek|artı|eksi|hangisi)\b/.test(t)) {
+    if (hasWord(t, ['karar', 'seçenek', 'artı', 'eksi', 'hangisi'])) {
       return { hub: 'talamus', folder: 'decision', tag: '#karar', amount, timeSlot };
     }
-    if (/\b(kargo|sipariş|bekliyorum|gelecek)\b/.test(t)) {
+    if (hasWord(t, ['kargo', 'sipariş', 'bekliyorum', 'gelecek'])) {
       return { hub: 'talamus', folder: 'waiting', tag: '#beklenen', amount, timeSlot };
     }
 
-    return { hub: 'talamus', folder: 'inbox', tag: '#akış', amount, timeSlot };
+    return { hub: 'talamus', folder: 'inbox', tag: '#gelen', amount, timeSlot };
   }
 
   function submitCapture() {
@@ -824,18 +920,10 @@
     const dx = t.clientX - touchStartX;
     const dy = t.clientY - touchStartY;
     if (Math.abs(dx) > 58 && Math.abs(dx) > Math.abs(dy) * 1.45) {
-      if (dx < 0 && screenIndex < HUBS.length) {
-        goToScreen(screenIndex + 1);
-      } else if (dx > 0 && screenIndex > 0) {
-        goToScreen(screenIndex - 1);
-      }
+      if (dx < 0 && screenIndex < HUBS.length) goToScreen(screenIndex + 1);
+      else if (dx > 0 && screenIndex > 0) goToScreen(screenIndex - 1);
     }
   }, { passive: true });
-
-  document.addEventListener('keydown', (e) => {
-    if (e.altKey && e.key === 'ArrowRight' && screenIndex < HUBS.length) goToScreen(screenIndex + 1);
-    if (e.altKey && e.key === 'ArrowLeft' && screenIndex > 0) goToScreen(screenIndex - 1);
-  });
 
   /* ==================== DRAWER MENU ==================== */
   function openDrawer() {
@@ -850,6 +938,11 @@
         </button>
       `).join('')}
     `;
+    document.getElementById('fontPicker').innerHTML = FONTS.map(f => `
+      <button class="font-chip ${state.fontId === f.id ? 'active' : ''}" style="font-family:${f.css};" onclick="applyFont('${f.id}'); openDrawer();">
+        ${f.name}
+      </button>
+    `).join('');
     document.getElementById('drawerBackdrop').classList.add('open');
     document.getElementById('drawerPanel').classList.add('open');
   }
@@ -1008,11 +1101,20 @@
     return '';
   }
 
+  function renderStatusBadge(st) {
+    if (!st) return '';
+    if (['Yeterli', 'Aktif', 'Temiz', 'Geçerli'].includes(st)) return `<span class="chip chip-ok">${esc(st)}</span>`;
+    if (['Azaldı', 'Bakım / Yenile', 'Yenilenecek', 'Kirli', 'Yaklaşıyor'].includes(st)) return `<span class="chip chip-warn">${esc(st)}</span>`;
+    return `<span class="chip chip-crit">${esc(st)}</span>`;
+  }
+
   function renderHubScreen() {
     const hub = HUBS[screenIndex - 1];
     const folder = hub.folders.find(f => f.id === activeFolder) || hub.folders[0];
     let list = state.items.filter(i => i.hub === hub.id && i.folder === folder.id);
     if (tagFilter) list = list.filter(i => (i.tag || '').toLowerCase().includes(tagFilter.toLowerCase()));
+
+    const folderStatuses = folder.statuses || ['Yeterli', 'Azaldı', 'Kritik'];
 
     return `
       <div class="hub-screen">
@@ -1021,7 +1123,7 @@
             <button class="back-dots-btn" onclick="goToScreen(0)" title="Ana Ekran">‹</button>
             <div>
               <div class="hub-name">${hub.name}</div>
-              <div class="hub-step">${screenIndex} / ${HUBS.length} · Sola/Sağa Kaydır</div>
+              <div class="hub-step">Alan ${screenIndex} / ${HUBS.length}</div>
             </div>
           </div>
           <button class="hamburger-btn" onclick="openDrawer()" aria-label="Menü">
@@ -1041,12 +1143,10 @@
 
           <form class="card" onsubmit="addHubItem(event)">
             <div class="grid-2">
-              <input id="fTitle" type="text" placeholder="${folder.name} — yeni kayıt..." required />
+              <input id="fTitle" type="text" placeholder="Yeni kayıt..." required />
               ${hub.id === 'envanter' ? `
                 <select id="fStatus">
-                  <option value="Yeterli">Yeterli</option>
-                  <option value="Azaldı">Azaldı</option>
-                  <option value="Kritik">Kritik / Eksik</option>
+                  ${folderStatuses.map(s => `<option value="${s}">${s}</option>`).join('')}
                 </select>
               ` : ''}
               ${hub.id === 'finans' ? `<input id="fAmount" type="number" step="0.01" placeholder="Tutar (₺)" />` : ''}
@@ -1072,11 +1172,6 @@
           ${list.length === 0 ? `<div class="empty-msg">Bu klasörde henüz kayıt yok.</div>` : `
             <div class="items-list">
               ${list.map(it => {
-                let stChip = '';
-                if (it.status === 'Yeterli') stChip = `<span class="chip chip-ok">Yeterli</span>`;
-                if (it.status === 'Azaldı') stChip = `<span class="chip chip-warn">Azaldı</span>`;
-                if (it.status === 'Kritik') stChip = `<span class="chip chip-crit">Kritik</span>`;
-
                 let brakeChip = '';
                 if (it.cooldownUntil) {
                   const rem = it.cooldownUntil - Date.now();
@@ -1105,7 +1200,7 @@
                       </div>
                     ` : ''}
                     <div class="meta-strip">
-                      ${stChip}
+                      ${renderStatusBadge(it.status)}
                       ${brakeChip}
                       ${it.tag ? `<span class="chip chip-gold" onclick="tagFilter='${esc(it.tag)}';render();">${esc(it.tag)}</span>` : ''}
                       <span class="chip">${it.createdAt}</span>
@@ -1185,9 +1280,13 @@
   function delItem(id) { state.items = state.items.filter(i => i.id !== id); save(); render(); }
   function stepProg(id, d) { const it = state.items.find(i => i.id === id); if (it) it.progress = Math.max(0, Math.min(100, (it.progress || 0) + d)); save(); render(); }
   function cycleStatus(id) {
-    const o = ['Yeterli', 'Azaldı', 'Kritik'];
     const it = state.items.find(i => i.id === id);
-    if (it) it.status = o[(o.indexOf(it.status) + 1) % o.length];
+    if (!it) return;
+    const hub = HUBS.find(h => h.id === it.hub);
+    const folder = hub?.folders.find(f => f.id === it.folder);
+    const opts = folder?.statuses || ['Yeterli', 'Azaldı', 'Kritik'];
+    const idx = opts.indexOf(it.status);
+    it.status = opts[(idx + 1) % opts.length];
     save(); render();
   }
 
@@ -1238,6 +1337,46 @@
   }
   function closeRouteModal() { document.getElementById('routeModal').classList.remove('open'); }
 
+  /* ==================== EXPORT & IMPORT (OBSIDIAN MEMENTO VAULT COMPATIBLE) ==================== */
+  function exportObsidianVault() {
+    const isoDate = new Date().toISOString().slice(0, 10);
+    let md = `---\n`;
+    md += `vault: memento\n`;
+    md += `type: memento-os-sync\n`;
+    md += `date: ${isoDate}\n`;
+    md += `kilo: ${state.bio.currentWeight}\n`;
+    md += `hedef_kilo: ${state.bio.targetWeight}\n`;
+    md += `su_ml: ${state.bio.waterMl}\n`;
+    md += `tags: [memento-os, ikinci-beyin]\n`;
+    md += `---\n\n`;
+    md += `# MEMENTO OS — Günlük & Sistem Senkronu (${isoDate})\n\n`;
+
+    HUBS.forEach(h => {
+      md += `## [[${h.name}]]\n`;
+      h.folders.forEach(f => {
+        const list = state.items.filter(i => i.hub === h.id && i.folder === f.id);
+        if (list.length > 0) {
+          md += `### ${f.name}\n`;
+          list.forEach(i => {
+            const dv = [];
+            if (i.status) dv.push(`durum:: ${i.status}`);
+            if (i.amount !== null && i.amount !== undefined) dv.push(`tutar:: ${i.amount}`);
+            if (i.progress !== null && i.progress !== undefined) dv.push(`ilerleme:: %${i.progress}`);
+            const dvStr = dv.length ? ` (${dv.join(' | ')})` : '';
+            md += `- [${i.done ? 'x' : ' '}] ${i.title}${dvStr} ${i.tag || ''} *(tarih:: ${i.createdAt})*\n`;
+            if (i.note) md += `  - Not: ${i.note}\n`;
+          });
+          md += `\n`;
+        }
+      });
+    });
+
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown;charset=utf-8' }));
+    a.download = `memento-sync-${isoDate}.md`;
+    a.click();
+  }
+
   function exportJSON() {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
@@ -1251,7 +1390,13 @@
     r.onload = ev => {
       try {
         const d = JSON.parse(ev.target.result);
-        if (d && Array.isArray(d.items)) { state = d; save(); render(); }
+        if (d && Array.isArray(d.items)) {
+          state = d;
+          if (!state.fontId) state.fontId = 'jakarta';
+          applyFont(state.fontId);
+          save();
+          render();
+        }
       } catch {}
     };
     r.readAsText(f);
@@ -1266,23 +1411,6 @@
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
     a.download = `memento-takvim-${new Date().toISOString().slice(0, 10)}.ics`;
-    a.click();
-  }
-  function exportMarkdown() {
-    let md = `# MEMENTO — Obsidian Aktarımı\nTarih: ${nowStr()}\n\n`;
-    HUBS.forEach(h => {
-      md += `## ${h.name}\n`;
-      h.folders.forEach(f => {
-        md += `### ${f.name}\n`;
-        const list = state.items.filter(i => i.hub === h.id && i.folder === f.id);
-        if (!list.length) md += `- *(Boş)*\n`;
-        list.forEach(i => { md += `- [${i.done ? 'x' : ' '}] **${i.title}** ${i.tag || ''} ${i.note ? `— ${i.note}` : ''}\n`; });
-        md += `\n`;
-      });
-    });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown;charset=utf-8' }));
-    a.download = `memento-obsidian-${new Date().toISOString().slice(0, 10)}.md`;
     a.click();
   }
 
