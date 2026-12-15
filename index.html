@@ -3,190 +3,253 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>MEMENTO OS</title>
+  <title>MEMENTO</title>
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" href="icon.svg" type="image/svg+xml" />
-  <meta name="theme-color" content="#050505" />
+  <link rel="icon" href="icon.png" type="image/png" />
+  <link rel="apple-touch-icon" href="icon.png" />
+  <meta name="theme-color" content="#000000" />
   <style>
     :root {
-      --bg: #050505;
-      --bg-glow: radial-gradient(circle at 50% -10%, rgba(212, 175, 55, 0.12), transparent 55%);
-      --panel: #0c0c0e;
-      --panel-2: #141418;
-      --panel-3: #1c1b20;
-      --border: #26231d;
-      --border-gold: rgba(212, 175, 55, 0.45);
-      --text: #f3efe6;
-      --muted: #8e887c;
-      --gold: #d4af37;
-      --gold-light: #f0d384;
-      --gold-dark: #8c6b23;
-      --green: #22c55e;
-      --red: #ef4444;
-      --amber: #eab308;
+      --bg: #000000;
+      --surface: #0a0a0c;
+      --surface-2: #121215;
+      --border: #1e1e22;
+      --text: #e6e4df;
+      --muted: #686661;
+      --gold: #b89858;
+      --green: #388e5a;
+      --amber: #b38b2d;
+      --red: #a84242;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body {
-      background-color: var(--bg);
-      background-image: var(--bg-glow);
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      background: var(--bg);
       color: var(--text);
       min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      padding-bottom: 48px;
+      width: 100%;
+      overflow-x: hidden;
     }
 
-    /* HEADER */
-    header {
-      background: rgba(8, 8, 10, 0.92);
-      backdrop-filter: blur(14px);
-      border-bottom: 1px solid var(--border);
-      padding: 12px 18px;
+    /* SCREEN 0: PURE MINIMAL CAPTURE ("...") */
+    .capture-screen {
+      min-height: 100vh;
+      width: 100%;
+      background: #000000;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 28px;
+      position: relative;
+    }
+    .capture-wrap {
+      width: 100%;
+      max-width: 540px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .capture-input {
+      width: 100%;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-size: 21px;
+      line-height: 1.55;
+      resize: none;
+      min-height: 110px;
+      caret-color: var(--gold);
+    }
+    .capture-input::placeholder {
+      color: #4a4945;
+      letter-spacing: 3px;
+    }
+    .capture-bar {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
+      min-height: 28px;
+    }
+    .whisper-status {
+      font-size: 12px;
+      color: var(--muted);
+      transition: opacity 0.4s ease;
+    }
+    .whisper-status span {
+      color: var(--gold);
+    }
+    .send-minimal {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .send-minimal.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .send-minimal:hover {
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    /* SUBTLE PAGE DOTS AT BOTTOM */
+    .dots-bar {
+      position: fixed;
+      bottom: 14px;
+      left: 0;
+      right: 0;
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      pointer-events: none;
+      z-index: 20;
+    }
+    .dot {
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: #232327;
+      transition: all 0.2s ease;
+    }
+    .dot.active {
+      width: 12px;
+      border-radius: 99px;
+      background: #554c38;
+    }
+
+    /* HUB PAGES (SCREENS 1..7) */
+    .hub-screen {
+      min-height: 100vh;
+      padding-bottom: 52px;
+      background: #000000;
+    }
+    .hub-topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--border);
       position: sticky;
       top: 0;
-      z-index: 60;
+      background: rgba(0, 0, 0, 0.94);
+      z-index: 40;
     }
-    .brand { display: flex; align-items: center; gap: 12px; cursor: pointer; }
-    .brand-title {
-      font-size: 16px;
-      font-weight: 800;
-      letter-spacing: 2.2px;
-      background: linear-gradient(135deg, #f6e09e 0%, #c99b42 55%, #8f6722 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-    .brand-sub { font-size: 10px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
-    .header-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-
-    button {
-      background: var(--panel-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      padding: 7px 11px;
-      border-radius: 8px;
-      font-size: 12px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: all 0.15s ease;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-    }
-    button:hover { border-color: var(--gold); color: var(--gold-light); }
-    button.gold-btn {
-      background: linear-gradient(135deg, #d4af37, #9c7625);
-      border: 1px solid #f0d384;
-      color: #050505;
-      font-weight: 700;
-      box-shadow: 0 4px 16px rgba(212, 175, 55, 0.25);
-    }
-    button.gold-btn:hover { filter: brightness(1.08); color: #050505; }
-    button.outline-gold {
-      background: rgba(212, 175, 55, 0.08);
-      border-color: var(--border-gold);
-      color: var(--gold-light);
-    }
-    button.danger-btn:hover { border-color: var(--red); color: #fca5a5; }
-
-    /* MAIN HUB NAVIGATION */
-    .hub-nav {
-      background: #08080a;
-      border-bottom: 1px solid var(--border);
+    .hub-title-group {
       display: flex;
-      overflow-x: auto;
-      padding: 8px 14px;
-      gap: 7px;
-      scrollbar-width: none;
-    }
-    .hub-nav::-webkit-scrollbar { display: none; }
-    .hub-tab {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 8px 13px;
-      color: var(--muted);
-      white-space: nowrap;
-      font-weight: 600;
-      font-size: 12.5px;
-    }
-    .hub-tab.active {
-      background: linear-gradient(135deg, rgba(212, 175, 55, 0.18), rgba(140, 107, 35, 0.08));
-      border-color: var(--gold);
-      color: var(--gold-light);
-      box-shadow: 0 0 14px rgba(212, 175, 55, 0.15);
-    }
-    .pill-cnt {
-      background: rgba(255,255,255,0.06);
-      padding: 1px 6px;
-      border-radius: 999px;
-      font-size: 10.5px;
-      color: var(--muted);
-    }
-
-    main { max-width: 1020px; width: 100%; margin: 18px auto; padding: 0 14px; flex: 1; }
-
-    /* HERO ACTION BOX ("N'APTIN?") */
-    .hero-box {
-      background: linear-gradient(145deg, #0f0e12, #08080a);
-      border: 1px solid var(--border-gold);
-      border-radius: 16px;
-      padding: 18px;
-      margin-bottom: 18px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
-    }
-    .hero-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
-    .hero-prompt {
-      font-size: 20px;
-      font-weight: 800;
-      letter-spacing: 0.4px;
-      color: var(--gold-light);
-    }
-    .quick-pills { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 10px; scrollbar-width: none; }
-    .quick-pills::-webkit-scrollbar { display: none; }
-    .q-pill {
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 5px 11px;
-      font-size: 11.5px;
-      color: #d6cfc2;
-      white-space: nowrap;
-    }
-    .q-pill.selected { border-color: var(--gold); background: rgba(212, 175, 55, 0.16); color: var(--gold-light); }
-
-    /* KPI COCKPIT */
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+      align-items: center;
       gap: 10px;
-      margin-bottom: 16px;
     }
-    .kpi-card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px 14px;
-      position: relative;
+    .back-dots-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 18px;
+      cursor: pointer;
+      padding: 2px 6px;
     }
-    .kpi-card::after {
-      content: "";
-      position: absolute;
-      top: 0; left: 14px; right: 14px; height: 2px;
-      background: linear-gradient(90deg, transparent, var(--gold), transparent);
+    .hub-name {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.4px;
+      color: var(--text);
     }
-    .kpi-label { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; }
-    .kpi-val { font-size: 19px; font-weight: 800; margin-top: 4px; color: #fff; }
-    .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .hub-step {
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .hamburger-btn {
+      background: transparent;
+      border: none;
+      padding: 6px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .hamburger-btn span {
+      display: block;
+      width: 18px;
+      height: 1.5px;
+      background: var(--text);
+    }
 
-    /* SUBFOLDER BAR */
+    /* HAMBURGER DRAWER */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      z-index: 80;
+      display: none;
+    }
+    .drawer-backdrop.open { display: block; }
+    .drawer-panel {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 265px;
+      background: #08080a;
+      border-left: 1px solid var(--border);
+      padding: 20px 16px;
+      z-index: 90;
+      transform: translateX(100%);
+      transition: transform 0.22s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .drawer-panel.open { transform: translateX(0); }
+    .drawer-section-lbl {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--muted);
+      margin: 12px 0 6px 8px;
+    }
+    .drawer-item {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      text-align: left;
+      padding: 9px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .drawer-item:hover, .drawer-item.active {
+      background: var(--surface-2);
+      color: var(--gold);
+    }
+
+    /* CONTENT CONTAINER */
+    .hub-body {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    /* SUBFOLDER PILLS */
     .subfolder-bar {
       display: flex;
-      gap: 7px;
+      gap: 6px;
       overflow-x: auto;
       padding-bottom: 10px;
       margin-bottom: 14px;
@@ -194,261 +257,306 @@
     }
     .subfolder-bar::-webkit-scrollbar { display: none; }
     .folder-pill {
-      background: var(--panel);
+      background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 7px 13px;
-      font-size: 12px;
       color: var(--muted);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12px;
       white-space: nowrap;
+      cursor: pointer;
     }
     .folder-pill.active {
-      background: var(--panel-3);
       border-color: var(--gold);
-      color: var(--gold-light);
+      color: var(--text);
     }
 
-    /* CARDS & FORMS */
+    /* CARDS & INPUTS */
     .card {
-      background: var(--panel);
+      background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 16px;
-      margin-bottom: 16px;
+      border-radius: 8px;
+      padding: 14px;
+      margin-bottom: 14px;
     }
-    .card-title { font-size: 13.5px; font-weight: 700; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; color: var(--gold-light); gap: 8px; flex-wrap: wrap; }
-    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
-    .form-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
-    input, select, textarea {
-      background: #060608;
+    .card-head {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px;
+    }
+    .row-flex {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    input, select, textarea.box-input {
+      background: #000000;
       border: 1px solid var(--border);
       color: var(--text);
-      padding: 9px 11px;
-      border-radius: 8px;
+      padding: 8px 10px;
+      border-radius: 6px;
       font-size: 13px;
       outline: none;
       width: 100%;
     }
-    input:focus, select:focus, textarea:focus { border-color: var(--gold); }
+    input:focus, select:focus, textarea.box-input:focus {
+      border-color: var(--gold);
+    }
+    button.btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    button.btn:hover { border-color: var(--gold); }
+    button.btn-accent {
+      background: #191610;
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+    button.btn-xs { padding: 4px 8px; font-size: 11px; }
 
-    /* TIMERS */
-    .timer-display {
-      font-size: 42px;
-      font-weight: 800;
+    /* TIMERS & BARS */
+    .clock-box {
+      font-size: 38px;
+      font-weight: 700;
       font-variant-numeric: tabular-nums;
-      letter-spacing: 3px;
+      letter-spacing: 2px;
       text-align: center;
-      color: var(--gold-light);
       padding: 14px;
-      background: #060608;
-      border: 1px solid var(--border-gold);
-      border-radius: 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
       margin: 10px 0;
+      color: var(--text);
+    }
+    .prog-track {
+      height: 5px;
+      background: #000000;
+      border: 1px solid var(--border);
+      border-radius: 99px;
+      overflow: hidden;
+      margin: 6px 0;
+    }
+    .prog-bar {
+      height: 100%;
+      background: var(--gold);
+      transition: width 0.25s ease;
     }
 
-    /* PROGRESS BAR */
-    .prog-wrap { background: #060608; border: 1px solid var(--border); border-radius: 999px; height: 9px; overflow: hidden; margin: 7px 0; }
-    .prog-fill { height: 100%; background: linear-gradient(90deg, var(--gold-dark), var(--gold-light)); transition: width 0.25s ease; }
-
-    /* ITEMS GRID */
-    .items-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
-    .item-card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-left: 3px solid var(--gold);
-      border-radius: 12px;
-      padding: 13px 14px;
+    /* ITEM LIST */
+    .items-list {
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
-      gap: 9px;
+      gap: 8px;
     }
-    .item-card.done { opacity: 0.5; }
-    .item-card.done .item-title { text-decoration: line-through; }
-    .item-title { font-size: 14px; font-weight: 700; color: #faf6ee; line-height: 1.35; }
-    .item-desc { font-size: 12px; color: #a69f91; margin-top: 5px; line-height: 1.45; white-space: pre-wrap; }
-    .item-thumb { width: 100%; max-height: 190px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); margin-top: 7px; }
-    .badges-row { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
-    .tag { font-size: 10.5px; padding: 2px 7px; border-radius: 5px; background: var(--panel-2); border: 1px solid var(--border); color: #cfc8ba; }
-    .tag-gold { background: rgba(212, 175, 55, 0.14); border-color: var(--border-gold); color: var(--gold-light); cursor: pointer; }
-    .tag-ok { background: rgba(34, 197, 94, 0.14); border-color: rgba(34, 197, 94, 0.4); color: #86efac; }
-    .tag-warn { background: rgba(234, 179, 8, 0.14); border-color: rgba(234, 179, 8, 0.4); color: #fde047; }
-    .tag-crit { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.4); color: #fca5a5; }
-    .item-footer { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid rgba(38, 35, 29, 0.8); padding-top: 8px; gap: 6px; flex-wrap: wrap; }
-    .btn-xs { padding: 4px 8px; font-size: 11px; border-radius: 6px; }
+    .item-row {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .item-row.done { opacity: 0.45; }
+    .item-row.done .item-t { text-decoration: line-through; }
+    .item-t { font-size: 13.5px; font-weight: 600; color: var(--text); }
+    .item-n { font-size: 12px; color: var(--muted); line-height: 1.45; white-space: pre-wrap; }
+    .item-img { max-height: 180px; width: 100%; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); }
+    .meta-strip { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .chip {
+      font-size: 10.5px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .chip-gold { color: var(--gold); border-color: #362e1e; cursor: pointer; }
+    .chip-ok { color: #68b884; border-color: #1f3b29; }
+    .chip-warn { color: #cfa84c; border-color: #3d3217; }
+    .chip-crit { color: #cf6b6b; border-color: #3d1c1c; }
+    .item-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid #141417;
+      padding-top: 8px;
+      gap: 6px;
+    }
 
-    /* TABLES & SPECIAL BOXES */
-    .data-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-    .data-table th, .data-table td { padding: 8px; border-bottom: 1px solid var(--border); text-align: left; }
-    .data-table th { color: var(--gold); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.6px; }
-    .outfit-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 10px; background: var(--panel-2); padding: 12px; border-radius: 10px; border: 1px dashed var(--border-gold); }
-    .empty-box { text-align: center; padding: 34px 16px; border: 1px dashed var(--border); border-radius: 12px; color: var(--muted); font-size: 12.5px; }
+    /* TABLES */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { padding: 7px 6px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--muted); font-weight: 500; font-size: 11px; }
+
+    .empty-msg {
+      text-align: center;
+      padding: 32px 12px;
+      color: var(--muted);
+      font-size: 12px;
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+    }
 
     /* MODAL */
-    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.85); display: none; align-items: center; justify-content: center; z-index: 100; padding: 16px; }
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.85);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
     .modal-bg.open { display: flex; }
-    .modal-box { background: var(--panel); border: 1px solid var(--border-gold); border-radius: 14px; max-width: 500px; width: 100%; padding: 18px; }
+    .modal-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      max-width: 440px;
+      width: 100%;
+      padding: 16px;
+    }
   </style>
 </head>
 <body>
 
-<header>
-  <div class="brand" onclick="switchHub('eylem')">
-    <!-- MEMENTO OS GOLD MM/W MONOGRAM -->
-    <svg width="36" height="36" viewBox="0 0 512 512">
-      <defs>
-        <linearGradient id="hdrGold" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#F6E09E"/>
-          <stop offset="50%" stop-color="#C99B42"/>
-          <stop offset="100%" stop-color="#8C6320"/>
-        </linearGradient>
-      </defs>
-      <rect width="512" height="512" rx="100" fill="#0b0b0d" stroke="#2c261b" stroke-width="14"/>
-      <path d="M96 368 L138 144 L196 270 L254 144 L296 270 L354 144 L396 368" fill="none" stroke="#3b2f19" stroke-width="24"/>
-      <path d="M136 248 L194 374 L256 242 L318 374 L376 248" fill="none" stroke="url(#hdrGold)" stroke-width="28" stroke-linecap="square"/>
-    </svg>
-    <div>
-      <div class="brand-title">MEMENTO OS</div>
-      <div class="brand-sub">All-In-One Life Architecture · v4.0</div>
-    </div>
-  </div>
-  <div class="header-actions">
-    <button class="outline-gold" onclick="exportJSON()">⬇ JSON Yedek</button>
-    <button class="outline-gold" onclick="document.getElementById('jsonIn').click()">⬆ İçe Aktar</button>
-    <input type="file" id="jsonIn" accept=".json" style="display:none" onchange="importJSON(event)" />
-    <button onclick="exportICS()">📅 Takvim (.ics)</button>
-    <button onclick="exportMarkdown()">📝 Obsidian (.md)</button>
-  </div>
-</header>
+<div id="appRoot"></div>
 
-<nav class="hub-nav" id="hubNav"></nav>
-<main id="appMain"></main>
+<!-- HAMBURGER MENU DRAWER -->
+<div class="drawer-backdrop" id="drawerBackdrop" onclick="closeDrawer()"></div>
+<aside class="drawer-panel" id="drawerPanel">
+  <div>
+    <div style="display:flex; justify-content:space-between; align-items:center; padding:0 8px 12px; border-bottom:1px solid var(--border);">
+      <span style="font-size:12px; letter-spacing:1.5px; color:var(--gold);">MEMENTO</span>
+      <button class="btn btn-xs" onclick="closeDrawer()">✕</button>
+    </div>
+    <div class="drawer-section-lbl">Alanlar</div>
+    <div id="drawerHubList"></div>
+  </div>
+  <div>
+    <div class="drawer-section-lbl">Veri & Aktarım</div>
+    <button class="drawer-item" onclick="exportJSON(); closeDrawer();">JSON Yedek İndir</button>
+    <button class="drawer-item" onclick="document.getElementById('jsonFile').click(); closeDrawer();">JSON Yedek Yükle</button>
+    <input type="file" id="jsonFile" accept=".json" style="display:none" onchange="importJSON(event)" />
+    <button class="drawer-item" onclick="exportICS(); closeDrawer();">Takvim (.ics) Dışa Aktar</button>
+    <button class="drawer-item" onclick="exportMarkdown(); closeDrawer();">Obsidian (.md) Dışa Aktar</button>
+  </div>
+</aside>
 
 <!-- ROUTE MODAL -->
 <div class="modal-bg" id="routeModal">
-  <div class="modal-box">
-    <div class="card-title">
-      <span>Kaydı Başka Alana Aktar</span>
-      <button class="btn-xs" onclick="closeModal()">✕</button>
+  <div class="modal-card">
+    <div class="card-head">
+      <span>Kaydı Taşı</span>
+      <button class="btn btn-xs" onclick="closeRouteModal()">✕</button>
     </div>
-    <p id="routeTitlePreview" style="font-size:13px; color:#d6cfc2; margin-bottom:12px;"></p>
-    <div class="form-grid">
-      <div>
-        <label style="font-size:11px; color:var(--muted);">Hedef Ana Merkez</label>
-        <select id="routeHubSel" onchange="populateRouteFolders()"></select>
-      </div>
-      <div>
-        <label style="font-size:11px; color:var(--muted);">Hedef Alt Klasör</label>
-        <select id="routeFolderSel"></select>
-      </div>
+    <p id="routePreview" style="font-size:12.5px; margin-bottom:10px;"></p>
+    <div class="grid-2">
+      <select id="rHub" onchange="fillRouteFolders()"></select>
+      <select id="rFolder"></select>
     </div>
-    <div class="form-row" style="justify-content:flex-end; margin-top:14px;">
-      <button onclick="closeModal()">İptal</button>
-      <button class="gold-btn" onclick="confirmRoute()">Taşı / Aktar</button>
+    <div class="row-flex" style="justify-content:flex-end; margin-top:12px;">
+      <button class="btn" onclick="closeRouteModal()">İptal</button>
+      <button class="btn btn-accent" onclick="confirmRoute()">Taşı</button>
     </div>
   </div>
 </div>
 
 <script>
+  // SCREEN 0 = "..." CAPTURE SCREEN, SCREENS 1..7 = HUBS
   const HUBS = [
     {
-      id: 'eylem',
-      icon: '⚡',
-      name: 'Eylem Kutusu',
-      folders: [
-        { id: 'feed', name: "🔥 N'aptın? Akışı" },
-        { id: 'today', name: '📌 Bugünün Odakları' },
-        { id: 'wins', name: '🏆 Küçük Zaferler' }
-      ]
-    },
-    {
       id: 'talamus',
-      icon: '🧠',
       name: 'Talamus & Zihin',
       folders: [
-        { id: 'inbox', name: '📥 Anlık Yakalama' },
-        { id: 'ideas', name: '💡 Fikir & Proje' },
-        { id: 'decision', name: '⚖️ Karar Matrisi' },
-        { id: 'waiting', name: '⏳ Beklenenler & Kargo' }
+        { id: 'inbox', name: 'Anlık Yakalama' },
+        { id: 'ideas', name: 'Fikir & Proje' },
+        { id: 'decision', name: 'Karar Matrisi' },
+        { id: 'waiting', name: 'Beklenenler' }
       ]
     },
     {
       id: 'odak',
-      icon: '🎯',
       name: 'Odak & Fren',
       folders: [
-        { id: 'timer', name: '⏱️ Canlı Odak Sayacı' },
-        { id: 'brake', name: '🛑 Dürtü Freni (24s)' },
-        { id: 'projects', name: '🚀 Aktif Projeler' },
-        { id: 'rules', name: '🚧 Kırmızı Çizgiler' }
+        { id: 'timer', name: 'Odak Sayacı' },
+        { id: 'brake', name: 'Dürtü Freni (24s)' },
+        { id: 'projects', name: 'Aktif Projeler' },
+        { id: 'rules', name: 'Kırmızı Çizgiler' }
       ]
     },
     {
       id: 'akis',
-      icon: '📅',
       name: 'Akış & Takvim',
       folders: [
-        { id: 'daily', name: '☀️ Günlük Bloklar' },
-        { id: 'weekly', name: '📆 Haftalık Rutin' },
-        { id: 'goals', name: '🚩 Dönüm Noktaları' },
-        { id: 'travel', name: '🌍 Seyahat & Mekanlar' }
+        { id: 'daily', name: 'Günlük Bloklar' },
+        { id: 'weekly', name: 'Haftalık Rutin' },
+        { id: 'goals', name: 'Hedefler' },
+        { id: 'travel', name: 'Seyahat & Mekanlar' }
       ]
     },
     {
       id: 'beden',
-      icon: '💪',
       name: 'Beden & Spor',
       folders: [
-        { id: 'workout', name: '🏋️ Spor Programı' },
-        { id: 'nutrition', name: '🥗 Beslenme & Makro' },
-        { id: 'weight', name: '⚖️ Kilo & Ölçüm' },
-        { id: 'sleep', name: '😴 Uyku & Enerji' }
+        { id: 'workout', name: 'Spor Programı' },
+        { id: 'nutrition', name: 'Beslenme & Makro' },
+        { id: 'weight', name: 'Kilo & Ölçüm' },
+        { id: 'sleep', name: 'Uyku & Enerji' }
       ]
     },
     {
       id: 'envanter',
-      icon: '📦',
       name: 'Envanter & Alan',
       folders: [
-        { id: 'kitchen', name: '🍳 Mutfak & Market' },
-        { id: 'wardrobe', name: '👔 Gardırop & Kombin' },
-        { id: 'studio', name: '🎛️ Stüdyo & Ekipman' },
-        { id: 'tech', name: '💻 Teknoloji & Abonelik' },
-        { id: 'home', name: '🐾 Evcil Hayvan & Ev' },
-        { id: 'docs', name: '📄 Resmi Evrak & Garanti' }
+        { id: 'kitchen', name: 'Mutfak & Market' },
+        { id: 'wardrobe', name: 'Gardırop & Kombin' },
+        { id: 'studio', name: 'Stüdyo & Ekipman' },
+        { id: 'tech', name: 'Teknoloji & Abonelik' },
+        { id: 'home', name: 'Evcil Hayvan & Ev' },
+        { id: 'docs', name: 'Evrak & Garanti' }
       ]
     },
     {
       id: 'finans',
-      icon: '💰',
       name: 'Finans & Sistem',
       folders: [
-        { id: 'cashflow', name: '💳 Gelir & Gider' },
-        { id: 'market', name: '📈 Piyasa & Sistemler' },
-        { id: 'debts', name: '🧾 Borç / Alacak / Taksit' }
+        { id: 'cashflow', name: 'Gelir & Gider' },
+        { id: 'market', name: 'Piyasa & Sistemler' },
+        { id: 'debts', name: 'Borç / Alacak' }
       ]
     },
     {
       id: 'hafiza',
-      icon: '🧬',
       name: 'Hafıza & İnsanlar',
       folders: [
-        { id: 'people', name: '👤 İnsanlar & İlişkiler' },
-        { id: 'zettel', name: '🔗 Zettelkasten' },
-        { id: 'psych', name: '🎭 Psikoloji & İçgörü' },
-        { id: 'media', name: '📚 Medya, Kitap & Oyun' }
+        { id: 'people', name: 'İnsanlar & İlişkiler' },
+        { id: 'zettel', name: 'Zettelkasten' },
+        { id: 'psych', name: 'Psikoloji & İçgörü' },
+        { id: 'media', name: 'Medya, Kitap & Oyun' }
       ]
     }
   ];
 
-  const ACTION_PRESETS = [
-    '🏋️ Antrenman', '🍽️ Öğün', '🎹 Üretim / Beat', '📈 Piyasa / Analiz',
-    '🏢 İş / Operasyon', '🐾 Evcil Bakım', '🧹 Ev / Düzen', '📖 Okuma / Araştırma',
-    '🚶 Yürüyüş / Dışarı', '☕ Mola / Dinlenme'
-  ];
-
-  const INITIAL_STATE = {
-    actions: [],
+  const DEFAULT_STATE = {
     items: [],
     workouts: [
       { id: 1, day: '1. Gün (İtiş)', move: 'Şınav / Floor Press', sets: '4x12', weight: 'Vücut / 5kg', done: false },
@@ -462,7 +570,6 @@
       { id: 4, slot: 'Gece Ara Öğün', food: 'Kuruyemiş + Süt / Muz', kcal: 450, protein: 18 }
     ],
     bio: {
-      startWeight: 55,
       currentWeight: 55,
       targetWeight: 68,
       targetKcal: 2900,
@@ -472,328 +579,362 @@
     outfit: { top: '', bottom: '', outer: '', shoes: '' }
   };
 
-  let state = JSON.parse(localStorage.getItem('memento_os_v4') || 'null') || INITIAL_STATE;
-  let activeHub = 'eylem';
-  let activeFolder = 'feed';
-  let selectedPreset = '🏋️ Antrenman';
+  let state = JSON.parse(localStorage.getItem('memento_os_v5') || 'null') || DEFAULT_STATE;
+  let screenIndex = 0; // 0 = Capture ("..."), 1..7 = HUBS[0..6]
+  let activeFolder = 'inbox';
   let tagFilter = '';
-  let routeTargetId = null;
+  let whisperTimer = null;
+  let whisperHtml = '';
+  let routingItemId = null;
 
-  // LIVE TIMERS STATE
-  let focusSeconds = 25 * 60;
-  let focusInitial = 25 * 60;
-  let focusRunning = false;
-  let focusLabel = 'Derin Odak Bloğu';
-  let restSeconds = 0;
-
-  function playGoldChime() {
-    try {
-      const ctx = new (window.AudioContext || window.webkitAudioContext)();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(528, ctx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.45);
-      gain.gain.setValueAtTime(0.2, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.6);
-    } catch {}
-  }
+  // LIVE TIMERS
+  let focusSec = 25 * 60;
+  let focusInit = 25 * 60;
+  let focusOn = false;
+  let focusTopic = 'Derin Odak';
+  let restSec = 0;
 
   setInterval(() => {
-    let needsTickUpdate = false;
-    if (focusRunning && focusSeconds > 0) {
-      focusSeconds--;
-      needsTickUpdate = true;
-      if (focusSeconds === 0) {
-        focusRunning = false;
-        playGoldChime();
-        state.actions.unshift({
+    let changed = false;
+    if (focusOn && focusSec > 0) {
+      focusSec--;
+      changed = true;
+      if (focusSec === 0) {
+        focusOn = false;
+        state.items.unshift({
           id: Date.now(),
-          category: '🎯 Odak Seansı',
-          text: `${focusLabel} tamamlandı (${Math.round(focusInitial / 60)} dk)`,
-          energy: 9,
-          image: '',
-          time: nowStr()
+          hub: 'odak',
+          folder: 'timer',
+          title: `${focusTopic} (${Math.round(focusInit / 60)} dk tamamlandı)`,
+          note: '', tag: '#odak', status: '', timeSlot: '', amount: null, progress: null, image: '',
+          done: true, cooldownUntil: null, createdAt: nowStr()
         });
         save();
-        renderAll();
-        return;
       }
     }
-    if (restSeconds > 0) {
-      restSeconds--;
-      needsTickUpdate = true;
-      if (restSeconds === 0) playGoldChime();
+    if (restSec > 0) {
+      restSec--;
+      changed = true;
     }
-    if (needsTickUpdate) {
-      const fEl = document.getElementById('liveFocusClock');
-      if (fEl) fEl.textContent = formatClock(focusSeconds);
-      const rEl = document.getElementById('liveRestClock');
-      if (rEl) rEl.textContent = restSeconds > 0 ? `Dinlenme: ${restSeconds} sn` : 'Hazır';
+    if (changed) {
+      const fEl = document.getElementById('clockVal');
+      if (fEl) fEl.textContent = fmtClock(focusSec);
+      const rEl = document.getElementById('restVal');
+      if (rEl) rEl.textContent = restSec > 0 ? `${restSec}s` : 'Hazır';
     }
   }, 1000);
 
-  function formatClock(sec) {
-    const m = String(Math.floor(sec / 60)).padStart(2, '0');
-    const s = String(sec % 60).padStart(2, '0');
-    return `${m}:${s}`;
+  function fmtClock(s) {
+    return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   }
-
   function nowStr() {
     return new Date().toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   }
-
   function save() {
-    localStorage.setItem('memento_os_v4', JSON.stringify(state));
+    localStorage.setItem('memento_os_v5', JSON.stringify(state));
   }
-
   function esc(str) {
     if (!str) return '';
     return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   }
 
-  function switchHub(hubId) {
-    activeHub = hubId;
-    const h = HUBS.find(x => x.id === hubId);
-    activeFolder = h.folders[0].id;
-    tagFilter = '';
-    renderAll();
+  /* ==================== AUTO-CLASSIFIER FOR "..." ==================== */
+  function classifyInput(raw) {
+    const t = raw.toLowerCase();
+
+    // Extract optional amount in TL
+    const amountMatch = raw.match(/([+-]?\d+(?:[.,]\d+)?)\s*(?:tl|₺|lira)/i);
+    const amount = amountMatch ? Number(amountMatch[1].replace(',', '.')) * (/\b(harcadım|ödedim|verdim|gitti|aldım)\b/i.test(t) && !amountMatch[1].startsWith('-') ? -1 : 1) : null;
+
+    // Extract optional time slot (e.g. 19:30 or saat 14)
+    const timeMatch = raw.match(/\b([01]?\d|2[0-3]):[0-5]\d\b/);
+    const timeSlot = timeMatch ? timeMatch[0] : '';
+
+    // 1. BEDEN & SPOR
+    if (/\b(şınav|squat|row|plank|antrenman|spor|set|tekrar|idman|koşu|yürüyüş|kas|omuz|göğüs|sırt|bacak)\b/.test(t)) {
+      return { hub: 'beden', folder: 'workout', tag: '#spor', amount, timeSlot };
+    }
+    if (/\b(yemek|kahvaltı|öğle|akşam yemeği|yumurta|tavuk|pilav|makarna|kalori|protein|kcal|su içtim|öğün|beslenme)\b/.test(t)) {
+      return { hub: 'beden', folder: 'nutrition', tag: '#beslenme', amount, timeSlot };
+    }
+    if (/\b(kilo|tartı|kg|ölçüm)\b/.test(t)) {
+      return { hub: 'beden', folder: 'weight', tag: '#ölçüm', amount, timeSlot };
+    }
+    if (/\b(uyku|uyudum|uyandım|yorgun|enerji|dinlendim)\b/.test(t)) {
+      return { hub: 'beden', folder: 'sleep', tag: '#uyku', amount, timeSlot };
+    }
+
+    // 2. ENVANTER & ALAN
+    if (/\b(kedi|mama|kum|tırmalama|veteriner)\b/.test(t)) {
+      return { hub: 'envanter', folder: 'home', tag: '#kedi', status: /bitti|azaldı|alınacak/.test(t) ? 'Kritik' : 'Yeterli', amount, timeSlot };
+    }
+    if (/\b(tişört|pantolon|gömlek|ceket|mont|ayakkabı|kombin|kıyafet|gardırop|çorap|sweat)\b/.test(t)) {
+      return { hub: 'envanter', folder: 'wardrobe', tag: '#gardırop', status: 'Yeterli', amount, timeSlot };
+    }
+    if (/\b(mikrofon|evo|rode|kulaklık|monitör|stüdyo|beat|fl studio|kayıt|gitar|midi|ses kartı)\b/.test(t)) {
+      return { hub: 'envanter', folder: 'studio', tag: '#stüdyo', status: 'Yeterli', amount, timeSlot };
+    }
+    if (/\b(mutfak|market|bulaşık|sebze|meyve|kahve|çay|süt|peynir|zeytin|deterjan)\b/.test(t)) {
+      return { hub: 'envanter', folder: 'kitchen', tag: '#mutfak', status: /bitti|azaldı|eksik|alınacak/.test(t) ? 'Kritik' : 'Yeterli', amount, timeSlot };
+    }
+    if (/\b(telefon|pc|bilgisayar|abonelik|netflix|spotify|internet|hat|turkcell|xiaomi)\b/.test(t)) {
+      return { hub: 'envanter', folder: 'tech', tag: '#teknoloji', status: 'Yeterli', amount, timeSlot };
+    }
+    if (/\b(garanti|fatura|evrak|sözleşme|kimlik|pasaport)\b/.test(t)) {
+      return { hub: 'envanter', folder: 'docs', tag: '#evrak', status: 'Yeterli', amount, timeSlot };
+    }
+
+    // 3. FİNANS & SİSTEM
+    if (/\b(bist|hisse|borsa|portföy|lejyoner|trade|kripto|dolar|altın|viop)\b/.test(t)) {
+      return { hub: 'finans', folder: 'market', tag: '#piyasa', amount, timeSlot };
+    }
+    if (/\b(borç|alacak|taksit|kredi kartı)\b/.test(t)) {
+      return { hub: 'finans', folder: 'debts', tag: '#borç', amount, timeSlot };
+    }
+    if (amount !== null || /\b(para|maaş|ödeme|harcama|fiyat|tl|₺)\b/.test(t)) {
+      return { hub: 'finans', folder: 'cashflow', tag: '#finans', amount, timeSlot };
+    }
+
+    // 4. ODAK & FREN
+    if (/\b(fren|alma|dürtü|vazgeç|bekle|24 saat|sabret)\b/.test(t)) {
+      return { hub: 'odak', folder: 'brake', tag: '#fren', cooldownUntil: Date.now() + 24 * 3600 * 1000, amount, timeSlot };
+    }
+    if (/\b(odak|çalıştım|kodladım|bitirdim|proje|eliar|iş)\b/.test(t)) {
+      return { hub: 'odak', folder: 'projects', tag: '#odak', progress: 20, amount, timeSlot };
+    }
+
+    // 5. AKIŞ & TAKVİM
+    if (/\b(seyahat|otobüs|bilet|otel|tatil|kastamonu|çorlu|istanbul|mekan|restoran)\b/.test(t)) {
+      return { hub: 'akis', folder: 'travel', tag: '#seyahat', amount, timeSlot };
+    }
+    if (timeSlot || /\b(yarın|bugün|pazartesi|salı|çarşamba|perşembe|cuma|cumartesi|pazar|randevu|toplantı|saat)\b/.test(t)) {
+      return { hub: 'akis', folder: 'daily', tag: '#plan', amount, timeSlot };
+    }
+
+    // 6. HAFIZA & İNSANLAR
+    if (/\b(kitap|film|dizi|oyun|valorant|rdr2|satranç|müzik|albüm)\b/.test(t)) {
+      return { hub: 'hafiza', folder: 'media', tag: '#medya', amount, timeSlot };
+    }
+    if (/\b(psikoloji|hissettim|fark ettim|duygu|kaygı|stres|karakter|davranış)\b/.test(t)) {
+      return { hub: 'hafiza', folder: 'psych', tag: '#içgörü', amount, timeSlot };
+    }
+    if (/\b(arkadaş|sevgili|annem|babam|konuştuk|buluştuk|tanıştım|ekip)\b/.test(t)) {
+      return { hub: 'hafiza', folder: 'people', tag: '#insanlar', amount, timeSlot };
+    }
+
+    // 7. TALAMUS & ZİHİN (DEFAULT)
+    if (/\b(fikir|acaba|yapsam mı|tasarım|konsept)\b/.test(t)) {
+      return { hub: 'talamus', folder: 'ideas', tag: '#fikir', amount, timeSlot };
+    }
+    if (/\b(karar|seçenek|artı|eksi|hangisi)\b/.test(t)) {
+      return { hub: 'talamus', folder: 'decision', tag: '#karar', amount, timeSlot };
+    }
+    if (/\b(kargo|sipariş|bekliyorum|gelecek)\b/.test(t)) {
+      return { hub: 'talamus', folder: 'waiting', tag: '#beklenen', amount, timeSlot };
+    }
+
+    return { hub: 'talamus', folder: 'inbox', tag: '#akış', amount, timeSlot };
   }
 
-  function switchFolder(fId) {
-    activeFolder = fId;
-    tagFilter = '';
-    renderAll();
-  }
+  function submitCapture() {
+    const el = document.getElementById('captureInput');
+    if (!el) return;
+    const text = el.value.trim();
+    if (!text) return;
 
-  function renderNav() {
-    document.getElementById('hubNav').innerHTML = HUBS.map(h => {
-      const cnt = h.id === 'eylem'
-        ? state.actions.length
-        : state.items.filter(i => i.hub === h.id && !i.done).length;
-      return `
-        <button class="hub-tab ${h.id === activeHub ? 'active' : ''}" onclick="switchHub('${h.id}')">
-          ${h.icon} ${h.name} <span class="pill-cnt">${cnt}</span>
-        </button>
-      `;
-    }).join('');
-  }
+    const route = classifyInput(text);
+    const hubObj = HUBS.find(h => h.id === route.hub);
+    const folderObj = hubObj.folders.find(f => f.id === route.folder);
 
-  function compressImg(file) {
-    return new Promise(resolve => {
-      const r = new FileReader();
-      r.onload = e => {
-        const img = new Image();
-        img.onload = () => {
-          const c = document.createElement('canvas');
-          const scale = Math.min(1, 640 / img.width);
-          c.width = img.width * scale;
-          c.height = img.height * scale;
-          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-          resolve(c.toDataURL('image/jpeg', 0.72));
-        };
-        img.src = e.target.result;
-      };
-      r.readAsDataURL(file);
+    state.items.unshift({
+      id: Date.now() + Math.floor(Math.random() * 999),
+      hub: route.hub,
+      folder: route.folder,
+      title: text,
+      note: '',
+      tag: route.tag || '',
+      status: route.status || '',
+      timeSlot: route.timeSlot || '',
+      amount: route.amount ?? null,
+      progress: route.progress ?? null,
+      image: '',
+      done: false,
+      cooldownUntil: route.cooldownUntil || null,
+      createdAt: nowStr()
     });
+    save();
+
+    el.value = '';
+    updateSendBtn();
+    whisperHtml = `↳ <span>${hubObj.name}</span> · ${folderObj.name}`;
+    const wEl = document.getElementById('whisperStatus');
+    if (wEl) {
+      wEl.innerHTML = whisperHtml;
+      wEl.style.opacity = '1';
+    }
+    clearTimeout(whisperTimer);
+    whisperTimer = setTimeout(() => {
+      whisperHtml = '';
+      const w2 = document.getElementById('whisperStatus');
+      if (w2) w2.style.opacity = '0';
+    }, 2400);
   }
 
-  /* ==================== HOME: EYLEM KUTUSU ("N'APTIN?") ==================== */
-  function renderEylemHome() {
-    const todayStr = new Date().toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit' });
-    const todayActions = state.actions.filter(a => (a.time || '').startsWith(todayStr));
-    const totalKcal = state.meals.reduce((s, m) => s + (Number(m.kcal) || 0), 0);
-    const critStock = state.items.filter(i => i.hub === 'envanter' && i.status === 'Kritik').length;
-    const activeBrakes = state.items.filter(i => i.hub === 'odak' && i.folder === 'brake' && i.cooldownUntil > Date.now()).length;
+  function handleCaptureKey(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      submitCapture();
+    }
+  }
 
+  function updateSendBtn() {
+    const el = document.getElementById('captureInput');
+    const btn = document.getElementById('sendMinimalBtn');
+    if (!el || !btn) return;
+    if (el.value.trim().length > 0) btn.classList.add('visible');
+    else btn.classList.remove('visible');
+  }
+
+  /* ==================== SWIPE & NAVIGATION ==================== */
+  function goToScreen(idx) {
+    screenIndex = Math.max(0, Math.min(HUBS.length, idx));
+    if (screenIndex > 0) {
+      const h = HUBS[screenIndex - 1];
+      activeFolder = h.folders[0].id;
+      tagFilter = '';
+    }
+    render();
+    window.scrollTo(0, 0);
+  }
+
+  let touchStartX = 0;
+  let touchStartY = 0;
+  let ignoreSwipe = false;
+
+  document.addEventListener('touchstart', (e) => {
+    const t = e.touches[0];
+    touchStartX = t.clientX;
+    touchStartY = t.clientY;
+    ignoreSwipe = !!e.target.closest('.subfolder-bar, .table-wrap, input, select');
+  }, { passive: true });
+
+  document.addEventListener('touchend', (e) => {
+    if (ignoreSwipe) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - touchStartX;
+    const dy = t.clientY - touchStartY;
+    if (Math.abs(dx) > 58 && Math.abs(dx) > Math.abs(dy) * 1.45) {
+      if (dx < 0 && screenIndex < HUBS.length) {
+        goToScreen(screenIndex + 1);
+      } else if (dx > 0 && screenIndex > 0) {
+        goToScreen(screenIndex - 1);
+      }
+    }
+  }, { passive: true });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.altKey && e.key === 'ArrowRight' && screenIndex < HUBS.length) goToScreen(screenIndex + 1);
+    if (e.altKey && e.key === 'ArrowLeft' && screenIndex > 0) goToScreen(screenIndex - 1);
+  });
+
+  /* ==================== DRAWER MENU ==================== */
+  function openDrawer() {
+    document.getElementById('drawerHubList').innerHTML = `
+      <button class="drawer-item ${screenIndex === 0 ? 'active' : ''}" onclick="goToScreen(0); closeDrawer();">
+        <span>... (Ana Ekran)</span>
+      </button>
+      ${HUBS.map((h, i) => `
+        <button class="drawer-item ${screenIndex === i + 1 ? 'active' : ''}" onclick="goToScreen(${i + 1}); closeDrawer();">
+          <span>${h.name}</span>
+          <span style="font-size:11px; color:var(--muted);">${state.items.filter(x => x.hub === h.id && !x.done).length}</span>
+        </button>
+      `).join('')}
+    `;
+    document.getElementById('drawerBackdrop').classList.add('open');
+    document.getElementById('drawerPanel').classList.add('open');
+  }
+  function closeDrawer() {
+    document.getElementById('drawerBackdrop').classList.remove('open');
+    document.getElementById('drawerPanel').classList.remove('open');
+  }
+
+  /* ==================== RENDER SCREENS ==================== */
+  function renderDots() {
     return `
-      <div class="hero-box">
-        <div class="hero-top">
-          <div>
-            <div class="hero-prompt">N'aptın?</div>
-            <div style="font-size:12px; color:var(--muted);">Az önce tamamladığın eylemi, anını veya durumu anında mühürle.</div>
-          </div>
-          <span class="tag tag-gold">Bugün: ${todayActions.length} Eylem</span>
-        </div>
-
-        <div class="quick-pills">
-          ${ACTION_PRESETS.map((p, idx) => `
-            <button type="button" class="q-pill ${selectedPreset === p ? 'selected' : ''}" onclick="selectPreset(${idx})">${p}</button>
-          `).join('')}
-        </div>
-
-        <form onsubmit="submitAction(event)">
-          <div class="form-row">
-            <input id="actText" type="text" placeholder="Örn: 4 set row attım / Yeni beat taslağı aldım / Market alışverişi bitti..." required />
-          </div>
-          <div class="form-row" style="justify-content:space-between; align-items:center;">
-            <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-              <label style="font-size:12px; color:var(--gold-light); cursor:pointer;">
-                📷 Fotoğraf Ekle
-                <input type="file" id="actImg" accept="image/*" style="display:none;" onchange="document.getElementById('actImgLbl').textContent = this.files[0]?.name || ''" />
-                <span id="actImgLbl" style="color:var(--muted); font-size:11px;"></span>
-              </label>
-              <div style="display:flex; align-items:center; gap:5px; font-size:12px; color:var(--muted);">
-                <span>Enerji:</span>
-                <select id="actEnergy" style="width:72px; padding:5px;">
-                  ${[10,9,8,7,6,5,4,3,2,1].map(n => `<option value="${n}" ${n===8?'selected':''}>${n}/10</option>`).join('')}
-                </select>
-              </div>
-            </div>
-            <button type="submit" class="gold-btn">⚡ Eylemi Kaydet</button>
-          </div>
-        </form>
+      <div class="dots-bar">
+        ${Array.from({ length: HUBS.length + 1 }).map((_, i) => `<div class="dot ${i === screenIndex ? 'active' : ''}"></div>`).join('')}
       </div>
-
-      <div class="kpi-grid">
-        <div class="kpi-card" style="cursor:pointer;" onclick="switchHub('odak')">
-          <div class="kpi-label">Canlı Odak Sayacı</div>
-          <div class="kpi-val">${formatClock(focusSeconds)}</div>
-          <div class="kpi-sub">${focusRunning ? '🟢 Çalışıyor' : '⏸ Duraklatıldı (Tıkla)'}</div>
-        </div>
-        <div class="kpi-card" style="cursor:pointer;" onclick="switchHub('beden')">
-          <div class="kpi-label">Beslenme & Su</div>
-          <div class="kpi-val">${totalKcal} kcal</div>
-          <div class="kpi-sub">Su: ${state.bio.waterMl} ml · Kilo: ${state.bio.currentWeight} kg</div>
-        </div>
-        <div class="kpi-card" style="cursor:pointer;" onclick="switchHub('envanter')">
-          <div class="kpi-label">Kritik Stok / Eksik</div>
-          <div class="kpi-val">${critStock} Ürün</div>
-          <div class="kpi-sub">Envanter kontrolü →</div>
-        </div>
-        <div class="kpi-card" style="cursor:pointer;" onclick="switchHub('odak')">
-          <div class="kpi-label">Aktif Dürtü Freni</div>
-          <div class="kpi-val">${activeBrakes} Kilit</div>
-          <div class="kpi-sub">24s soğuma kalkanı</div>
-        </div>
-      </div>
-
-      <div class="card-title">
-        <span>📜 Canlı Eylem & Anı Zaman Tüneli</span>
-        <span style="font-size:11px; color:var(--muted);">Toplam ${state.actions.length} kayıt</span>
-      </div>
-
-      ${state.actions.length === 0 ? `
-        <div class="empty-box">Henüz eylem kaydı yok. Yukarıdaki <b>"N'aptın?"</b> kutusuna ilk hareketini girerek yaşam akışını başlat.</div>
-      ` : `
-        <div class="items-grid">
-          ${state.actions.map(a => `
-            <div class="item-card">
-              <div>
-                <div class="badges-row" style="margin-bottom:6px;">
-                  <span class="tag tag-gold">${esc(a.category)}</span>
-                  <span class="tag">⚡ ${a.energy}/10</span>
-                  <span class="tag">${a.time}</span>
-                </div>
-                <div class="item-title">${esc(a.text)}</div>
-                ${a.image ? `<img src="${a.image}" class="item-thumb" alt="eylem" />` : ''}
-              </div>
-              <div class="item-footer">
-                <span style="font-size:11px; color:var(--muted);">MEMENTO Log</span>
-                <button class="btn-xs danger-btn" onclick="deleteAction(${a.id})">Sil</button>
-              </div>
-            </div>
-          `).join('')}
-        </div>
-      `}
     `;
   }
 
-  function selectPreset(idx) {
-    selectedPreset = ACTION_PRESETS[idx];
-    renderAll();
+  function renderCaptureScreen() {
+    return `
+      <div class="capture-screen">
+        <div class="capture-wrap">
+          <textarea
+            id="captureInput"
+            class="capture-input"
+            placeholder="..."
+            autofocus
+            oninput="updateSendBtn()"
+            onkeydown="handleCaptureKey(event)"
+          ></textarea>
+          <div class="capture-bar">
+            <div id="whisperStatus" class="whisper-status" style="opacity:${whisperHtml ? '1' : '0'};">${whisperHtml}</div>
+            <button id="sendMinimalBtn" class="send-minimal" onclick="submitCapture()">↵</button>
+          </div>
+        </div>
+      </div>
+      ${renderDots()}
+    `;
   }
 
-  async function submitAction(e) {
-    e.preventDefault();
-    const txt = document.getElementById('actText').value.trim();
-    if (!txt) return;
-    const energy = Number(document.getElementById('actEnergy').value || 8);
-    const fileEl = document.getElementById('actImg');
-    let img = '';
-    if (fileEl && fileEl.files && fileEl.files[0]) {
-      img = await compressImg(fileEl.files[0]);
-    }
-    state.actions.unshift({
-      id: Date.now(),
-      category: selectedPreset,
-      text: txt,
-      energy,
-      image: img,
-      time: nowStr()
-    });
-    save();
-    renderAll();
-  }
-
-  function deleteAction(id) {
-    state.actions = state.actions.filter(a => a.id !== id);
-    save();
-    renderAll();
-  }
-
-  /* ==================== SPECIALIZED MODULES ==================== */
-  function renderSpecialWidget() {
-    // 1. LIVE FOCUS TIMER
-    if (activeHub === 'odak' && activeFolder === 'timer') {
+  function renderSpecialTool(hub) {
+    if (hub.id === 'odak' && activeFolder === 'timer') {
       return `
         <div class="card">
-          <div class="card-title">
-            <span>⏱️ Canlı Odak & Derin Çalışma Sayacı</span>
+          <div class="card-head">
+            <span>Odak Sayacı</span>
             <div style="display:flex; gap:5px;">
-              <button class="btn-xs" onclick="setFocusPreset(25)">25 dk</button>
-              <button class="btn-xs" onclick="setFocusPreset(50)">50 dk</button>
-              <button class="btn-xs" onclick="setFocusPreset(90)">90 dk</button>
+              <button class="btn btn-xs" onclick="setFocus(25)">25d</button>
+              <button class="btn btn-xs" onclick="setFocus(50)">50d</button>
+              <button class="btn btn-xs" onclick="setFocus(90)">90d</button>
             </div>
           </div>
-          <input value="${esc(focusLabel)}" onchange="focusLabel=this.value" placeholder="Odaklanılacak konu..." />
-          <div class="timer-display" id="liveFocusClock">${formatClock(focusSeconds)}</div>
+          <input value="${esc(focusTopic)}" onchange="focusTopic=this.value" placeholder="Konu..." />
+          <div class="clock-box" id="clockVal">${fmtClock(focusSec)}</div>
           <div style="display:flex; gap:8px; justify-content:center;">
-            <button class="gold-btn" onclick="toggleFocusTimer()">${focusRunning ? '⏸ Duraklat' : '▶ Başlat'}</button>
-            <button onclick="resetFocusTimer()">↺ Sıfırla</button>
+            <button class="btn btn-accent" onclick="toggleFocus()">${focusOn ? 'Duraklat' : 'Başlat'}</button>
+            <button class="btn" onclick="resetFocus()">Sıfırla</button>
           </div>
         </div>
       `;
     }
 
-    // 2. INTERACTIVE WORKOUT PROGRAM + REST TIMER
-    if (activeHub === 'beden' && activeFolder === 'workout') {
+    if (hub.id === 'beden' && activeFolder === 'workout') {
       return `
         <div class="card">
-          <div class="card-title">
-            <span>🏋️ Haftalık Spor Programı & Dinlenme Sayacı</span>
+          <div class="card-head">
+            <span>Spor Programı</span>
             <div style="display:flex; gap:5px; align-items:center;">
-              <span id="liveRestClock" class="tag tag-gold">${restSeconds > 0 ? 'Dinlenme: '+restSeconds+' sn' : 'Hazır'}</span>
-              <button class="btn-xs outline-gold" onclick="startRest(60)">60s</button>
-              <button class="btn-xs outline-gold" onclick="startRest(90)">90s</button>
-              <button class="btn-xs gold-btn" onclick="addWorkoutRow()">+ Hareket</button>
+              <span id="restVal" class="chip chip-gold">${restSec > 0 ? restSec + 's' : 'Hazır'}</span>
+              <button class="btn btn-xs" onclick="startRest(60)">60s</button>
+              <button class="btn btn-xs" onclick="startRest(90)">90s</button>
+              <button class="btn btn-xs btn-accent" onclick="addWorkout()">+ Ekle</button>
             </div>
           </div>
-          <div style="overflow-x:auto;">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th style="width:40px;">✓</th>
-                  <th>Gün / Bölge</th>
-                  <th>Hareket</th>
-                  <th>Set x Tekrar</th>
-                  <th>Ağırlık</th>
-                  <th style="width:45px;"></th>
-                </tr>
-              </thead>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th style="width:28px;"></th><th>Gün</th><th>Hareket</th><th>Set</th><th>Ağırlık</th><th style="width:32px;"></th></tr></thead>
               <tbody>
                 ${state.workouts.map((w, idx) => `
-                  <tr style="${w.done ? 'opacity:0.5;' : ''}">
-                    <td><input type="checkbox" ${w.done ? 'checked' : ''} onchange="toggleWorkout(${idx})" style="width:16px; height:16px;" /></td>
-                    <td><input value="${esc(w.day)}" onchange="updateWorkout(${idx}, 'day', this.value)" /></td>
-                    <td><input value="${esc(w.move)}" onchange="updateWorkout(${idx}, 'move', this.value)" /></td>
-                    <td><input value="${esc(w.sets)}" onchange="updateWorkout(${idx}, 'sets', this.value)" /></td>
-                    <td><input value="${esc(w.weight)}" onchange="updateWorkout(${idx}, 'weight', this.value)" /></td>
-                    <td><button class="btn-xs danger-btn" onclick="deleteWorkout(${idx})">✕</button></td>
+                  <tr style="${w.done ? 'opacity:0.45;' : ''}">
+                    <td><input type="checkbox" ${w.done ? 'checked' : ''} onchange="toggleWorkout(${idx})" style="width:15px;height:15px;" /></td>
+                    <td><input value="${esc(w.day)}" onchange="editWorkout(${idx},'day',this.value)" /></td>
+                    <td><input value="${esc(w.move)}" onchange="editWorkout(${idx},'move',this.value)" /></td>
+                    <td><input value="${esc(w.sets)}" onchange="editWorkout(${idx},'sets',this.value)" /></td>
+                    <td><input value="${esc(w.weight)}" onchange="editWorkout(${idx},'weight',this.value)" /></td>
+                    <td><button class="btn btn-xs" onclick="delWorkout(${idx})">✕</button></td>
                   </tr>
                 `).join('')}
               </tbody>
@@ -803,72 +944,57 @@
       `;
     }
 
-    // 3. NUTRITION & WATER TRACKER
-    if (activeHub === 'beden' && activeFolder === 'nutrition') {
-      const totKcal = state.meals.reduce((s, m) => s + (Number(m.kcal) || 0), 0);
-      const totProt = state.meals.reduce((s, m) => s + (Number(m.protein) || 0), 0);
+    if (hub.id === 'beden' && activeFolder === 'nutrition') {
+      const k = state.meals.reduce((s, m) => s + (Number(m.kcal) || 0), 0);
+      const p = state.meals.reduce((s, m) => s + (Number(m.protein) || 0), 0);
       return `
         <div class="card">
-          <div class="card-title">
-            <span>🥗 Düzenlenebilir Beslenme & Makro Programı</span>
-            <div style="display:flex; gap:6px;">
-              <button class="btn-xs outline-gold" onclick="addWater(250)">💧 +250ml Su (${state.bio.waterMl}ml)</button>
-              <button class="btn-xs gold-btn" onclick="addMeal()">+ Öğün</button>
+          <div class="card-head">
+            <span>Beslenme & Makro (${k}/${state.bio.targetKcal} kcal · ${p}/${state.bio.targetProtein}g)</span>
+            <div style="display:flex; gap:5px;">
+              <button class="btn btn-xs" onclick="addWater(250)">+250ml Su (${state.bio.waterMl}ml)</button>
+              <button class="btn btn-xs btn-accent" onclick="addMeal()">+ Öğün</button>
             </div>
           </div>
-          <div class="kpi-grid">
-            <div class="kpi-card">
-              <div class="kpi-label">Kalori Hedefi</div>
-              <div class="kpi-val">${totKcal} / ${state.bio.targetKcal}</div>
-              <div class="prog-wrap"><div class="prog-fill" style="width:${Math.min(100, (totKcal/state.bio.targetKcal)*100)}%"></div></div>
-            </div>
-            <div class="kpi-card">
-              <div class="kpi-label">Protein Hedefi</div>
-              <div class="kpi-val">${totProt}g / ${state.bio.targetProtein}g</div>
-              <div class="prog-wrap"><div class="prog-fill" style="width:${Math.min(100, (totProt/state.bio.targetProtein)*100)}%"></div></div>
-            </div>
-          </div>
-          <div style="overflow-x:auto;">
-            <table class="data-table">
-              <thead>
-                <tr><th>Öğün</th><th>İçerik</th><th style="width:85px;">Kcal</th><th style="width:85px;">Prot (g)</th><th style="width:45px;"></th></tr>
-              </thead>
+          <div class="prog-track"><div class="prog-bar" style="width:${Math.min(100, (k / state.bio.targetKcal) * 100)}%"></div></div>
+          <div class="table-wrap" style="margin-top:10px;">
+            <table>
+              <thead><tr><th>Öğün</th><th>İçerik</th><th style="width:75px;">Kcal</th><th style="width:75px;">Prot</th><th style="width:32px;"></th></tr></thead>
               <tbody>
                 ${state.meals.map((m, idx) => `
                   <tr>
-                    <td><input value="${esc(m.slot)}" onchange="updateMeal(${idx}, 'slot', this.value)" /></td>
-                    <td><input value="${esc(m.food)}" onchange="updateMeal(${idx}, 'food', this.value)" /></td>
-                    <td><input type="number" value="${m.kcal}" onchange="updateMeal(${idx}, 'kcal', this.value)" /></td>
-                    <td><input type="number" value="${m.protein}" onchange="updateMeal(${idx}, 'protein', this.value)" /></td>
-                    <td><button class="btn-xs danger-btn" onclick="deleteMeal(${idx})">✕</button></td>
+                    <td><input value="${esc(m.slot)}" onchange="editMeal(${idx},'slot',this.value)" /></td>
+                    <td><input value="${esc(m.food)}" onchange="editMeal(${idx},'food',this.value)" /></td>
+                    <td><input type="number" value="${m.kcal}" onchange="editMeal(${idx},'kcal',this.value)" /></td>
+                    <td><input type="number" value="${m.protein}" onchange="editMeal(${idx},'protein',this.value)" /></td>
+                    <td><button class="btn btn-xs" onclick="delMeal(${idx})">✕</button></td>
                   </tr>
                 `).join('')}
               </tbody>
             </table>
           </div>
-          <div class="form-grid" style="margin-top:12px;">
-            <div><label style="font-size:11px; color:var(--muted);">Hedef Kalori</label><input type="number" value="${state.bio.targetKcal}" onchange="updateBio('targetKcal', this.value)" /></div>
-            <div><label style="font-size:11px; color:var(--muted);">Hedef Protein</label><input type="number" value="${state.bio.targetProtein}" onchange="updateBio('targetProtein', this.value)" /></div>
-            <div><label style="font-size:11px; color:var(--muted);">Güncel Kilo (kg)</label><input type="number" step="0.1" value="${state.bio.currentWeight}" onchange="updateBio('currentWeight', this.value)" /></div>
-            <div><label style="font-size:11px; color:var(--muted);">Hedef Kilo (kg)</label><input type="number" step="0.1" value="${state.bio.targetWeight}" onchange="updateBio('targetWeight', this.value)" /></div>
+          <div class="grid-2" style="margin-top:10px;">
+            <div><span style="font-size:10.5px;color:var(--muted);">Hedef Kcal</span><input type="number" value="${state.bio.targetKcal}" onchange="editBio('targetKcal',this.value)" /></div>
+            <div><span style="font-size:10.5px;color:var(--muted);">Hedef Protein</span><input type="number" value="${state.bio.targetProtein}" onchange="editBio('targetProtein',this.value)" /></div>
+            <div><span style="font-size:10.5px;color:var(--muted);">Güncel Kilo</span><input type="number" step="0.1" value="${state.bio.currentWeight}" onchange="editBio('currentWeight',this.value)" /></div>
+            <div><span style="font-size:10.5px;color:var(--muted);">Hedef Kilo</span><input type="number" step="0.1" value="${state.bio.targetWeight}" onchange="editBio('targetWeight',this.value)" /></div>
           </div>
         </div>
       `;
     }
 
-    // 4. WARDROBE OUTFIT STUDIO
-    if (activeHub === 'envanter' && activeFolder === 'wardrobe') {
+    if (hub.id === 'envanter' && activeFolder === 'wardrobe') {
       const clothes = state.items.filter(i => i.hub === 'envanter' && i.folder === 'wardrobe');
       return `
         <div class="card">
-          <div class="card-title">
-            <span>👔 Gardırop & Kombin Stüdyosu</span>
-            <button class="btn-xs outline-gold" onclick="randomOutfit()">🎲 Rastgele Kombin Üret</button>
+          <div class="card-head">
+            <span>Kombin Oluşturucu</span>
+            <button class="btn btn-xs" onclick="randomOutfit()">Rastgele</button>
           </div>
-          <div class="outfit-grid">
-            ${[['top','Üst Giyim'],['bottom','Alt Giyim'],['outer','Dış Giyim'],['shoes','Ayakkabı']].map(([k, lbl]) => `
+          <div class="grid-2">
+            ${[['top','Üst'],['bottom','Alt'],['outer','Dış'],['shoes','Ayakkabı']].map(([k, lbl]) => `
               <div>
-                <label style="font-size:11px; color:var(--muted);">${lbl}</label>
+                <span style="font-size:10.5px;color:var(--muted);">${lbl}</span>
                 <select onchange="setOutfit('${k}', this.value)">
                   <option value="">Seç...</option>
                   ${clothes.map(c => `<option value="${esc(c.title)}" ${state.outfit[k] === c.title ? 'selected' : ''}>${esc(c.title)}</option>`).join('')}
@@ -879,261 +1005,243 @@
         </div>
       `;
     }
-
     return '';
   }
 
-  /* ==================== UNIVERSAL FOLDER CRUD ==================== */
-  function renderHubView() {
-    const hub = HUBS.find(h => h.id === activeHub);
-    const folder = hub.folders.find(f => f.id === activeFolder);
-    const isEnvanter = hub.id === 'envanter';
-    const isFinans = hub.id === 'finans';
-    const isAkis = hub.id === 'akis';
-    const isProjects = hub.id === 'odak' && activeFolder === 'projects';
-
-    let list = state.items.filter(i => i.hub === hub.id && i.folder === activeFolder);
-    if (tagFilter) {
-      list = list.filter(i => (i.tag || '').toLowerCase().includes(tagFilter.toLowerCase()));
-    }
+  function renderHubScreen() {
+    const hub = HUBS[screenIndex - 1];
+    const folder = hub.folders.find(f => f.id === activeFolder) || hub.folders[0];
+    let list = state.items.filter(i => i.hub === hub.id && i.folder === folder.id);
+    if (tagFilter) list = list.filter(i => (i.tag || '').toLowerCase().includes(tagFilter.toLowerCase()));
 
     return `
-      <div class="subfolder-bar">
-        ${hub.folders.map(f => {
-          const c = state.items.filter(i => i.hub === hub.id && i.folder === f.id).length;
-          return `<button class="folder-pill ${f.id === activeFolder ? 'active' : ''}" onclick="switchFolder('${f.id}')">${f.name} (${c})</button>`;
-        }).join('')}
-      </div>
-
-      ${renderSpecialWidget()}
-
-      <form class="card" onsubmit="createItem(event)">
-        <div class="card-title">
-          <span>➕ ${folder.name} — Yeni Kayıt</span>
-          <span style="font-size:11px; color:var(--muted);">Fotoğraf · Etiket · Akıllı Durum</span>
+      <div class="hub-screen">
+        <div class="hub-topbar">
+          <div class="hub-title-group">
+            <button class="back-dots-btn" onclick="goToScreen(0)" title="Ana Ekran">‹</button>
+            <div>
+              <div class="hub-name">${hub.name}</div>
+              <div class="hub-step">${screenIndex} / ${HUBS.length} · Sola/Sağa Kaydır</div>
+            </div>
+          </div>
+          <button class="hamburger-btn" onclick="openDrawer()" aria-label="Menü">
+            <span></span><span></span><span></span>
+          </button>
         </div>
-        <div class="form-grid">
-          <input id="inTitle" type="text" placeholder="Başlık / Ürün / Kişi / İşlem adı..." required />
-          ${isEnvanter ? `
-            <select id="inStatus">
-              <option value="Yeterli">🟢 Stok: Yeterli / Temiz</option>
-              <option value="Azaldı">🟡 Stok: Azaldı / Kirli</option>
-              <option value="Kritik">🔴 Kritik / Alınacak</option>
-            </select>
-          ` : ''}
-          ${isFinans ? `<input id="inAmount" type="number" step="0.01" placeholder="Tutar (₺) — örn: -450 veya +2500" />` : ''}
-          ${isAkis ? `<input id="inTime" type="text" placeholder="Saat / Tarih (örn: 19:30)" />` : ''}
-          ${isProjects ? `<input id="inProg" type="number" min="0" max="100" value="0" placeholder="İlerleme % (0-100)" />` : ''}
-          <input id="inTag" type="text" placeholder="Etiket (örn: #kombin, #bist, #önemli)" />
-        </div>
-        <div class="form-row">
-          <textarea id="inNote" rows="2" placeholder="Detay, artı/eksi analizi, miktar veya gözlem..."></textarea>
-        </div>
-        <div class="form-row" style="justify-content:space-between; align-items:center;">
-          <label style="font-size:12px; color:var(--gold-light); cursor:pointer;">
-            📷 Fotoğraf Ekle
-            <input type="file" id="inImg" accept="image/*" style="display:none;" onchange="document.getElementById('inImgLbl').textContent = this.files[0]?.name || ''" />
-            <span id="inImgLbl" style="color:var(--muted); font-size:11px;"></span>
-          </label>
-          <button type="submit" class="gold-btn">Kaydet</button>
-        </div>
-      </form>
 
-      ${tagFilter ? `<div style="margin-bottom:10px; font-size:12px;">Etiket Filtresi: <span class="tag tag-gold">${esc(tagFilter)}</span> <button class="btn-xs" onclick="tagFilter='';renderAll()">Temizle</button></div>` : ''}
+        <div class="hub-body">
+          <div class="subfolder-bar">
+            ${hub.folders.map(f => {
+              const cnt = state.items.filter(i => i.hub === hub.id && i.folder === f.id).length;
+              return `<button class="folder-pill ${f.id === folder.id ? 'active' : ''}" onclick="activeFolder='${f.id}';tagFilter='';render();">${f.name} (${cnt})</button>`;
+            }).join('')}
+          </div>
 
-      ${list.length === 0 ? `
-        <div class="empty-box">${folder.name} klasörü şu an boş. Yukarıdaki formdan kayıt ekleyebilirsin.</div>
-      ` : `
-        <div class="items-grid">
-          ${list.map(it => {
-            let stBadge = '';
-            if (it.status === 'Yeterli') stBadge = `<span class="tag tag-ok">🟢 Yeterli</span>`;
-            if (it.status === 'Azaldı') stBadge = `<span class="tag tag-warn">🟡 Azaldı</span>`;
-            if (it.status === 'Kritik') stBadge = `<span class="tag tag-crit">🔴 Kritik</span>`;
+          ${renderSpecialTool(hub)}
 
-            let brakeHtml = '';
-            if (it.cooldownUntil) {
-              const rem = it.cooldownUntil - Date.now();
-              if (rem > 0) {
-                const h = Math.floor(rem / 3600000);
-                const m = Math.floor((rem % 3600000) / 60000);
-                brakeHtml = `<span class="tag tag-warn">🛑 Soğuma: ${h}sa ${m}dk</span>`;
-              } else {
-                brakeHtml = `<span class="tag tag-ok">✅ 24s Fren Tamamlandı</span>`;
-              }
-            }
+          <form class="card" onsubmit="addHubItem(event)">
+            <div class="grid-2">
+              <input id="fTitle" type="text" placeholder="${folder.name} — yeni kayıt..." required />
+              ${hub.id === 'envanter' ? `
+                <select id="fStatus">
+                  <option value="Yeterli">Yeterli</option>
+                  <option value="Azaldı">Azaldı</option>
+                  <option value="Kritik">Kritik / Eksik</option>
+                </select>
+              ` : ''}
+              ${hub.id === 'finans' ? `<input id="fAmount" type="number" step="0.01" placeholder="Tutar (₺)" />` : ''}
+              ${hub.id === 'akis' ? `<input id="fTime" type="text" placeholder="Saat / Tarih" />` : ''}
+              ${(hub.id === 'odak' && folder.id === 'projects') ? `<input id="fProg" type="number" min="0" max="100" value="0" placeholder="İlerleme %" />` : ''}
+              <input id="fTag" type="text" placeholder="#etiket" />
+            </div>
+            <div class="row-flex">
+              <textarea id="fNote" class="box-input" rows="2" placeholder="Detay / not..."></textarea>
+            </div>
+            <div class="row-flex" style="justify-content:space-between; align-items:center;">
+              <label style="font-size:12px; color:var(--muted); cursor:pointer;">
+                + Fotoğraf
+                <input type="file" id="fImg" accept="image/*" style="display:none;" onchange="document.getElementById('fImgName').textContent=this.files[0]?.name||''" />
+                <span id="fImgName" style="font-size:11px;"></span>
+              </label>
+              <button type="submit" class="btn btn-accent">Ekle</button>
+            </div>
+          </form>
 
-            return `
-              <div class="item-card ${it.done ? 'done' : ''}">
-                <div>
-                  <div class="item-title">
-                    ${it.timeSlot ? `<span style="color:var(--gold);">[${esc(it.timeSlot)}]</span> ` : ''}
-                    ${esc(it.title)}
-                    ${it.amount ? `<span style="color:${it.amount >= 0 ? '#86efac' : '#fca5a5'}; margin-left:6px;">(${it.amount > 0 ? '+' : ''}${it.amount} ₺)</span>` : ''}
-                  </div>
-                  ${it.note ? `<div class="item-desc">${esc(it.note)}</div>` : ''}
-                  ${it.image ? `<img src="${it.image}" class="item-thumb" alt="görsel" />` : ''}
-                  ${(it.progress !== null && it.progress !== undefined) ? `
-                    <div style="margin-top:8px;">
-                      <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--muted);"><span>İlerleme</span><span>%${it.progress}</span></div>
-                      <div class="prog-wrap"><div class="prog-fill" style="width:${it.progress}%"></div></div>
-                      <div style="display:flex; gap:5px;">
-                        <button class="btn-xs" onclick="stepProg(${it.id}, -10)">-10%</button>
-                        <button class="btn-xs" onclick="stepProg(${it.id}, 10)">+10%</button>
-                      </div>
+          ${tagFilter ? `<div style="margin-bottom:10px; font-size:12px; color:var(--muted);">Filtre: <span class="chip chip-gold">${esc(tagFilter)}</span> <button class="btn btn-xs" onclick="tagFilter='';render();">Temizle</button></div>` : ''}
+
+          ${list.length === 0 ? `<div class="empty-msg">Bu klasörde henüz kayıt yok.</div>` : `
+            <div class="items-list">
+              ${list.map(it => {
+                let stChip = '';
+                if (it.status === 'Yeterli') stChip = `<span class="chip chip-ok">Yeterli</span>`;
+                if (it.status === 'Azaldı') stChip = `<span class="chip chip-warn">Azaldı</span>`;
+                if (it.status === 'Kritik') stChip = `<span class="chip chip-crit">Kritik</span>`;
+
+                let brakeChip = '';
+                if (it.cooldownUntil) {
+                  const rem = it.cooldownUntil - Date.now();
+                  brakeChip = rem > 0
+                    ? `<span class="chip chip-warn">Soğuma: ${Math.floor(rem / 3600000)}sa ${Math.floor((rem % 3600000) / 60000)}dk</span>`
+                    : `<span class="chip chip-ok">Fren Tamamlandı</span>`;
+                }
+
+                return `
+                  <div class="item-row ${it.done ? 'done' : ''}">
+                    <div class="item-t">
+                      ${it.timeSlot ? `<span style="color:var(--gold);">[${esc(it.timeSlot)}]</span> ` : ''}
+                      ${esc(it.title)}
+                      ${it.amount !== null && it.amount !== undefined ? `<span style="color:${it.amount >= 0 ? '#68b884' : '#cf6b6b'}; margin-left:6px;">${it.amount > 0 ? '+' : ''}${it.amount} ₺</span>` : ''}
                     </div>
-                  ` : ''}
-                  <div class="badges-row" style="margin-top:8px;">
-                    ${stBadge}
-                    ${brakeHtml}
-                    ${it.tag ? `<span class="tag tag-gold" onclick="setTagFilter(${it.id})">${esc(it.tag)}</span>` : ''}
-                    <span class="tag">${it.createdAt}</span>
+                    ${it.note ? `<div class="item-n">${esc(it.note)}</div>` : ''}
+                    ${it.image ? `<img src="${it.image}" class="item-img" alt="" />` : ''}
+                    ${(it.progress !== null && it.progress !== undefined) ? `
+                      <div>
+                        <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--muted);"><span>İlerleme</span><span>%${it.progress}</span></div>
+                        <div class="prog-track"><div class="prog-bar" style="width:${it.progress}%"></div></div>
+                        <div style="display:flex; gap:5px;">
+                          <button class="btn btn-xs" onclick="stepProg(${it.id},-10)">-10%</button>
+                          <button class="btn btn-xs" onclick="stepProg(${it.id},10)">+10%</button>
+                        </div>
+                      </div>
+                    ` : ''}
+                    <div class="meta-strip">
+                      ${stChip}
+                      ${brakeChip}
+                      ${it.tag ? `<span class="chip chip-gold" onclick="tagFilter='${esc(it.tag)}';render();">${esc(it.tag)}</span>` : ''}
+                      <span class="chip">${it.createdAt}</span>
+                    </div>
+                    <div class="item-actions">
+                      <div style="display:flex; gap:5px;">
+                        <button class="btn btn-xs" onclick="toggleDone(${it.id})">${it.done ? 'Geri Al' : '✓'}</button>
+                        ${it.status ? `<button class="btn btn-xs" onclick="cycleStatus(${it.id})">Durum</button>` : ''}
+                        <button class="btn btn-xs" onclick="openRoute(${it.id})">Taşı</button>
+                      </div>
+                      <button class="btn btn-xs" onclick="delItem(${it.id})">Sil</button>
+                    </div>
                   </div>
-                </div>
-                <div class="item-footer">
-                  <div style="display:flex; gap:5px; flex-wrap:wrap;">
-                    <button class="btn-xs" onclick="toggleItem(${it.id})">${it.done ? 'Geri Al' : '✓'}</button>
-                    ${it.status ? `<button class="btn-xs" onclick="cycleItemStatus(${it.id})">Durum</button>` : ''}
-                    <button class="btn-xs" onclick="openRoute(${it.id})">↗ Aktar</button>
-                  </div>
-                  <button class="btn-xs danger-btn" onclick="deleteItem(${it.id})">Sil</button>
-                </div>
-              </div>
-            `;
-          }).join('')}
+                `;
+              }).join('')}
+            </div>
+          `}
         </div>
-      `}
+      </div>
+      ${renderDots()}
     `;
   }
 
-  function renderAll() {
-    renderNav();
-    document.getElementById('appMain').innerHTML = activeHub === 'eylem' ? renderEylemHome() : renderHubView();
+  function render() {
+    document.getElementById('appRoot').innerHTML = screenIndex === 0 ? renderCaptureScreen() : renderHubScreen();
   }
 
-  /* ==================== ACTIONS & HELPERS ==================== */
-  async function createItem(e) {
+  /* ==================== CRUD & HELPERS ==================== */
+  function compressImg(file) {
+    return new Promise(res => {
+      const r = new FileReader();
+      r.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+          const c = document.createElement('canvas');
+          const s = Math.min(1, 640 / img.width);
+          c.width = img.width * s;
+          c.height = img.height * s;
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          res(c.toDataURL('image/jpeg', 0.72));
+        };
+        img.src = e.target.result;
+      };
+      r.readAsDataURL(file);
+    });
+  }
+
+  async function addHubItem(e) {
     e.preventDefault();
-    const title = document.getElementById('inTitle').value.trim();
+    const hub = HUBS[screenIndex - 1];
+    const title = document.getElementById('fTitle').value.trim();
     if (!title) return;
-    const note = document.getElementById('inNote')?.value.trim() || '';
-    const tag = document.getElementById('inTag')?.value.trim() || '';
-    const status = document.getElementById('inStatus')?.value || '';
-    const timeSlot = document.getElementById('inTime')?.value.trim() || '';
-    const amount = document.getElementById('inAmount')?.value ? Number(document.getElementById('inAmount').value) : null;
-    const progress = document.getElementById('inProg')?.value !== undefined ? Number(document.getElementById('inProg').value) : null;
-    const fileEl = document.getElementById('inImg');
+    const note = document.getElementById('fNote')?.value.trim() || '';
+    const tag = document.getElementById('fTag')?.value.trim() || '';
+    const status = document.getElementById('fStatus')?.value || '';
+    const timeSlot = document.getElementById('fTime')?.value.trim() || '';
+    const amount = document.getElementById('fAmount')?.value ? Number(document.getElementById('fAmount').value) : null;
+    const progress = document.getElementById('fProg')?.value !== undefined ? Number(document.getElementById('fProg').value) : null;
+    const fileEl = document.getElementById('fImg');
     let image = '';
-    if (fileEl && fileEl.files && fileEl.files[0]) {
-      image = await compressImg(fileEl.files[0]);
-    }
+    if (fileEl && fileEl.files && fileEl.files[0]) image = await compressImg(fileEl.files[0]);
 
     state.items.unshift({
       id: Date.now() + Math.floor(Math.random() * 999),
-      hub: activeHub,
+      hub: hub.id,
       folder: activeFolder,
       title, note, tag, status, timeSlot, amount, progress, image,
       done: false,
-      cooldownUntil: (activeHub === 'odak' && activeFolder === 'brake') ? Date.now() + 24 * 3600 * 1000 : null,
+      cooldownUntil: (hub.id === 'odak' && activeFolder === 'brake') ? Date.now() + 24 * 3600 * 1000 : null,
       createdAt: nowStr()
     });
     save();
-    renderAll();
+    render();
   }
 
-  function toggleItem(id) {
+  function toggleDone(id) { const it = state.items.find(i => i.id === id); if (it) it.done = !it.done; save(); render(); }
+  function delItem(id) { state.items = state.items.filter(i => i.id !== id); save(); render(); }
+  function stepProg(id, d) { const it = state.items.find(i => i.id === id); if (it) it.progress = Math.max(0, Math.min(100, (it.progress || 0) + d)); save(); render(); }
+  function cycleStatus(id) {
+    const o = ['Yeterli', 'Azaldı', 'Kritik'];
     const it = state.items.find(i => i.id === id);
-    if (it) it.done = !it.done;
-    save(); renderAll();
+    if (it) it.status = o[(o.indexOf(it.status) + 1) % o.length];
+    save(); render();
   }
 
-  function deleteItem(id) {
-    state.items = state.items.filter(i => i.id !== id);
-    save(); renderAll();
-  }
+  function setFocus(m) { focusOn = false; focusInit = m * 60; focusSec = m * 60; render(); }
+  function toggleFocus() { focusOn = !focusOn; render(); }
+  function resetFocus() { focusOn = false; focusSec = focusInit; render(); }
+  function startRest(s) { restSec = s; render(); }
 
-  function stepProg(id, d) {
-    const it = state.items.find(i => i.id === id);
-    if (it) it.progress = Math.max(0, Math.min(100, (it.progress || 0) + d));
-    save(); renderAll();
-  }
+  function addWorkout() { state.workouts.push({ id: Date.now(), day: 'Gün', move: 'Hareket', sets: '3x12', weight: '-', done: false }); save(); render(); }
+  function editWorkout(i, k, v) { state.workouts[i][k] = v; save(); }
+  function toggleWorkout(i) { state.workouts[i].done = !state.workouts[i].done; save(); render(); }
+  function delWorkout(i) { state.workouts.splice(i, 1); save(); render(); }
 
-  function cycleItemStatus(id) {
-    const order = ['Yeterli', 'Azaldı', 'Kritik'];
-    const it = state.items.find(i => i.id === id);
-    if (it) it.status = order[(order.indexOf(it.status) + 1) % order.length];
-    save(); renderAll();
-  }
+  function addMeal() { state.meals.push({ id: Date.now(), slot: 'Öğün', food: 'Besin', kcal: 300, protein: 20 }); save(); render(); }
+  function editMeal(i, k, v) { state.meals[i][k] = (k === 'kcal' || k === 'protein') ? Number(v) : v; save(); render(); }
+  function delMeal(i) { state.meals.splice(i, 1); save(); render(); }
+  function editBio(k, v) { state.bio[k] = Number(v); save(); render(); }
+  function addWater(ml) { state.bio.waterMl = (state.bio.waterMl || 0) + ml; save(); render(); }
 
-  function setTagFilter(id) {
-    const it = state.items.find(i => i.id === id);
-    if (it) { tagFilter = it.tag; renderAll(); }
-  }
-
-  /* TIMER CONTROLS */
-  function setFocusPreset(mins) {
-    focusRunning = false;
-    focusInitial = mins * 60;
-    focusSeconds = mins * 60;
-    renderAll();
-  }
-  function toggleFocusTimer() { focusRunning = !focusRunning; renderAll(); }
-  function resetFocusTimer() { focusRunning = false; focusSeconds = focusInitial; renderAll(); }
-  function startRest(sec) { restSeconds = sec; renderAll(); }
-
-  /* WORKOUT & MEAL CONTROLS */
-  function addWorkoutRow() {
-    state.workouts.push({ id: Date.now(), day: 'Yeni Gün', move: 'Egzersiz', sets: '3x12', weight: '-', done: false });
-    save(); renderAll();
-  }
-  function updateWorkout(idx, k, v) { state.workouts[idx][k] = v; save(); }
-  function toggleWorkout(idx) { state.workouts[idx].done = !state.workouts[idx].done; save(); renderAll(); }
-  function deleteWorkout(idx) { state.workouts.splice(idx, 1); save(); renderAll(); }
-
-  function addMeal() { state.meals.push({ id: Date.now(), slot: 'Ek Öğün', food: 'Besin', kcal: 300, protein: 20 }); save(); renderAll(); }
-  function updateMeal(idx, k, v) { state.meals[idx][k] = (k === 'kcal' || k === 'protein') ? Number(v) : v; save(); renderAll(); }
-  function deleteMeal(idx) { state.meals.splice(idx, 1); save(); renderAll(); }
-  function updateBio(k, v) { state.bio[k] = Number(v); save(); renderAll(); }
-  function addWater(ml) { state.bio.waterMl = (state.bio.waterMl || 0) + ml; save(); renderAll(); }
-
-  /* OUTFIT CONTROLS */
   function setOutfit(k, v) { state.outfit[k] = v; save(); }
   function randomOutfit() {
     const c = state.items.filter(i => i.hub === 'envanter' && i.folder === 'wardrobe');
-    if (!c.length) return alert('Önce Gardırop klasörüne kıyafet ekle.');
+    if (!c.length) return;
     const r = () => c[Math.floor(Math.random() * c.length)].title;
     state.outfit = { top: r(), bottom: r(), outer: r(), shoes: r() };
-    save(); renderAll();
+    save(); render();
   }
 
-  /* ROUTE MODAL */
   function openRoute(id) {
-    routeTargetId = id;
+    routingItemId = id;
     const it = state.items.find(i => i.id === id);
-    document.getElementById('routeTitlePreview').textContent = `"${it.title}" kaydını taşı:`;
-    document.getElementById('routeHubSel').innerHTML = HUBS.filter(h => h.id !== 'eylem').map(h => `<option value="${h.id}">${h.icon} ${h.name}</option>`).join('');
-    populateRouteFolders();
+    document.getElementById('routePreview').textContent = it.title;
+    document.getElementById('rHub').innerHTML = HUBS.map(h => `<option value="${h.id}">${h.name}</option>`).join('');
+    fillRouteFolders();
     document.getElementById('routeModal').classList.add('open');
   }
-  function populateRouteFolders() {
-    const h = HUBS.find(x => x.id === document.getElementById('routeHubSel').value);
-    document.getElementById('routeFolderSel').innerHTML = h.folders.map(f => `<option value="${f.id}">${f.name}</option>`).join('');
+  function fillRouteFolders() {
+    const h = HUBS.find(x => x.id === document.getElementById('rHub').value);
+    document.getElementById('rFolder').innerHTML = h.folders.map(f => `<option value="${f.id}">${f.name}</option>`).join('');
   }
   function confirmRoute() {
-    const it = state.items.find(i => i.id === routeTargetId);
+    const it = state.items.find(i => i.id === routingItemId);
     if (it) {
-      it.hub = document.getElementById('routeHubSel').value;
-      it.folder = document.getElementById('routeFolderSel').value;
+      it.hub = document.getElementById('rHub').value;
+      it.folder = document.getElementById('rFolder').value;
     }
-    save(); closeModal(); renderAll();
+    save(); closeRouteModal(); render();
   }
-  function closeModal() { document.getElementById('routeModal').classList.remove('open'); }
+  function closeRouteModal() { document.getElementById('routeModal').classList.remove('open'); }
 
-  /* IMPORT / EXPORT */
   function exportJSON() {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
-    a.download = `memento-os-yedek-${new Date().toISOString().slice(0,10)}.json`;
+    a.download = `memento-yedek-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
   }
   function importJSON(e) {
@@ -1143,29 +1251,27 @@
     r.onload = ev => {
       try {
         const d = JSON.parse(ev.target.result);
-        if (d && Array.isArray(d.items)) { state = d; save(); renderAll(); alert('MEMENTO OS yedeği yüklendi!'); }
-      } catch { alert('Geçersiz yedek dosyası.'); }
+        if (d && Array.isArray(d.items)) { state = d; save(); render(); }
+      } catch {}
     };
     r.readAsText(f);
   }
   function exportICS() {
     const stamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-    let ics = "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//MEMENTO OS//TR\n";
+    let ics = "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//MEMENTO//TR\n";
     state.items.filter(i => i.hub === 'akis').forEach(ev => {
-      ics += `BEGIN:VEVENT\nUID:${ev.id}@memento.os\nDTSTAMP:${stamp}\nDTSTART:${stamp}\nSUMMARY:${ev.title}\nDESCRIPTION:${(ev.note || '').replace(/\n/g, ' ')}\nEND:VEVENT\n`;
+      ics += `BEGIN:VEVENT\nUID:${ev.id}@memento\nDTSTAMP:${stamp}\nDTSTART:${stamp}\nSUMMARY:${ev.title}\nEND:VEVENT\n`;
     });
     ics += "END:VCALENDAR";
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
-    a.download = `memento-takvim-${new Date().toISOString().slice(0,10)}.ics`;
+    a.download = `memento-takvim-${new Date().toISOString().slice(0, 10)}.ics`;
     a.click();
   }
   function exportMarkdown() {
-    let md = `# MEMENTO OS — Obsidian Aktarımı\nTarih: ${nowStr()}\n\n## ⚡ Eylem Kutusu (N'aptın?)\n`;
-    state.actions.forEach(a => { md += `- **${a.time}** \`[${a.category}]\` ${a.text} *(Enerji: ${a.energy}/10)*\n`; });
-    md += `\n`;
-    HUBS.filter(h => h.id !== 'eylem').forEach(h => {
-      md += `## ${h.icon} ${h.name}\n`;
+    let md = `# MEMENTO — Obsidian Aktarımı\nTarih: ${nowStr()}\n\n`;
+    HUBS.forEach(h => {
+      md += `## ${h.name}\n`;
       h.folders.forEach(f => {
         md += `### ${f.name}\n`;
         const list = state.items.filter(i => i.hub === h.id && i.folder === f.id);
@@ -1176,7 +1282,7 @@
     });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown;charset=utf-8' }));
-    a.download = `memento-vault-${new Date().toISOString().slice(0,10)}.md`;
+    a.download = `memento-obsidian-${new Date().toISOString().slice(0, 10)}.md`;
     a.click();
   }
 
@@ -1184,7 +1290,7 @@
     navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {});
   }
 
-  renderAll();
+  render();
 </script>
 </body>
 </html>
