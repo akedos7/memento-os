@@ -32,15 +32,25 @@
     html, body {
       background: var(--bg);
       color: var(--text);
-      min-height: 100vh;
       width: 100%;
       overflow-x: hidden;
     }
 
-    /* SCREEN 0: CENTERED MINIMAL CAPTURE ("...") + GHOST VAPORIZATION */
-    .capture-screen {
-      min-height: 100vh;
+    /* LOCK VIEWPORT ON SCREEN 0 SO VERTICAL SCROLL NEVER HAPPENS */
+    body.capture-locked {
+      position: fixed;
+      inset: 0;
       width: 100%;
+      height: 100dvh;
+      max-height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+
+    /* SCREEN 0: CENTERED MINIMAL CAPTURE + ANIMATED DOTS + GHOST VAPORIZATION */
+    .capture-screen {
+      width: 100%;
+      height: 100dvh;
       background: #000000;
       display: flex;
       flex-direction: column;
@@ -48,6 +58,8 @@
       align-items: center;
       padding: 24px;
       position: relative;
+      overflow: hidden;
+      touch-action: pan-x;
     }
     .capture-stage {
       width: 100%;
@@ -58,12 +70,61 @@
       justify-content: center;
       position: relative;
     }
+    .input-box-wrap {
+      width: 100%;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+    }
+
+    /* IDLE 3-DOT ANIMATION (stops & hides immediately on tap/keyboard open) */
+    .idle-dots {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      font-size: 18px;
+      color: #5c5a54;
+      cursor: text;
+      user-select: none;
+      transition: opacity 0.14s ease;
+      z-index: 2;
+    }
+    .idle-dots.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .idle-dots .d1 { animation: dotStep1 1.8s infinite; }
+    .idle-dots .d2 { animation: dotStep2 1.8s infinite; }
+    .idle-dots .d3 { animation: dotStep3 1.8s infinite; }
+
+    @keyframes dotStep1 {
+      0%, 10% { opacity: 0.12; }
+      18%, 85% { opacity: 1; }
+      95%, 100% { opacity: 0.12; }
+    }
+    @keyframes dotStep2 {
+      0%, 34% { opacity: 0.12; }
+      44%, 85% { opacity: 1; }
+      95%, 100% { opacity: 0.12; }
+    }
+    @keyframes dotStep3 {
+      0%, 58% { opacity: 0.12; }
+      68%, 85% { opacity: 1; }
+      95%, 100% { opacity: 0.12; }
+    }
+
+    /* GHOST WORD EVAPORATION LAYER */
     .ghost-layer {
       position: absolute;
-      bottom: calc(100% - 10px);
+      bottom: calc(100% - 6px);
       left: 0;
       right: 0;
-      height: 90px;
+      height: 95px;
       pointer-events: none;
       display: flex;
       justify-content: center;
@@ -72,24 +133,24 @@
     }
     .ghost-word {
       position: absolute;
-      bottom: 8px;
+      bottom: 6px;
       font-size: 15.5px;
       font-weight: 400;
-      color: rgba(230, 228, 223, 0.85);
+      color: rgba(230, 228, 223, 0.88);
       white-space: nowrap;
       pointer-events: none;
       will-change: transform, opacity, filter, letter-spacing;
-      animation: ghostEvaporate 1.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      animation: ghostEvaporate 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
     @keyframes ghostEvaporate {
       0% {
-        opacity: 0.88;
+        opacity: 0.9;
         transform: translateY(0px) scale(1);
         filter: blur(0px);
         letter-spacing: 0.2px;
       }
       45% {
-        opacity: 0.42;
+        opacity: 0.4;
         transform: translateY(-22px) scale(1.03);
         filter: blur(2.5px);
         letter-spacing: 1.4px;
@@ -112,14 +173,10 @@
       font-weight: 400;
       line-height: 1.5;
       text-align: center;
-      caret-color: var(--gold);
+      caret-color: transparent;
       padding: 8px 12px;
       letter-spacing: 0.2px;
-    }
-    .capture-input::placeholder {
-      color: #54524d;
-      letter-spacing: 4px;
-      text-align: center;
+      z-index: 1;
     }
 
     .capture-sub {
@@ -684,8 +741,9 @@
   let whisperHtml = '';
   let routingItemId = null;
 
-  // GHOST CAPTURE BUFFER
+  // GHOST CAPTURE STATE
   let committedPrefix = '';
+  let isCaptureFocused = false;
 
   // LIVE TIMERS
   let focusSec = 25 * 60;
@@ -701,6 +759,18 @@
     save();
   }
   applyFont(state.fontId);
+
+  // Sync capture screen height with visualViewport so keyboard never triggers vertical scroll
+  function syncViewportHeight() {
+    if (screenIndex !== 0) return;
+    const scr = document.getElementById('captureScreen');
+    if (scr && window.visualViewport) {
+      scr.style.height = `${window.visualViewport.height}px`;
+    }
+  }
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncViewportHeight);
+  }
 
   setInterval(() => {
     let changed = false;
@@ -746,13 +816,13 @@
     return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   }
 
-  /* ==================== SEMANTIC CONNECTION ENGINE (BAĞLANTI MOTORU) ==================== */
+  /* ==================== SEMANTIC CONNECTION ENGINE ==================== */
   const STOPWORDS = new Set([
     'bir', 'bi', 'bu', 'şu', 'o', 've', 'ile', 'ama', 'fakat', 'için', 'gibi', 'kadar',
     'daha', 'çok', 'az', 'şey', 'sadece', 'süre', 'ben', 'sen', 'biz', 'siz', 'ne',
     'nasıl', 'neden', 'niye', 'değil', 'var', 'yok', 'bilmiyorum', 'galiba', 'sanırım',
     'yani', 'zaten', 'artık', 'şimdi', 'sonra', 'önce', 'olarak', 'olan', 'oldu', 'olacak',
-    'yapmak', 'etmek', 'almak', 'vermek', 'misin', 'mısın', 'musun', 'müsün', 'kadar', 'bile'
+    'yapmak', 'etmek', 'almak', 'vermek', 'misin', 'mısın', 'musun', 'müsün', 'bile'
   ]);
 
   function extractStems(text) {
@@ -776,7 +846,7 @@
     });
   }
 
-  /* ==================== GHOST VAPORIZATION ENGINE ==================== */
+  /* ==================== GHOST VAPORIZATION & IDLE DOTS ==================== */
   function spawnGhostWord(wordText) {
     const layer = document.getElementById('ghostLayer');
     if (!layer || !wordText.trim()) return;
@@ -786,24 +856,38 @@
     layer.appendChild(span);
     setTimeout(() => {
       if (span.parentNode) span.parentNode.removeChild(span);
-    }, 1300);
+    }, 1200);
+  }
+
+  function focusCapture() {
+    const el = document.getElementById('captureInput');
+    if (el) el.focus();
+  }
+
+  function onCaptureFocus() {
+    isCaptureFocused = true;
+    updateCaptureUI();
+  }
+
+  function onCaptureBlur() {
+    isCaptureFocused = false;
+    updateCaptureUI();
   }
 
   function onCaptureInput(e) {
     const el = e.target;
     const val = el.value;
 
-    // Detect when user has typed a word, added space(s), AND started typing the next word!
-    const match = val.match(/^([\s\S]*?\s+)(\S+)$/);
-    if (match) {
-      const finishedChunk = match[1];
-      const newWordStart = match[2];
-      committedPrefix += finishedChunk;
-      el.value = newWordStart;
-      spawnGhostWord(finishedChunk);
+    // Vaporize immediately the instant Space is pressed after a word
+    const spaceMatch = val.match(/^([\s\S]*?\S)\s+$/);
+    if (spaceMatch) {
+      const completedWord = spaceMatch[1];
+      committedPrefix += completedWord + ' ';
+      el.value = '';
+      spawnGhostWord(completedWord);
     }
 
-    updateSendBtn();
+    updateCaptureUI();
   }
 
   function handleCaptureKey(e) {
@@ -813,7 +897,6 @@
       submitCapture();
       return;
     }
-    // Allow seamless backspacing into previously evaporated words if active input is empty
     if (e.key === 'Backspace' && el.value.length === 0 && committedPrefix.length > 0) {
       e.preventDefault();
       const trimmed = committedPrefix.replace(/\s+$/, '');
@@ -825,7 +908,25 @@
         el.value = trimmed.slice(lastSpace + 1);
         committedPrefix = trimmed.slice(0, lastSpace + 1);
       }
-      updateSendBtn();
+      updateCaptureUI();
+    }
+  }
+
+  function updateCaptureUI() {
+    const el = document.getElementById('captureInput');
+    const btn = document.getElementById('sendMinimalBtn');
+    const dots = document.getElementById('idleDots');
+    if (!el) return;
+
+    const full = (committedPrefix + el.value).trim();
+    if (btn) {
+      if (full.length > 0) btn.classList.add('visible');
+      else btn.classList.remove('visible');
+    }
+    if (dots) {
+      // Show animated dots ONLY when unfocused AND empty
+      if (!isCaptureFocused && full.length === 0) dots.classList.remove('hidden');
+      else dots.classList.add('hidden');
     }
   }
 
@@ -846,7 +947,6 @@
     const timeMatch = raw.match(/\b([01]?\d|2[0-3]):[0-5]\d\b/);
     const timeSlot = timeMatch ? timeMatch[0] : '';
 
-    // Purchase hesitation intent
     const isThinkingToBuy = hasWord(t, ['almayı düşünüyorum', 'alsam mı', 'alınır mı', 'alacağım', 'sipariş versem', 'bakıyorum', 'kararsız']);
     if (isThinkingToBuy) {
       return {
@@ -859,7 +959,6 @@
       };
     }
 
-    // 1. BEDEN & SPOR
     if (hasWord(t, ['şınav', 'squat', 'row', 'plank', 'antrenman', 'spor', 'set', 'tekrar', 'idman', 'koşu', 'yürüyüş', 'kas', 'omuz', 'göğüs', 'sırt', 'bacak'])) {
       return { hub: 'beden', folder: 'workout', tag: '#spor', amount, timeSlot };
     }
@@ -873,7 +972,6 @@
       return { hub: 'beden', folder: 'sleep', tag: '#uyku', amount, timeSlot };
     }
 
-    // 2. ENVANTER & ALAN
     if (hasWord(t, ['kedi', 'mama', 'kum', 'tırmalama', 'veteriner'])) {
       return {
         hub: 'envanter',
@@ -928,7 +1026,6 @@
       return { hub: 'envanter', folder: 'docs', tag: '#evrak', status: 'Geçerli', amount, timeSlot };
     }
 
-    // 3. FİNANS & SİSTEM
     if (hasWord(t, ['bist', 'hisse', 'borsa', 'portföy', 'lejyoner', 'trade', 'kripto', 'dolar', 'altın', 'viop'])) {
       return { hub: 'finans', folder: 'market', tag: '#piyasa', amount, timeSlot };
     }
@@ -939,7 +1036,6 @@
       return { hub: 'finans', folder: 'cashflow', tag: '#finans', amount, timeSlot };
     }
 
-    // 4. ODAK & FREN
     if (hasWord(t, ['fren', 'dürtü', 'vazgeç', '24 saat', 'sabret'])) {
       return { hub: 'odak', folder: 'brake', tag: '#fren', cooldownUntil: Date.now() + 24 * 3600 * 1000, amount, timeSlot };
     }
@@ -947,7 +1043,6 @@
       return { hub: 'odak', folder: 'projects', tag: '#odak', progress: 20, amount, timeSlot };
     }
 
-    // 5. AKIŞ & TAKVİM
     if (hasWord(t, ['seyahat', 'otobüs', 'bilet', 'otel', 'tatil', 'kastamonu', 'çorlu', 'istanbul', 'mekan', 'restoran'])) {
       return { hub: 'akis', folder: 'travel', tag: '#seyahat', amount, timeSlot };
     }
@@ -955,7 +1050,6 @@
       return { hub: 'akis', folder: 'daily', tag: '#plan', amount, timeSlot };
     }
 
-    // 6. HAFIZA & İNSANLAR
     if (hasWord(t, ['kitap', 'film', 'dizi', 'oyun', 'valorant', 'rdr2', 'satranç', 'müzik', 'albüm'])) {
       return { hub: 'hafiza', folder: 'media', tag: '#medya', amount, timeSlot };
     }
@@ -966,7 +1060,6 @@
       return { hub: 'hafiza', folder: 'people', tag: '#insanlar', amount, timeSlot };
     }
 
-    // 7. TALAMUS & ZİHİN
     if (hasWord(t, ['fikir', 'acaba', 'yapsam mı', 'tasarım', 'konsept'])) {
       return { hub: 'talamus', folder: 'ideas', tag: '#fikir', amount, timeSlot };
     }
@@ -986,7 +1079,6 @@
     const fullText = (committedPrefix + el.value).trim();
     if (!fullText) return;
 
-    // Evaporate final active word visually upon submit
     if (el.value.trim()) spawnGhostWord(el.value.trim());
 
     const route = classifyInput(fullText);
@@ -1016,7 +1108,7 @@
     const links = findRelatedNotes(newItem);
     committedPrefix = '';
     el.value = '';
-    updateSendBtn();
+    updateCaptureUI();
 
     const linkText = links.length > 0 ? ` · <span>${links.length} notla bağlandı</span>` : '';
     whisperHtml = `↳ <span>${hubObj.name}</span> · ${folderObj.name}${linkText}`;
@@ -1033,19 +1125,11 @@
     }, 2600);
   }
 
-  function updateSendBtn() {
-    const el = document.getElementById('captureInput');
-    const btn = document.getElementById('sendMinimalBtn');
-    if (!el || !btn) return;
-    const hasAny = (committedPrefix + el.value).trim().length > 0;
-    if (hasAny) btn.classList.add('visible');
-    else btn.classList.remove('visible');
-  }
-
   /* ==================== SWIPE & NAVIGATION ==================== */
   function goToScreen(idx) {
     screenIndex = Math.max(0, Math.min(HUBS.length, idx));
     committedPrefix = '';
+    isCaptureFocused = false;
     if (screenIndex > 0) {
       const h = HUBS[screenIndex - 1];
       activeFolder = h.folders[0].id;
@@ -1065,6 +1149,13 @@
     touchStartY = t.clientY;
     ignoreSwipe = !!e.target.closest('.subfolder-bar, .table-wrap, input, select');
   }, { passive: true });
+
+  document.addEventListener('touchmove', (e) => {
+    // Prevent vertical rubber-band scrolling on the minimal capture screen
+    if (screenIndex === 0) {
+      e.preventDefault();
+    }
+  }, { passive: false });
 
   document.addEventListener('touchend', (e) => {
     if (ignoreSwipe) return;
@@ -1114,19 +1205,26 @@
 
   function renderCaptureScreen() {
     return `
-      <div class="capture-screen">
-        <div class="capture-stage">
+      <div id="captureScreen" class="capture-screen" onclick="focusCapture()">
+        <div class="capture-stage" onclick="event.stopPropagation()">
           <div id="ghostLayer" class="ghost-layer"></div>
-          <input
-            id="captureInput"
-            type="text"
-            class="capture-input"
-            placeholder="..."
-            autocomplete="off"
-            autofocus
-            oninput="onCaptureInput(event)"
-            onkeydown="handleCaptureKey(event)"
-          />
+          <div class="input-box-wrap">
+            <div id="idleDots" class="idle-dots" onclick="focusCapture()">
+              <span class="d1">.</span><span class="d2">.</span><span class="d3">.</span>
+            </div>
+            <input
+              id="captureInput"
+              type="text"
+              class="capture-input"
+              autocomplete="off"
+              autocorrect="off"
+              spellcheck="false"
+              onfocus="onCaptureFocus()"
+              onblur="onCaptureBlur()"
+              oninput="onCaptureInput(event)"
+              onkeydown="handleCaptureKey(event)"
+            />
+          </div>
           <div class="capture-sub">
             <button id="sendMinimalBtn" class="send-minimal" onclick="submitCapture()">↵</button>
             <div id="whisperStatus" class="whisper-status" style="opacity:${whisperHtml ? '1' : '0'};">${whisperHtml}</div>
@@ -1392,7 +1490,14 @@
   }
 
   function render() {
-    document.getElementById('appRoot').innerHTML = screenIndex === 0 ? renderCaptureScreen() : renderHubScreen();
+    if (screenIndex === 0) {
+      document.body.classList.add('capture-locked');
+      document.getElementById('appRoot').innerHTML = renderCaptureScreen();
+      syncViewportHeight();
+    } else {
+      document.body.classList.remove('capture-locked');
+      document.getElementById('appRoot').innerHTML = renderHubScreen();
+    }
   }
 
   /* ==================== CRUD & HELPERS ==================== */
