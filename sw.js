@@ -1,9 +1,9 @@
-const CACHE_NAME = 'memento-os-v4';
+const CACHE_NAME = 'memento-os-v5';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './icon.svg'
+  './icon.png'
 ];
 
 self.addEventListener('install', (event) => {
