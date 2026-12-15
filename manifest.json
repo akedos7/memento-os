@@ -1,15 +1,14 @@
 {
-  "name": "MOMENTO OS — Dijital İkinci Beyin & Yaşam İşletim Sistemi",
-  "short_name": "MOMENTO OS",
-  "description": "Talamus, Odak & Karar Freni, Akış, Beden & Sağlık, Envanter ve Hafıza Hub'ı",
+  "name": "MEMENTO OS",
+  "short_name": "MEMENTO",
+  "description": "A'dan Z'ye Kişisel Hayat İşletim Sistemi",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#090D16",
-  "theme_color": "#090D16",
-  "orientation": "portrait-primary",
+  "background_color": "#050505",
+  "theme_color": "#050505",
   "icons": [
     {
-      "src": "./icon.svg",
+      "src": "icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
