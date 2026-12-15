@@ -76,7 +76,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      min-height: 44px;
+      height: 42px;
     }
 
     /* IDLE 3-DOT ANIMATION (stops & hides immediately on tap/keyboard open) */
@@ -165,13 +165,17 @@
 
     .capture-input {
       width: 100%;
+      height: 40px;
       background: transparent;
       border: none;
       outline: none;
+      resize: none;
+      overflow: hidden;
+      white-space: nowrap;
       color: var(--text);
       font-size: 15.5px;
       font-weight: 400;
-      line-height: 1.5;
+      line-height: 24px;
       text-align: center;
       caret-color: transparent;
       padding: 8px 12px;
@@ -760,7 +764,6 @@
   }
   applyFont(state.fontId);
 
-  // Sync capture screen height with visualViewport so keyboard never triggers vertical scroll
   function syncViewportHeight() {
     if (screenIndex !== 0) return;
     const scr = document.getElementById('captureScreen');
@@ -859,9 +862,13 @@
     }, 1200);
   }
 
-  function focusCapture() {
+  function focusCapture(e) {
+    if (e) e.preventDefault();
     const el = document.getElementById('captureInput');
-    if (el) el.focus();
+    if (!el) return;
+    el.focus();
+    const len = el.value.length;
+    try { el.setSelectionRange(len, len); } catch {}
   }
 
   function onCaptureFocus() {
@@ -876,7 +883,8 @@
 
   function onCaptureInput(e) {
     const el = e.target;
-    const val = el.value;
+    const val = el.value.replace(/\n/g, ' ');
+    if (val !== el.value) el.value = val;
 
     // Vaporize immediately the instant Space is pressed after a word
     const spaceMatch = val.match(/^([\s\S]*?\S)\s+$/);
@@ -892,7 +900,7 @@
 
   function handleCaptureKey(e) {
     const el = e.target;
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === 'Enter') {
       e.preventDefault();
       submitCapture();
       return;
@@ -924,7 +932,6 @@
       else btn.classList.remove('visible');
     }
     if (dots) {
-      // Show animated dots ONLY when unfocused AND empty
       if (!isCaptureFocused && full.length === 0) dots.classList.remove('hidden');
       else dots.classList.add('hidden');
     }
@@ -1151,7 +1158,6 @@
   }, { passive: true });
 
   document.addEventListener('touchmove', (e) => {
-    // Prevent vertical rubber-band scrolling on the minimal capture screen
     if (screenIndex === 0) {
       e.preventDefault();
     }
@@ -1205,27 +1211,29 @@
 
   function renderCaptureScreen() {
     return `
-      <div id="captureScreen" class="capture-screen" onclick="focusCapture()">
-        <div class="capture-stage" onclick="event.stopPropagation()">
+      <div id="captureScreen" class="capture-screen" ontouchstart="focusCapture(event)" onclick="focusCapture(event)">
+        <div class="capture-stage">
           <div id="ghostLayer" class="ghost-layer"></div>
           <div class="input-box-wrap">
-            <div id="idleDots" class="idle-dots" onclick="focusCapture()">
+            <div id="idleDots" class="idle-dots">
               <span class="d1">.</span><span class="d2">.</span><span class="d3">.</span>
             </div>
-            <input
+            <textarea
               id="captureInput"
-              type="text"
+              rows="1"
+              enterkeyhint="send"
               class="capture-input"
-              autocomplete="off"
+              autocomplete="new-password"
               autocorrect="off"
+              autocapitalize="off"
               spellcheck="false"
               onfocus="onCaptureFocus()"
               onblur="onCaptureBlur()"
               oninput="onCaptureInput(event)"
               onkeydown="handleCaptureKey(event)"
-            />
+            ></textarea>
           </div>
-          <div class="capture-sub">
+          <div class="capture-sub" ontouchstart="event.stopPropagation()" onclick="event.stopPropagation()">
             <button id="sendMinimalBtn" class="send-minimal" onclick="submitCapture()">↵</button>
             <div id="whisperStatus" class="whisper-status" style="opacity:${whisperHtml ? '1' : '0'};">${whisperHtml}</div>
           </div>
