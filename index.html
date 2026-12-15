@@ -30,34 +30,48 @@
       -webkit-tap-highlight-color: transparent;
     }
     html, body {
-      background: var(--bg);
-      color: var(--text);
-      width: 100%;
-      overflow-x: hidden;
-    }
-
-    /* LOCK VIEWPORT ON SCREEN 0 SO VERTICAL SCROLL NEVER HAPPENS */
-    body.capture-locked {
       position: fixed;
       inset: 0;
       width: 100%;
       height: 100dvh;
       max-height: 100dvh;
+      background: var(--bg);
+      color: var(--text);
       overflow: hidden;
       overscroll-behavior: none;
     }
 
-    /* SCREEN 0: CENTERED MINIMAL CAPTURE + ANIMATED DOTS + GHOST VAPORIZATION */
-    .capture-screen {
-      width: 100%;
+    /* LAUNCHER HORIZONTAL CAROUSEL SHELL */
+    .viewport-shell {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
       height: 100dvh;
+      overflow: hidden;
       background: #000000;
+    }
+    .carousel-track {
+      display: flex;
+      width: 800vw;
+      height: 100dvh;
+      will-change: transform;
+      transform: translate3d(0, 0, 0);
+    }
+    .page-slide {
+      width: 100vw;
+      height: 100dvh;
+      flex-shrink: 0;
+      position: relative;
+      background: #000000;
+    }
+
+    /* SCREEN 0: LOCKED CAPTURE + ANIMATED DOTS + GHOST VAPORIZATION */
+    .capture-slide {
       display: flex;
       flex-direction: column;
       justify-content: center;
       align-items: center;
       padding: 24px;
-      position: relative;
       overflow: hidden;
       touch-action: pan-x;
     }
@@ -79,7 +93,7 @@
       height: 42px;
     }
 
-    /* IDLE 3-DOT ANIMATION (stops & hides immediately on tap/keyboard open) */
+    /* IDLE 3-DOT ANIMATION */
     .idle-dots {
       position: absolute;
       inset: 0;
@@ -185,17 +199,19 @@
 
     .capture-sub {
       margin-top: 14px;
-      min-height: 30px;
+      min-height: 36px;
       display: flex;
       flex-direction: column;
       align-items: center;
       gap: 10px;
+      padding: 0 12px;
     }
     .whisper-status {
       font-size: 11.5px;
       color: var(--muted);
       text-align: center;
-      transition: opacity 0.4s ease;
+      line-height: 1.4;
+      transition: opacity 0.35s ease;
     }
     .whisper-status span { color: var(--gold); }
     .send-minimal {
@@ -222,21 +238,21 @@
     /* PAGE DOTS */
     .dots-bar {
       position: fixed;
-      bottom: 14px;
+      bottom: 12px;
       left: 0;
       right: 0;
       display: flex;
       justify-content: center;
       gap: 6px;
       pointer-events: none;
-      z-index: 20;
+      z-index: 30;
     }
     .dot {
       width: 4px;
       height: 4px;
       border-radius: 50%;
       background: #232327;
-      transition: all 0.2s ease;
+      transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .dot.active {
       width: 14px;
@@ -245,21 +261,24 @@
     }
 
     /* HUB PAGES (SCREENS 1..7) */
-    .hub-screen {
-      min-height: 100vh;
-      padding-bottom: 54px;
-      background: #000000;
+    .hub-slide {
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: contain;
+      padding-bottom: 64px;
     }
     .hub-topbar {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 15px 18px;
+      padding: 14px 16px;
       border-bottom: 1px solid var(--border);
       position: sticky;
       top: 0;
       background: rgba(0, 0, 0, 0.94);
-      z-index: 40;
+      backdrop-filter: blur(8px);
+      z-index: 20;
     }
     .hub-title-group {
       display: flex;
@@ -314,13 +333,13 @@
       top: 0;
       right: 0;
       bottom: 0;
-      width: 275px;
+      width: 285px;
       background: #08080a;
       border-left: 1px solid var(--border);
       padding: 18px 14px;
       z-index: 90;
       transform: translateX(100%);
-      transition: transform 0.22s ease;
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -332,7 +351,7 @@
       text-transform: uppercase;
       letter-spacing: 1px;
       color: var(--muted);
-      margin: 12px 0 6px 8px;
+      margin: 14px 0 6px 8px;
     }
     .drawer-item {
       width: 100%;
@@ -371,12 +390,32 @@
       border-color: var(--gold);
       color: var(--gold);
     }
+    .learned-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding: 0 6px;
+      max-height: 150px;
+      overflow-y: auto;
+    }
+    .learned-chip {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-size: 11px;
+      color: var(--text);
+      gap: 6px;
+    }
 
     /* CONTENT CONTAINER */
     .hub-body {
       max-width: 860px;
       margin: 0 auto;
-      padding: 16px;
+      padding: 14px;
     }
 
     /* SUBFOLDER PILLS */
@@ -385,7 +424,7 @@
       gap: 6px;
       overflow-x: auto;
       padding-bottom: 10px;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
       scrollbar-width: none;
     }
     .subfolder-bar::-webkit-scrollbar { display: none; }
@@ -410,8 +449,8 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 14px;
-      margin-bottom: 14px;
+      padding: 13px;
+      margin-bottom: 12px;
     }
     .card-head {
       font-size: 12.5px;
@@ -426,7 +465,7 @@
     }
     .grid-2 {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
     }
     .row-flex {
@@ -439,11 +478,12 @@
       background: #000000;
       border: 1px solid var(--border);
       color: var(--text);
-      padding: 9px 11px;
+      padding: 8px 10px;
       border-radius: 9px;
-      font-size: 13px;
+      font-size: 12.5px;
       outline: none;
       width: 100%;
+      min-width: 0;
     }
     input:focus, select:focus, textarea.box-input:focus {
       border-color: var(--gold);
@@ -463,7 +503,7 @@
       border-color: var(--gold);
       color: var(--gold);
     }
-    button.btn-xs { padding: 4px 9px; font-size: 11px; border-radius: 7px; }
+    button.btn-xs { padding: 4px 8px; font-size: 11px; border-radius: 7px; }
 
     /* TIMERS & BARS */
     .clock-box {
@@ -545,15 +585,33 @@
       gap: 6px;
     }
 
-    /* TABLES */
-    .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    th, td { padding: 7px 6px; border-bottom: 1px solid var(--border); text-align: left; }
-    th { color: var(--muted); font-weight: 500; font-size: 11px; }
+    /* COMPACT MOBILE TABLES (NO HORIZONTAL OVERFLOW) */
+    .compact-table {
+      width: 100%;
+      table-layout: fixed;
+      border-collapse: collapse;
+      font-size: 11.5px;
+    }
+    .compact-table th, .compact-table td {
+      padding: 5px 3px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: middle;
+    }
+    .compact-table th {
+      color: var(--muted);
+      font-weight: 500;
+      font-size: 10.5px;
+    }
+    .compact-table input {
+      padding: 6px 5px;
+      font-size: 11.5px;
+      border-radius: 7px;
+    }
 
     .empty-msg {
       text-align: center;
-      padding: 32px 12px;
+      padding: 28px 12px;
       color: var(--muted);
       font-size: 12px;
       border: 1px dashed var(--border);
@@ -584,7 +642,11 @@
 </head>
 <body>
 
-<div id="appRoot"></div>
+<div class="viewport-shell" id="viewportShell">
+  <div class="carousel-track" id="carouselTrack"></div>
+</div>
+
+<div class="dots-bar" id="dotsBar"></div>
 
 <!-- HAMBURGER MENU DRAWER -->
 <div class="drawer-backdrop" id="drawerBackdrop" onclick="closeDrawer()"></div>
@@ -596,6 +658,9 @@
     </div>
     <div class="drawer-section-lbl">Alanlar</div>
     <div id="drawerHubList"></div>
+
+    <div class="drawer-section-lbl">Öğrenilen Bağlamlar</div>
+    <div class="learned-list" id="drawerLearnedList"></div>
 
     <div class="drawer-section-lbl">Yazı Tipi (Oval)</div>
     <div class="font-pills" id="fontPicker"></div>
@@ -622,6 +687,10 @@
       <select id="rHub" onchange="fillRouteFolders()"></select>
       <select id="rFolder"></select>
     </div>
+    <label id="learnMoveWrap" style="display:none; align-items:center; gap:8px; margin-top:10px; font-size:11.5px; color:var(--gold); cursor:pointer;">
+      <input type="checkbox" id="learnMoveCheck" checked style="width:15px; height:15px;" />
+      <span id="learnMoveLabel"></span>
+    </label>
     <div class="row-flex" style="justify-content:flex-end; margin-top:12px;">
       <button class="btn" onclick="closeRouteModal()">İptal</button>
       <button class="btn btn-accent" onclick="confirmRoute()">Taşı</button>
@@ -715,16 +784,17 @@
   const DEFAULT_STATE = {
     fontId: 'jakarta',
     items: [],
+    learnedEntities: [],
     workouts: [
-      { id: 1, day: '1. Gün (İtiş)', move: 'Şınav / Floor Press', sets: '4x12', weight: 'Vücut / 5kg', done: false },
-      { id: 2, day: '2. Gün (Çekiş)', move: 'Bent-Over Row', sets: '4x12', weight: '5kg', done: false },
-      { id: 3, day: '3. Gün (Bacak & Core)', move: 'Goblet Squat + Plank', sets: '4x15 + 45sn', weight: '5kg', done: false }
+      { id: 1, day: '1. Gün', move: 'Şınav / Floor Press', sets: '4x12', weight: '5kg', done: false },
+      { id: 2, day: '2. Gün', move: 'Bent-Over Row', sets: '4x12', weight: '5kg', done: false },
+      { id: 3, day: '3. Gün', move: 'Goblet Squat', sets: '4x15', weight: '5kg', done: false }
     ],
     meals: [
-      { id: 1, slot: 'Sabah (07:30)', food: 'Yumurta + Yulaf + Peynir', kcal: 650, protein: 35 },
-      { id: 2, slot: 'Öğle (12:30)', food: 'Ana Öğün + Karbonhidrat', kcal: 850, protein: 45 },
-      { id: 3, slot: 'Akşam (19:30)', food: 'Et / Tavuk + Pilav / Makarna', kcal: 900, protein: 55 },
-      { id: 4, slot: 'Gece Ara Öğün', food: 'Kuruyemiş + Süt / Muz', kcal: 450, protein: 18 }
+      { id: 1, slot: 'Sabah', food: 'Yumurta + Yulaf', kcal: 650, protein: 35 },
+      { id: 2, slot: 'Öğle', food: 'Ana Öğün + Karb', kcal: 850, protein: 45 },
+      { id: 3, slot: 'Akşam', food: 'Tavuk + Pilav', kcal: 900, protein: 55 },
+      { id: 4, slot: 'Ara Öğün', food: 'Kuruyemiş + Süt', kcal: 450, protein: 18 }
     ],
     bio: {
       currentWeight: 55,
@@ -736,15 +806,18 @@
     outfit: { top: '', bottom: '', outer: '', shoes: '' }
   };
 
-  let state = JSON.parse(localStorage.getItem('memento_os_v5') || 'null') || DEFAULT_STATE;
+  let state = JSON.parse(localStorage.getItem('memento_os_v6') || localStorage.getItem('memento_os_v5') || 'null') || DEFAULT_STATE;
   if (!state.fontId) state.fontId = 'jakarta';
+  if (!Array.isArray(state.learnedEntities)) state.learnedEntities = [];
 
   let screenIndex = 0;
-  let activeFolder = 'inbox';
+  const hubActiveFolders = {};
+  HUBS.forEach(h => { hubActiveFolders[h.id] = h.folders[0].id; });
   let tagFilter = '';
   let whisperTimer = null;
   let whisperHtml = '';
   let routingItemId = null;
+  let detectedRouteEntity = null;
 
   // GHOST CAPTURE STATE
   let committedPrefix = '';
@@ -757,7 +830,6 @@
   let focusTopic = 'Derin Odak';
   let restSec = 0;
 
-  // ATTRIBUTES TO BLOCK ANDROID AUTOFILL (KEY/CARD/LOCATION BAR) EVERYWHERE
   const NO_AUTOFILL = `autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other" readonly ontouchstart="this.removeAttribute('readonly')" onmousedown="this.removeAttribute('readonly')" onfocus="this.removeAttribute('readonly')"`;
 
   function applyFont(fontId) {
@@ -768,15 +840,14 @@
   }
   applyFont(state.fontId);
 
-  function syncViewportHeight() {
-    if (screenIndex !== 0) return;
-    const scr = document.getElementById('captureScreen');
+  function syncCaptureHeight() {
+    const scr = document.getElementById('captureSlide');
     if (scr && window.visualViewport) {
       scr.style.height = `${window.visualViewport.height}px`;
     }
   }
   if (window.visualViewport) {
-    window.visualViewport.addEventListener('resize', syncViewportHeight);
+    window.visualViewport.addEventListener('resize', syncCaptureHeight);
   }
 
   setInterval(() => {
@@ -816,11 +887,118 @@
     return new Date().toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   }
   function save() {
-    localStorage.setItem('memento_os_v5', JSON.stringify(state));
+    localStorage.setItem('memento_os_v6', JSON.stringify(state));
   }
   function esc(str) {
     if (!str) return '';
     return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  }
+  function escRx(str) {
+    return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  /* ==================== SELF-LEARNING CONTEXT & RETROACTIVE RE-CATEGORIZATION ==================== */
+  const CONCEPT_MAP = [
+    { keys: ['kedi', 'kedim', 'kedimiz', 'köpek', 'köpeğim', 'kuş', 'kuşum', 'evcil hayvan', 'evcil hayvanım', 'hayvanım'], hub: 'envanter', folder: 'home', tag: '#kedi', status: 'Yeterli' },
+    { keys: ['arkadaş', 'arkadaşım', 'sevgili', 'sevgilim', 'kız arkadaşım', 'anne', 'annem', 'baba', 'babam', 'kardeş', 'kardeşim', 'abi', 'abim', 'abla', 'ablam', 'kuzen', 'kuzenim', 'müşteri', 'müşterim', 'iş arkadaşım', 'hoca', 'hocam', 'doktor', 'doktorum', 'kişi', 'insan'], hub: 'hafiza', folder: 'people', tag: '#insanlar', status: '' },
+    { keys: ['iş yeri', 'iş yerim', 'şirket', 'şirketim', 'firma', 'firmam', 'proje', 'projem', 'sistem', 'sistemim', 'uygulama', 'uygulamam', 'bot', 'botum', 'script'], hub: 'odak', folder: 'projects', tag: '#proje', status: '' },
+    { keys: ['mikrofon', 'mikrofonum', 'ses kartı', 'ses kartım', 'kulaklık', 'kulaklığım', 'monitör', 'monitörüm', 'ekipman', 'ekipmanım', 'enstrüman', 'stüdyo'], hub: 'envanter', folder: 'studio', tag: '#stüdyo', status: 'Aktif' },
+    { keys: ['sunucu', 'sunucum', 'server', 'telefon', 'telefonum', 'bilgisayar', 'abonelik', 'aboneliğim', 'hat', 'hattım', 'operatör', 'program', 'yazılım'], hub: 'envanter', folder: 'tech', tag: '#teknoloji', status: 'Aktif' },
+    { keys: ['hisse', 'hissesi', 'borsa', 'portföy', 'fon', 'coin', 'kripto', 'yatırım'], hub: 'finans', folder: 'market', tag: '#piyasa', status: '' },
+    { keys: ['oyun', 'oyunum', 'kitap', 'kitabım', 'film', 'dizi', 'anime', 'albüm', 'şarkı'], hub: 'hafiza', folder: 'media', tag: '#medya', status: '' },
+    { keys: ['öğün', 'besin', 'takviye', 'supplement', 'protein', 'vitamin'], hub: 'beden', folder: 'nutrition', tag: '#beslenme', status: '' },
+    { keys: ['yemek', 'yiyecek', 'içecek', 'malzeme', 'kahve', 'çay', 'mutfak', 'market', 'ürün'], hub: 'envanter', folder: 'kitchen', tag: '#mutfak', status: 'Yeterli' },
+    { keys: ['kıyafet', 'kıyafetim', 'giysi', 'ayakkabı', 'ayakkabım', 'mont', 'ceket', 'pantolon', 'tişört'], hub: 'envanter', folder: 'wardrobe', tag: '#gardırop', status: 'Temiz' },
+    { keys: ['mekan', 'kafe', 'restoran', 'şehir', 'ilçe', 'köy', 'memleket', 'otel', 'tatil'], hub: 'akis', folder: 'travel', tag: '#seyahat', status: '' }
+  ];
+
+  function matchConcept(conceptRaw) {
+    const c = conceptRaw.toLowerCase().trim();
+    for (const entry of CONCEPT_MAP) {
+      for (const k of entry.keys) {
+        if (c === k || c.startsWith(k + ' ') || c.endsWith(' ' + k) || c.includes(' ' + k + ' ')) {
+          return entry;
+        }
+      }
+    }
+    return null;
+  }
+
+  function retroactiveReclassify(rule) {
+    let movedCount = 0;
+    const rx = new RegExp(`(?<![a-zçğıöşü])${escRx(rule.key)}(?:'?[a-zçğıöşü]*)?(?![a-zçğıöşü])`, 'i');
+    state.items.forEach(item => {
+      if (rx.test(item.title) || rx.test(item.note || '')) {
+        if (item.hub !== rule.hub || item.folder !== rule.folder) {
+          item.hub = rule.hub;
+          item.folder = rule.folder;
+          if (!item.tag || ['#gelen', '#insanlar', '#fikir'].includes(item.tag)) {
+            item.tag = rule.tag || item.tag;
+          }
+          if (rule.status && !item.status) {
+            item.status = rule.status;
+          }
+          movedCount++;
+        }
+      }
+    });
+    return movedCount;
+  }
+
+  function upsertLearnedEntity(display, hub, folder, tag, status = '') {
+    const key = display.trim().toLowerCase();
+    if (!key || key.length < 2) return null;
+    const existingIdx = state.learnedEntities.findIndex(e => e.key === key);
+    const rule = {
+      key,
+      display: display.trim(),
+      hub,
+      folder,
+      tag,
+      status
+    };
+    if (existingIdx >= 0) state.learnedEntities[existingIdx] = rule;
+    else state.learnedEntities.unshift(rule);
+    const movedCount = retroactiveReclassify(rule);
+    save();
+    return { rule, movedCount };
+  }
+
+  function detectAndLearnContext(raw) {
+    // Strip conversational fillers
+    let cleaned = raw
+      .replace(/[,!.?]+$/g, '')
+      .replace(/\b(bu arada|aslında|zaten|biliyorsun|var ya|haberin olsun|not et|bilgin olsun|unutma|dediğim)\b/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    // Pattern: "<Entity> (de/da) (benim/bizim/bir/yeni) <Concept>(dir/tir/dur/tür)"
+    const m = cleaned.match(/^([A-Za-zÇĞİÖŞÜçğıöşü0-9\-_'.]+(?:\s+[A-Za-zÇĞİÖŞÜçğıöşü0-9\-_'.]+)?)\s+(?:de\s+|da\s+)?(?:benim\s+|bizim\s+|bir\s+|yeni\s+|eski\s+)?([a-zçğıöşü\s]+?)(?:dir|tir|dur|tür|dır|tır|du|tü|dı|tı)?$/i);
+    if (!m) return null;
+
+    const candidateEntity = m[1].trim();
+    const candidateConcept = m[2].trim();
+
+    // Avoid treating verbs/pronouns as entity names
+    const blockedEntities = new Set(['ben', 'sen', 'o', 'bu', 'şu', 'biz', 'siz', 'onlar', 'bugün', 'yarın', 'dün', 'şimdi', 'az önce']);
+    if (blockedEntities.has(candidateEntity.toLowerCase())) return null;
+
+    const conceptTarget = matchConcept(candidateConcept);
+    if (!conceptTarget) return null;
+
+    return upsertLearnedEntity(
+      candidateEntity,
+      conceptTarget.hub,
+      conceptTarget.folder,
+      conceptTarget.tag,
+      conceptTarget.status
+    );
+  }
+
+  function deleteLearnedEntity(idx) {
+    state.learnedEntities.splice(idx, 1);
+    save();
+    openDrawer();
   }
 
   /* ==================== SEMANTIC CONNECTION ENGINE ==================== */
@@ -829,7 +1007,7 @@
     'daha', 'çok', 'az', 'şey', 'sadece', 'süre', 'ben', 'sen', 'biz', 'siz', 'ne',
     'nasıl', 'neden', 'niye', 'değil', 'var', 'yok', 'bilmiyorum', 'galiba', 'sanırım',
     'yani', 'zaten', 'artık', 'şimdi', 'sonra', 'önce', 'olarak', 'olan', 'oldu', 'olacak',
-    'yapmak', 'etmek', 'almak', 'vermek', 'misin', 'mısın', 'musun', 'müsün', 'bile'
+    'yapmak', 'etmek', 'almak', 'vermek', 'misin', 'mısın', 'musun', 'müsün', 'bile', 'geldi', 'oturdu'
   ]);
 
   function extractStems(text) {
@@ -867,6 +1045,7 @@
   }
 
   function focusCapture(e) {
+    if (carouselDragging) return;
     if (e) e.preventDefault();
     const el = document.getElementById('captureInput');
     if (!el) return;
@@ -890,7 +1069,6 @@
     const val = el.value.replace(/\n/g, ' ');
     if (val !== el.value) el.value = val;
 
-    // Vaporize immediately the instant Space is pressed after a word
     const spaceMatch = val.match(/^([\s\S]*?\S)\s+$/);
     if (spaceMatch) {
       const completedWord = spaceMatch[1];
@@ -941,7 +1119,7 @@
     }
   }
 
-  /* ==================== TURKISH SUFFIX & INTENT-AWARE CLASSIFIER ==================== */
+  /* ==================== CLASSIFIER (LEARNED ENTITIES + TURKISH SUFFIX ENGINE) ==================== */
   function hasWord(text, stems) {
     const pattern = new RegExp(`(?<![a-zçğıöşü])(${stems.join('|')})`, 'i');
     return pattern.test(text);
@@ -958,6 +1136,24 @@
     const timeMatch = raw.match(/\b([01]?\d|2[0-3]):[0-5]\d\b/);
     const timeSlot = timeMatch ? timeMatch[0] : '';
 
+    // 1. CHECK LEARNED ENTITIES FIRST (e.g., "Leyla" -> Kedi)
+    const sortedEntities = [...state.learnedEntities].sort((a, b) => b.key.length - a.key.length);
+    for (const ent of sortedEntities) {
+      const rx = new RegExp(`(?<![a-zçğıöşü])${escRx(ent.key)}(?:'?[a-zçğıöşü]*)?(?![a-zçğıöşü])`, 'i');
+      if (rx.test(raw)) {
+        return {
+          hub: ent.hub,
+          folder: ent.folder,
+          tag: ent.tag || '#öğrenilen',
+          status: ent.status || '',
+          amount,
+          timeSlot,
+          learnedMatch: ent.display
+        };
+      }
+    }
+
+    // 2. IMPULSE BRAKE (24h)
     const isThinkingToBuy = hasWord(t, ['almayı düşünüyorum', 'alsam mı', 'alınır mı', 'alacağım', 'sipariş versem', 'bakıyorum', 'kararsız']);
     if (isThinkingToBuy) {
       return {
@@ -970,10 +1166,11 @@
       };
     }
 
+    // 3. DOMAIN RULES
     if (hasWord(t, ['şınav', 'squat', 'row', 'plank', 'antrenman', 'spor', 'set', 'tekrar', 'idman', 'koşu', 'yürüyüş', 'kas', 'omuz', 'göğüs', 'sırt', 'bacak'])) {
       return { hub: 'beden', folder: 'workout', tag: '#spor', amount, timeSlot };
     }
-    if (hasWord(t, ['yemek', 'kahvaltı', 'öğle', 'akşam yemeği', 'yumurta', 'tavuk', 'pilav', 'makarna', 'kalori', 'protein', 'kcal', 'su iç', 'öğün', 'beslenme'])) {
+    if (hasWord(t, ['yemek', 'kahvaltı', 'öğle', 'akşam yemeği', 'yumurta', 'tavuk', 'pilav', 'makarna', 'kalori', 'protein', 'kcal', 'su iç', 'öğün', 'beslenme', 'pizza', 'burger', 'kebap'])) {
       return { hub: 'beden', folder: 'nutrition', tag: '#beslenme', amount, timeSlot };
     }
     if (hasWord(t, ['kilo', 'tartı', 'kg', 'ölçüm'])) {
@@ -1084,6 +1281,21 @@
     return { hub: 'talamus', folder: 'inbox', tag: '#gelen', amount, timeSlot };
   }
 
+  function showWhisper(htmlText) {
+    whisperHtml = htmlText;
+    const wEl = document.getElementById('whisperStatus');
+    if (wEl) {
+      wEl.innerHTML = whisperHtml;
+      wEl.style.opacity = '1';
+    }
+    clearTimeout(whisperTimer);
+    whisperTimer = setTimeout(() => {
+      whisperHtml = '';
+      const w2 = document.getElementById('whisperStatus');
+      if (w2) w2.style.opacity = '0';
+    }, 3400);
+  }
+
   function submitCapture() {
     const el = document.getElementById('captureInput');
     if (!el) return;
@@ -1092,6 +1304,22 @@
 
     if (el.value.trim()) spawnGhostWord(el.value.trim());
 
+    committedPrefix = '';
+    el.value = '';
+    updateCaptureUI();
+
+    // 1. Check if the user is teaching context (e.g., "Leyla kedim bu arada")
+    const taught = detectAndLearnContext(fullText);
+    if (taught) {
+      const hubObj = HUBS.find(h => h.id === taught.rule.hub);
+      const folderObj = hubObj.folders.find(f => f.id === taught.rule.folder);
+      renderAll();
+      const movedNote = taught.movedCount > 0 ? ` · <span>${taught.movedCount} önceki kayıt taşındı</span>` : '';
+      showWhisper(`↳ Öğrenildi: <span>${esc(taught.rule.display)}</span> → ${hubObj.name} · ${folderObj.name}${movedNote}`);
+      return;
+    }
+
+    // 2. Normal entry classification
     const route = classifyInput(fullText);
     const hubObj = HUBS.find(h => h.id === route.hub);
     const folderObj = hubObj.folders.find(f => f.id === route.folder);
@@ -1115,74 +1343,129 @@
 
     state.items.unshift(newItem);
     save();
+    renderAll();
 
     const links = findRelatedNotes(newItem);
-    committedPrefix = '';
-    el.value = '';
-    updateCaptureUI();
-
+    const learnedTag = route.learnedMatch ? ` (${esc(route.learnedMatch)})` : '';
     const linkText = links.length > 0 ? ` · <span>${links.length} notla bağlandı</span>` : '';
-    whisperHtml = `↳ <span>${hubObj.name}</span> · ${folderObj.name}${linkText}`;
-    const wEl = document.getElementById('whisperStatus');
-    if (wEl) {
-      wEl.innerHTML = whisperHtml;
-      wEl.style.opacity = '1';
-    }
-    clearTimeout(whisperTimer);
-    whisperTimer = setTimeout(() => {
-      whisperHtml = '';
-      const w2 = document.getElementById('whisperStatus');
-      if (w2) w2.style.opacity = '0';
-    }, 2600);
+    showWhisper(`↳ <span>${hubObj.name}</span> · ${folderObj.name}${learnedTag}${linkText}`);
   }
 
-  /* ==================== SWIPE & NAVIGATION ==================== */
-  function goToScreen(idx) {
+  /* ==================== LAUNCHER CAROUSEL PHYSICS (1:1 FINGER TRACKING + SPRING SNAP) ==================== */
+  let touchStartX = 0;
+  let touchStartY = 0;
+  let touchStartTime = 0;
+  let gestureLock = null; // 'horizontal' | 'vertical' | 'subscroll'
+  let carouselDragging = false;
+  let lastDragDx = 0;
+
+  function applyTrackTransform(idx, dxPx, animated) {
+    const track = document.getElementById('carouselTrack');
+    if (!track) return;
+    track.style.transition = animated ? 'transform 0.34s cubic-bezier(0.22, 1, 0.36, 1)' : 'none';
+    track.style.transform = `translate3d(calc(${-idx * 100}vw + ${dxPx}px), 0, 0)`;
+  }
+
+  function updateDotsDOM() {
+    const dots = document.querySelectorAll('#dotsBar .dot');
+    dots.forEach((d, i) => {
+      if (i === screenIndex) d.classList.add('active');
+      else d.classList.remove('active');
+    });
+  }
+
+  function goToScreen(idx, animated = true) {
     screenIndex = Math.max(0, Math.min(HUBS.length, idx));
     committedPrefix = '';
     isCaptureFocused = false;
-    if (screenIndex > 0) {
-      const h = HUBS[screenIndex - 1];
-      activeFolder = h.folders[0].id;
-      tagFilter = '';
-    }
-    render(true);
-    window.scrollTo(0, 0);
-  }
-
-  function selectSubfolder(folderId) {
-    activeFolder = folderId;
     tagFilter = '';
-    render(false);
+    applyTrackTransform(screenIndex, 0, animated);
+    updateDotsDOM();
   }
 
-  let touchStartX = 0;
-  let touchStartY = 0;
-  let ignoreSwipe = false;
+  const shellEl = document.getElementById('viewportShell');
 
-  document.addEventListener('touchstart', (e) => {
+  shellEl.addEventListener('touchstart', (e) => {
+    if (e.touches.length > 1) return;
     const t = e.touches[0];
     touchStartX = t.clientX;
     touchStartY = t.clientY;
-    ignoreSwipe = !!e.target.closest('.subfolder-bar, .table-wrap, input, select, textarea');
+    touchStartTime = Date.now();
+    lastDragDx = 0;
+    carouselDragging = false;
+
+    const subBar = e.target.closest('.subfolder-bar');
+    if (subBar && subBar.scrollWidth > subBar.clientWidth) {
+      gestureLock = 'subscroll';
+    } else {
+      gestureLock = null;
+    }
   }, { passive: true });
 
-  document.addEventListener('touchmove', (e) => {
-    if (screenIndex === 0) {
+  shellEl.addEventListener('touchmove', (e) => {
+    if (e.touches.length > 1) return;
+    const t = e.touches[0];
+    const dx = t.clientX - touchStartX;
+    const dy = t.clientY - touchStartY;
+
+    if (gestureLock === 'subscroll') return;
+
+    if (gestureLock === null) {
+      if (Math.hypot(dx, dy) < 9) return;
+      if (Math.abs(dx) > Math.abs(dy) * 1.15) {
+        gestureLock = 'horizontal';
+        carouselDragging = true;
+        if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
+          document.activeElement.blur();
+        }
+      } else {
+        gestureLock = 'vertical';
+      }
+    }
+
+    if (gestureLock === 'horizontal') {
       e.preventDefault();
+      let effectiveDx = dx;
+      if ((screenIndex === 0 && dx > 0) || (screenIndex === HUBS.length && dx < 0)) {
+        effectiveDx = dx * 0.28;
+      }
+      lastDragDx = effectiveDx;
+      applyTrackTransform(screenIndex, effectiveDx, false);
+    } else if (gestureLock === 'vertical') {
+      if (screenIndex === 0) {
+        e.preventDefault();
+      }
     }
   }, { passive: false });
 
-  document.addEventListener('touchend', (e) => {
-    if (ignoreSwipe) return;
-    const t = e.changedTouches[0];
-    const dx = t.clientX - touchStartX;
-    const dy = t.clientY - touchStartY;
-    if (Math.abs(dx) > 58 && Math.abs(dx) > Math.abs(dy) * 1.45) {
-      if (dx < 0 && screenIndex < HUBS.length) goToScreen(screenIndex + 1);
-      else if (dx > 0 && screenIndex > 0) goToScreen(screenIndex - 1);
+  function finishCarouselTouch() {
+    if (gestureLock === 'horizontal') {
+      const elapsed = Math.max(1, Date.now() - touchStartTime);
+      const velocity = lastDragDx / elapsed;
+      const distThreshold = window.innerWidth * 0.24;
+      const velThreshold = 0.42;
+
+      let nextIdx = screenIndex;
+      if (lastDragDx < -distThreshold || velocity < -velThreshold) {
+        nextIdx = Math.min(HUBS.length, screenIndex + 1);
+      } else if (lastDragDx > distThreshold || velocity > velThreshold) {
+        nextIdx = Math.max(0, screenIndex - 1);
+      }
+      goToScreen(nextIdx, true);
     }
-  }, { passive: true });
+    gestureLock = null;
+    lastDragDx = 0;
+    setTimeout(() => { carouselDragging = false; }, 40);
+  }
+
+  shellEl.addEventListener('touchend', finishCarouselTouch, { passive: true });
+  shellEl.addEventListener('touchcancel', finishCarouselTouch, { passive: true });
+
+  function selectSubfolder(hubId, folderId) {
+    hubActiveFolders[hubId] = folderId;
+    tagFilter = '';
+    renderSingleHub(hubId);
+  }
 
   /* ==================== DRAWER MENU ==================== */
   function openDrawer() {
@@ -1197,11 +1480,29 @@
         </button>
       `).join('')}
     `;
+
+    const learnedEl = document.getElementById('drawerLearnedList');
+    if (state.learnedEntities.length === 0) {
+      learnedEl.innerHTML = `<div style="font-size:11px; color:var(--muted); padding:4px 4px;">Henüz öğretilen bağlam yok.</div>`;
+    } else {
+      learnedEl.innerHTML = state.learnedEntities.map((le, idx) => {
+        const h = HUBS.find(x => x.id === le.hub);
+        const f = h?.folders.find(x => x.id === le.folder);
+        return `
+          <div class="learned-chip">
+            <span><strong style="color:var(--gold);">${esc(le.display)}</strong> → ${esc(f?.name || '')}</span>
+            <button class="btn btn-xs" onclick="deleteLearnedEntity(${idx})">✕</button>
+          </div>
+        `;
+      }).join('');
+    }
+
     document.getElementById('fontPicker').innerHTML = FONTS.map(f => `
       <button class="font-chip ${state.fontId === f.id ? 'active' : ''}" style="font-family:${f.css};" onclick="applyFont('${f.id}'); openDrawer();">
         ${f.name}
       </button>
     `).join('');
+
     document.getElementById('drawerBackdrop').classList.add('open');
     document.getElementById('drawerPanel').classList.add('open');
   }
@@ -1212,16 +1513,14 @@
 
   /* ==================== RENDER SCREENS ==================== */
   function renderDots() {
-    return `
-      <div class="dots-bar">
-        ${Array.from({ length: HUBS.length + 1 }).map((_, i) => `<div class="dot ${i === screenIndex ? 'active' : ''}"></div>`).join('')}
-      </div>
-    `;
+    document.getElementById('dotsBar').innerHTML = Array.from({ length: HUBS.length + 1 })
+      .map((_, i) => `<div class="dot ${i === screenIndex ? 'active' : ''}"></div>`)
+      .join('');
   }
 
-  function renderCaptureScreen() {
+  function renderCaptureSlideHTML() {
     return `
-      <div id="captureScreen" class="capture-screen" ontouchstart="focusCapture(event)" onclick="focusCapture(event)">
+      <section id="captureSlide" class="page-slide capture-slide" ontouchstart="focusCapture(event)" onclick="focusCapture(event)">
         <div class="capture-stage">
           <div id="ghostLayer" class="ghost-layer"></div>
           <div class="input-box-wrap">
@@ -1248,12 +1547,11 @@
             <div id="whisperStatus" class="whisper-status" style="opacity:${whisperHtml ? '1' : '0'};">${whisperHtml}</div>
           </div>
         </div>
-      </div>
-      ${renderDots()}
+      </section>
     `;
   }
 
-  function renderSpecialTool(hub) {
+  function renderSpecialTool(hub, activeFolder) {
     if (hub.id === 'odak' && activeFolder === 'timer') {
       return `
         <div class="card">
@@ -1280,30 +1578,37 @@
         <div class="card">
           <div class="card-head">
             <span>Spor Programı</span>
-            <div style="display:flex; gap:5px; align-items:center;">
+            <div style="display:flex; gap:4px; align-items:center;">
               <span id="restVal" class="chip chip-gold">${restSec > 0 ? restSec + 's' : 'Hazır'}</span>
               <button class="btn btn-xs" onclick="startRest(60)">60s</button>
               <button class="btn btn-xs" onclick="startRest(90)">90s</button>
               <button class="btn btn-xs btn-accent" onclick="addWorkout()">+ Ekle</button>
             </div>
           </div>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th style="width:28px;"></th><th>Gün</th><th>Hareket</th><th>Set</th><th>Ağırlık</th><th style="width:32px;"></th></tr></thead>
-              <tbody>
-                ${state.workouts.map((w, idx) => `
-                  <tr style="${w.done ? 'opacity:0.45;' : ''}">
-                    <td><input type="checkbox" ${w.done ? 'checked' : ''} onchange="toggleWorkout(${idx})" style="width:15px;height:15px;" /></td>
-                    <td><input type="text" ${NO_AUTOFILL} value="${esc(w.day)}" onchange="editWorkout(${idx},'day',this.value)" /></td>
-                    <td><input type="text" ${NO_AUTOFILL} value="${esc(w.move)}" onchange="editWorkout(${idx},'move',this.value)" /></td>
-                    <td><input type="text" ${NO_AUTOFILL} value="${esc(w.sets)}" onchange="editWorkout(${idx},'sets',this.value)" /></td>
-                    <td><input type="text" ${NO_AUTOFILL} value="${esc(w.weight)}" onchange="editWorkout(${idx},'weight',this.value)" /></td>
-                    <td><button class="btn btn-xs" onclick="delWorkout(${idx})">✕</button></td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
-          </div>
+          <table class="compact-table">
+            <thead>
+              <tr>
+                <th style="width:24px;"></th>
+                <th style="width:20%;">Gün</th>
+                <th style="width:36%;">Hareket</th>
+                <th style="width:18%;">Set</th>
+                <th style="width:16%;">Kg</th>
+                <th style="width:28px;"></th>
+              </tr>
+            </thead>
+            <tbody>
+              ${state.workouts.map((w, idx) => `
+                <tr style="${w.done ? 'opacity:0.45;' : ''}">
+                  <td><input type="checkbox" ${w.done ? 'checked' : ''} onchange="toggleWorkout(${idx})" style="width:14px;height:14px;" /></td>
+                  <td><input type="text" ${NO_AUTOFILL} value="${esc(w.day)}" onchange="editWorkout(${idx},'day',this.value)" /></td>
+                  <td><input type="text" ${NO_AUTOFILL} value="${esc(w.move)}" onchange="editWorkout(${idx},'move',this.value)" /></td>
+                  <td><input type="text" ${NO_AUTOFILL} value="${esc(w.sets)}" onchange="editWorkout(${idx},'sets',this.value)" /></td>
+                  <td><input type="text" ${NO_AUTOFILL} value="${esc(w.weight)}" onchange="editWorkout(${idx},'weight',this.value)" /></td>
+                  <td><button class="btn btn-xs" onclick="delWorkout(${idx})">✕</button></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
         </div>
       `;
     }
@@ -1314,29 +1619,35 @@
       return `
         <div class="card">
           <div class="card-head">
-            <span>Beslenme & Makro (${k}/${state.bio.targetKcal} kcal · ${p}/${state.bio.targetProtein}g)</span>
-            <div style="display:flex; gap:5px;">
-              <button class="btn btn-xs" onclick="addWater(250)">+250ml Su (${state.bio.waterMl}ml)</button>
+            <span>Beslenme (${k}/${state.bio.targetKcal} kcal · ${p}/${state.bio.targetProtein}g)</span>
+            <div style="display:flex; gap:4px;">
+              <button class="btn btn-xs" onclick="addWater(250)">+250ml (${state.bio.waterMl}ml)</button>
               <button class="btn btn-xs btn-accent" onclick="addMeal()">+ Öğün</button>
             </div>
           </div>
           <div class="prog-track"><div class="prog-bar" style="width:${Math.min(100, (k / state.bio.targetKcal) * 100)}%"></div></div>
-          <div class="table-wrap" style="margin-top:10px;">
-            <table>
-              <thead><tr><th>Öğün</th><th>İçerik</th><th style="width:75px;">Kcal</th><th style="width:75px;">Prot</th><th style="width:32px;"></th></tr></thead>
-              <tbody>
-                ${state.meals.map((m, idx) => `
-                  <tr>
-                    <td><input type="text" ${NO_AUTOFILL} value="${esc(m.slot)}" onchange="editMeal(${idx},'slot',this.value)" /></td>
-                    <td><input type="text" ${NO_AUTOFILL} value="${esc(m.food)}" onchange="editMeal(${idx},'food',this.value)" /></td>
-                    <td><input type="number" ${NO_AUTOFILL} value="${m.kcal}" onchange="editMeal(${idx},'kcal',this.value)" /></td>
-                    <td><input type="number" ${NO_AUTOFILL} value="${m.protein}" onchange="editMeal(${idx},'protein',this.value)" /></td>
-                    <td><button class="btn btn-xs" onclick="delMeal(${idx})">✕</button></td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
-          </div>
+          <table class="compact-table" style="margin-top:8px;">
+            <thead>
+              <tr>
+                <th style="width:23%;">Öğün</th>
+                <th style="width:41%;">İçerik</th>
+                <th style="width:15%;">Kcal</th>
+                <th style="width:13%;">Prt</th>
+                <th style="width:28px;"></th>
+              </tr>
+            </thead>
+            <tbody>
+              ${state.meals.map((m, idx) => `
+                <tr>
+                  <td><input type="text" ${NO_AUTOFILL} value="${esc(m.slot)}" onchange="editMeal(${idx},'slot',this.value)" /></td>
+                  <td><input type="text" ${NO_AUTOFILL} value="${esc(m.food)}" onchange="editMeal(${idx},'food',this.value)" /></td>
+                  <td><input type="number" ${NO_AUTOFILL} value="${m.kcal}" onchange="editMeal(${idx},'kcal',this.value)" /></td>
+                  <td><input type="number" ${NO_AUTOFILL} value="${m.protein}" onchange="editMeal(${idx},'protein',this.value)" /></td>
+                  <td><button class="btn btn-xs" onclick="delMeal(${idx})">✕</button></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
           <div class="grid-2" style="margin-top:10px;">
             <div><span style="font-size:10.5px;color:var(--muted);">Hedef Kcal</span><input type="number" ${NO_AUTOFILL} value="${state.bio.targetKcal}" onchange="editBio('targetKcal',this.value)" /></div>
             <div><span style="font-size:10.5px;color:var(--muted);">Hedef Protein</span><input type="number" ${NO_AUTOFILL} value="${state.bio.targetProtein}" onchange="editBio('targetProtein',this.value)" /></div>
@@ -1384,157 +1695,183 @@
     if (el) el.classList.toggle('open');
   }
 
-  function handleHubCardKey(e) {
+  function handleHubCardKey(e, hubId) {
     if (e.key === 'Enter' && e.target.tagName === 'INPUT') {
       e.preventDefault();
-      addHubItem();
+      addHubItem(hubId);
     }
   }
 
-  function renderHubScreen() {
-    const hub = HUBS[screenIndex - 1];
+  function buildHubInnerHTML(hub, idx) {
+    const activeFolder = hubActiveFolders[hub.id] || hub.folders[0].id;
     const folder = hub.folders.find(f => f.id === activeFolder) || hub.folders[0];
     let list = state.items.filter(i => i.hub === hub.id && i.folder === folder.id);
-    if (tagFilter) list = list.filter(i => (i.tag || '').toLowerCase().includes(tagFilter.toLowerCase()));
+    if (tagFilter && screenIndex === idx + 1) {
+      list = list.filter(i => (i.tag || '').toLowerCase().includes(tagFilter.toLowerCase()));
+    }
 
     const folderStatuses = folder.statuses || ['Yeterli', 'Azaldı', 'Kritik'];
 
     return `
-      <div class="hub-screen">
-        <div class="hub-topbar">
-          <div class="hub-title-group">
-            <button class="back-dots-btn" onclick="goToScreen(0)" title="Ana Ekran">‹</button>
-            <div>
-              <div class="hub-name">${hub.name}</div>
-              <div class="hub-step">Alan ${screenIndex} / ${HUBS.length}</div>
-            </div>
+      <div class="hub-topbar">
+        <div class="hub-title-group">
+          <button class="back-dots-btn" onclick="goToScreen(0)" title="Ana Ekran">‹</button>
+          <div>
+            <div class="hub-name">${hub.name}</div>
+            <div class="hub-step">Alan ${idx + 1} / ${HUBS.length}</div>
           </div>
-          <button class="hamburger-btn" onclick="openDrawer()" aria-label="Menü">
-            <span></span><span></span><span></span>
-          </button>
+        </div>
+        <button class="hamburger-btn" onclick="openDrawer()" aria-label="Menü">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+
+      <div class="hub-body">
+        <div class="subfolder-bar" id="subbar-${hub.id}">
+          ${hub.folders.map(f => {
+            const cnt = state.items.filter(i => i.hub === hub.id && i.folder === f.id).length;
+            return `<button type="button" class="folder-pill ${f.id === folder.id ? 'active' : ''}" onclick="selectSubfolder('${hub.id}', '${f.id}')">${f.name} (${cnt})</button>`;
+          }).join('')}
         </div>
 
-        <div class="hub-body">
-          <div class="subfolder-bar" id="subfolderBar">
-            ${hub.folders.map(f => {
-              const cnt = state.items.filter(i => i.hub === hub.id && i.folder === f.id).length;
-              return `<button type="button" class="folder-pill ${f.id === folder.id ? 'active' : ''}" onclick="selectSubfolder('${f.id}')">${f.name} (${cnt})</button>`;
+        ${renderSpecialTool(hub, folder.id)}
+
+        <div class="card" onkeydown="handleHubCardKey(event, '${hub.id}')">
+          <div class="grid-2">
+            <input id="fTitle-${hub.id}" type="text" ${NO_AUTOFILL} placeholder="Yeni kayıt..." />
+            ${hub.id === 'envanter' ? `
+              <select id="fStatus-${hub.id}">
+                ${folderStatuses.map(s => `<option value="${s}">${s}</option>`).join('')}
+              </select>
+            ` : ''}
+            ${hub.id === 'finans' ? `<input id="fAmount-${hub.id}" type="number" step="0.01" ${NO_AUTOFILL} placeholder="Tutar (₺)" />` : ''}
+            ${hub.id === 'akis' ? `<input id="fTime-${hub.id}" type="text" ${NO_AUTOFILL} placeholder="Saat / Tarih" />` : ''}
+            ${(hub.id === 'odak' && folder.id === 'projects') ? `<input id="fProg-${hub.id}" type="number" min="0" max="100" value="0" ${NO_AUTOFILL} placeholder="İlerleme %" />` : ''}
+            <input id="fTag-${hub.id}" type="text" ${NO_AUTOFILL} placeholder="#etiket" />
+          </div>
+          <div class="row-flex">
+            <textarea id="fNote-${hub.id}" class="box-input" rows="2" ${NO_AUTOFILL} placeholder="Detay / not..."></textarea>
+          </div>
+          <div class="row-flex" style="justify-content:space-between; align-items:center;">
+            <label style="font-size:12px; color:var(--muted); cursor:pointer;">
+              + Fotoğraf
+              <input type="file" id="fImg-${hub.id}" accept="image/*" style="display:none;" onchange="document.getElementById('fImgName-${hub.id}').textContent=this.files[0]?.name||''" />
+              <span id="fImgName-${hub.id}" style="font-size:11px;"></span>
+            </label>
+            <button type="button" class="btn btn-accent" onclick="addHubItem('${hub.id}')">Ekle</button>
+          </div>
+        </div>
+
+        ${(tagFilter && screenIndex === idx + 1) ? `<div style="margin-bottom:10px; font-size:12px; color:var(--muted);">Filtre: <span class="chip chip-gold">${esc(tagFilter)}</span> <button class="btn btn-xs" onclick="tagFilter='';renderSingleHub('${hub.id}');">Temizle</button></div>` : ''}
+
+        ${list.length === 0 ? `<div class="empty-msg">Bu klasörde henüz kayıt yok.</div>` : `
+          <div class="items-list">
+            ${list.map(it => {
+              let brakeChip = '';
+              if (it.cooldownUntil) {
+                const rem = it.cooldownUntil - Date.now();
+                brakeChip = rem > 0
+                  ? `<span class="chip chip-warn">Soğuma: ${Math.floor(rem / 3600000)}sa ${Math.floor((rem % 3600000) / 60000)}dk</span>`
+                  : `<span class="chip chip-ok">Fren Tamamlandı</span>`;
+              }
+              const related = findRelatedNotes(it);
+
+              return `
+                <div class="item-row ${it.done ? 'done' : ''}">
+                  <div class="item-t">
+                    ${it.timeSlot ? `<span style="color:var(--gold);">[${esc(it.timeSlot)}]</span> ` : ''}
+                    ${esc(it.title)}
+                    ${it.amount !== null && it.amount !== undefined ? `<span style="color:${it.amount >= 0 ? '#68b884' : '#cf6b6b'}; margin-left:6px;">${it.amount > 0 ? '+' : ''}${it.amount} ₺</span>` : ''}
+                  </div>
+                  ${it.note ? `<div class="item-n">${esc(it.note)}</div>` : ''}
+                  ${it.image ? `<img src="${it.image}" class="item-img" alt="" />` : ''}
+                  ${(it.progress !== null && it.progress !== undefined) ? `
+                    <div>
+                      <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--muted);"><span>İlerleme</span><span>%${it.progress}</span></div>
+                      <div class="prog-track"><div class="prog-bar" style="width:${it.progress}%"></div></div>
+                      <div style="display:flex; gap:5px;">
+                        <button class="btn btn-xs" onclick="stepProg(${it.id},-10)">-10%</button>
+                        <button class="btn btn-xs" onclick="stepProg(${it.id},10)">+10%</button>
+                      </div>
+                    </div>
+                  ` : ''}
+                  <div class="meta-strip">
+                    ${renderStatusBadge(it.status)}
+                    ${brakeChip}
+                    ${it.tag ? `<span class="chip chip-gold" onclick="tagFilter='${esc(it.tag)}';renderSingleHub('${hub.id}');">${esc(it.tag)}</span>` : ''}
+                    ${related.length > 0 ? `<span class="chip chip-gold" onclick="toggleRelated(${it.id})">↔ ${related.length} bağlantı</span>` : ''}
+                    <span class="chip">${it.createdAt}</span>
+                  </div>
+                  ${related.length > 0 ? `
+                    <div id="rel-${it.id}" class="related-box">
+                      ${related.slice(0, 4).map(r => `<div>↳ [[${esc(r.title)}]]</div>`).join('')}
+                    </div>
+                  ` : ''}
+                  <div class="item-actions">
+                    <div style="display:flex; gap:5px;">
+                      <button class="btn btn-xs" onclick="toggleDone(${it.id})">${it.done ? 'Geri Al' : '✓'}</button>
+                      ${it.status ? `<button class="btn btn-xs" onclick="cycleStatus(${it.id})">Durum</button>` : ''}
+                      <button class="btn btn-xs" onclick="openRoute(${it.id})">Taşı</button>
+                    </div>
+                    <button class="btn btn-xs" onclick="delItem(${it.id})">Sil</button>
+                  </div>
+                </div>
+              `;
             }).join('')}
           </div>
-
-          ${renderSpecialTool(hub)}
-
-          <div class="card" onkeydown="handleHubCardKey(event)">
-            <div class="grid-2">
-              <input id="fTitle" type="text" ${NO_AUTOFILL} placeholder="Yeni kayıt..." />
-              ${hub.id === 'envanter' ? `
-                <select id="fStatus">
-                  ${folderStatuses.map(s => `<option value="${s}">${s}</option>`).join('')}
-                </select>
-              ` : ''}
-              ${hub.id === 'finans' ? `<input id="fAmount" type="number" step="0.01" ${NO_AUTOFILL} placeholder="Tutar (₺)" />` : ''}
-              ${hub.id === 'akis' ? `<input id="fTime" type="text" ${NO_AUTOFILL} placeholder="Saat / Tarih" />` : ''}
-              ${(hub.id === 'odak' && folder.id === 'projects') ? `<input id="fProg" type="number" min="0" max="100" value="0" ${NO_AUTOFILL} placeholder="İlerleme %" />` : ''}
-              <input id="fTag" type="text" ${NO_AUTOFILL} placeholder="#etiket" />
-            </div>
-            <div class="row-flex">
-              <textarea id="fNote" class="box-input" rows="2" ${NO_AUTOFILL} placeholder="Detay / not..."></textarea>
-            </div>
-            <div class="row-flex" style="justify-content:space-between; align-items:center;">
-              <label style="font-size:12px; color:var(--muted); cursor:pointer;">
-                + Fotoğraf
-                <input type="file" id="fImg" accept="image/*" style="display:none;" onchange="document.getElementById('fImgName').textContent=this.files[0]?.name||''" />
-                <span id="fImgName" style="font-size:11px;"></span>
-              </label>
-              <button type="button" class="btn btn-accent" onclick="addHubItem()">Ekle</button>
-            </div>
-          </div>
-
-          ${tagFilter ? `<div style="margin-bottom:10px; font-size:12px; color:var(--muted);">Filtre: <span class="chip chip-gold">${esc(tagFilter)}</span> <button class="btn btn-xs" onclick="tagFilter='';render(false);">Temizle</button></div>` : ''}
-
-          ${list.length === 0 ? `<div class="empty-msg">Bu klasörde henüz kayıt yok.</div>` : `
-            <div class="items-list">
-              ${list.map(it => {
-                let brakeChip = '';
-                if (it.cooldownUntil) {
-                  const rem = it.cooldownUntil - Date.now();
-                  brakeChip = rem > 0
-                    ? `<span class="chip chip-warn">Soğuma: ${Math.floor(rem / 3600000)}sa ${Math.floor((rem % 3600000) / 60000)}dk</span>`
-                    : `<span class="chip chip-ok">Fren Tamamlandı</span>`;
-                }
-                const related = findRelatedNotes(it);
-
-                return `
-                  <div class="item-row ${it.done ? 'done' : ''}">
-                    <div class="item-t">
-                      ${it.timeSlot ? `<span style="color:var(--gold);">[${esc(it.timeSlot)}]</span> ` : ''}
-                      ${esc(it.title)}
-                      ${it.amount !== null && it.amount !== undefined ? `<span style="color:${it.amount >= 0 ? '#68b884' : '#cf6b6b'}; margin-left:6px;">${it.amount > 0 ? '+' : ''}${it.amount} ₺</span>` : ''}
-                    </div>
-                    ${it.note ? `<div class="item-n">${esc(it.note)}</div>` : ''}
-                    ${it.image ? `<img src="${it.image}" class="item-img" alt="" />` : ''}
-                    ${(it.progress !== null && it.progress !== undefined) ? `
-                      <div>
-                        <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--muted);"><span>İlerleme</span><span>%${it.progress}</span></div>
-                        <div class="prog-track"><div class="prog-bar" style="width:${it.progress}%"></div></div>
-                        <div style="display:flex; gap:5px;">
-                          <button class="btn btn-xs" onclick="stepProg(${it.id},-10)">-10%</button>
-                          <button class="btn btn-xs" onclick="stepProg(${it.id},10)">+10%</button>
-                        </div>
-                      </div>
-                    ` : ''}
-                    <div class="meta-strip">
-                      ${renderStatusBadge(it.status)}
-                      ${brakeChip}
-                      ${it.tag ? `<span class="chip chip-gold" onclick="tagFilter='${esc(it.tag)}';render(false);">${esc(it.tag)}</span>` : ''}
-                      ${related.length > 0 ? `<span class="chip chip-gold" onclick="toggleRelated(${it.id})">↔ ${related.length} bağlantı</span>` : ''}
-                      <span class="chip">${it.createdAt}</span>
-                    </div>
-                    ${related.length > 0 ? `
-                      <div id="rel-${it.id}" class="related-box">
-                        ${related.slice(0, 4).map(r => `<div>↳ [[${esc(r.title)}]]</div>`).join('')}
-                      </div>
-                    ` : ''}
-                    <div class="item-actions">
-                      <div style="display:flex; gap:5px;">
-                        <button class="btn btn-xs" onclick="toggleDone(${it.id})">${it.done ? 'Geri Al' : '✓'}</button>
-                        ${it.status ? `<button class="btn btn-xs" onclick="cycleStatus(${it.id})">Durum</button>` : ''}
-                        <button class="btn btn-xs" onclick="openRoute(${it.id})">Taşı</button>
-                      </div>
-                      <button class="btn btn-xs" onclick="delItem(${it.id})">Sil</button>
-                    </div>
-                  </div>
-                `;
-              }).join('')}
-            </div>
-          `}
-        </div>
+        `}
       </div>
-      ${renderDots()}
     `;
   }
 
-  function render(resetSubScroll = false) {
-    const oldBar = document.getElementById('subfolderBar');
-    const savedSubScroll = (!resetSubScroll && oldBar) ? oldBar.scrollLeft : 0;
+  function renderSingleHub(hubId) {
+    const idx = HUBS.findIndex(h => h.id === hubId);
+    if (idx === -1) return;
+    const slideEl = document.getElementById(`hubSlide-${hubId}`);
+    if (!slideEl) return;
 
-    if (screenIndex === 0) {
-      document.body.classList.add('capture-locked');
-      document.getElementById('appRoot').innerHTML = renderCaptureScreen();
-      syncViewportHeight();
-    } else {
-      document.body.classList.remove('capture-locked');
-      document.getElementById('appRoot').innerHTML = renderHubScreen();
+    const oldBar = document.getElementById(`subbar-${hubId}`);
+    const savedSubScroll = oldBar ? oldBar.scrollLeft : 0;
+    const savedVertScroll = slideEl.scrollTop;
 
-      const newBar = document.getElementById('subfolderBar');
-      if (newBar) {
-        newBar.scrollLeft = savedSubScroll;
-        const activePill = newBar.querySelector('.folder-pill.active');
-        if (activePill) {
-          activePill.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'nearest' });
-        }
+    slideEl.innerHTML = buildHubInnerHTML(HUBS[idx], idx);
+    slideEl.scrollTop = savedVertScroll;
+
+    const newBar = document.getElementById(`subbar-${hubId}`);
+    if (newBar) {
+      newBar.scrollLeft = savedSubScroll;
+      const activePill = newBar.querySelector('.folder-pill.active');
+      if (activePill) {
+        activePill.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'nearest' });
       }
     }
+  }
+
+  function renderAll() {
+    const track = document.getElementById('carouselTrack');
+    const savedSubScrolls = {};
+    const savedVertScrolls = {};
+    HUBS.forEach(h => {
+      const sb = document.getElementById(`subbar-${h.id}`);
+      if (sb) savedSubScrolls[h.id] = sb.scrollLeft;
+      const sl = document.getElementById(`hubSlide-${h.id}`);
+      if (sl) savedVertScrolls[h.id] = sl.scrollTop;
+    });
+
+    track.innerHTML =
+      renderCaptureSlideHTML() +
+      HUBS.map((h, idx) => `<section id="hubSlide-${h.id}" class="page-slide hub-slide">${buildHubInnerHTML(h, idx)}</section>`).join('');
+
+    HUBS.forEach(h => {
+      const sb = document.getElementById(`subbar-${h.id}`);
+      if (sb && savedSubScrolls[h.id]) sb.scrollLeft = savedSubScrolls[h.id];
+      const sl = document.getElementById(`hubSlide-${h.id}`);
+      if (sl && savedVertScrolls[h.id]) sl.scrollTop = savedVertScrolls[h.id];
+    });
+
+    syncCaptureHeight();
+    renderDots();
+    applyTrackTransform(screenIndex, 0, false);
   }
 
   /* ==================== CRUD & HELPERS ==================== */
@@ -1557,40 +1894,40 @@
     });
   }
 
-  async function addHubItem() {
-    const hub = HUBS[screenIndex - 1];
-    const titleEl = document.getElementById('fTitle');
+  async function addHubItem(hubId) {
+    const titleEl = document.getElementById(`fTitle-${hubId}`);
     const title = titleEl ? titleEl.value.trim() : '';
     if (!title) {
       if (titleEl) titleEl.focus();
       return;
     }
-    const note = document.getElementById('fNote')?.value.trim() || '';
-    const tag = document.getElementById('fTag')?.value.trim() || '';
-    const status = document.getElementById('fStatus')?.value || '';
-    const timeSlot = document.getElementById('fTime')?.value.trim() || '';
-    const amount = document.getElementById('fAmount')?.value ? Number(document.getElementById('fAmount').value) : null;
-    const progress = document.getElementById('fProg')?.value !== undefined ? Number(document.getElementById('fProg').value) : null;
-    const fileEl = document.getElementById('fImg');
+    const activeFolder = hubActiveFolders[hubId];
+    const note = document.getElementById(`fNote-${hubId}`)?.value.trim() || '';
+    const tag = document.getElementById(`fTag-${hubId}`)?.value.trim() || '';
+    const status = document.getElementById(`fStatus-${hubId}`)?.value || '';
+    const timeSlot = document.getElementById(`fTime-${hubId}`)?.value.trim() || '';
+    const amount = document.getElementById(`fAmount-${hubId}`)?.value ? Number(document.getElementById(`fAmount-${hubId}`).value) : null;
+    const progress = document.getElementById(`fProg-${hubId}`)?.value !== undefined ? Number(document.getElementById(`fProg-${hubId}`).value) : null;
+    const fileEl = document.getElementById(`fImg-${hubId}`);
     let image = '';
     if (fileEl && fileEl.files && fileEl.files[0]) image = await compressImg(fileEl.files[0]);
 
     state.items.unshift({
       id: Date.now() + Math.floor(Math.random() * 999),
-      hub: hub.id,
+      hub: hubId,
       folder: activeFolder,
       title, note, tag, status, timeSlot, amount, progress, image,
       done: false,
-      cooldownUntil: (hub.id === 'odak' && activeFolder === 'brake') ? Date.now() + 24 * 3600 * 1000 : null,
+      cooldownUntil: (hubId === 'odak' && activeFolder === 'brake') ? Date.now() + 24 * 3600 * 1000 : null,
       createdAt: nowStr()
     });
     save();
-    render(false);
+    renderSingleHub(hubId);
   }
 
-  function toggleDone(id) { const it = state.items.find(i => i.id === id); if (it) it.done = !it.done; save(); render(false); }
-  function delItem(id) { state.items = state.items.filter(i => i.id !== id); save(); render(false); }
-  function stepProg(id, d) { const it = state.items.find(i => i.id === id); if (it) it.progress = Math.max(0, Math.min(100, (it.progress || 0) + d)); save(); render(false); }
+  function toggleDone(id) { const it = state.items.find(i => i.id === id); if (it) { it.done = !it.done; save(); renderSingleHub(it.hub); } }
+  function delItem(id) { const it = state.items.find(i => i.id === id); const h = it?.hub; state.items = state.items.filter(i => i.id !== id); save(); if (h) renderSingleHub(h); }
+  function stepProg(id, d) { const it = state.items.find(i => i.id === id); if (it) { it.progress = Math.max(0, Math.min(100, (it.progress || 0) + d)); save(); renderSingleHub(it.hub); } }
   function cycleStatus(id) {
     const it = state.items.find(i => i.id === id);
     if (!it) return;
@@ -1599,24 +1936,24 @@
     const opts = folder?.statuses || ['Yeterli', 'Azaldı', 'Kritik'];
     const idx = opts.indexOf(it.status);
     it.status = opts[(idx + 1) % opts.length];
-    save(); render(false);
+    save(); renderSingleHub(it.hub);
   }
 
-  function setFocus(m) { focusOn = false; focusInit = m * 60; focusSec = m * 60; render(false); }
-  function toggleFocus() { focusOn = !focusOn; render(false); }
-  function resetFocus() { focusOn = false; focusSec = focusInit; render(false); }
-  function startRest(s) { restSec = s; render(false); }
+  function setFocus(m) { focusOn = false; focusInit = m * 60; focusSec = m * 60; renderSingleHub('odak'); }
+  function toggleFocus() { focusOn = !focusOn; renderSingleHub('odak'); }
+  function resetFocus() { focusOn = false; focusSec = focusInit; renderSingleHub('odak'); }
+  function startRest(s) { restSec = s; renderSingleHub('beden'); }
 
-  function addWorkout() { state.workouts.push({ id: Date.now(), day: 'Gün', move: 'Hareket', sets: '3x12', weight: '-', done: false }); save(); render(false); }
+  function addWorkout() { state.workouts.push({ id: Date.now(), day: 'Gün', move: 'Hareket', sets: '3x12', weight: '-', done: false }); save(); renderSingleHub('beden'); }
   function editWorkout(i, k, v) { state.workouts[i][k] = v; save(); }
-  function toggleWorkout(i) { state.workouts[i].done = !state.workouts[i].done; save(); render(false); }
-  function delWorkout(i) { state.workouts.splice(i, 1); save(); render(false); }
+  function toggleWorkout(i) { state.workouts[i].done = !state.workouts[i].done; save(); renderSingleHub('beden'); }
+  function delWorkout(i) { state.workouts.splice(i, 1); save(); renderSingleHub('beden'); }
 
-  function addMeal() { state.meals.push({ id: Date.now(), slot: 'Öğün', food: 'Besin', kcal: 300, protein: 20 }); save(); render(false); }
-  function editMeal(i, k, v) { state.meals[i][k] = (k === 'kcal' || k === 'protein') ? Number(v) : v; save(); render(false); }
-  function delMeal(i) { state.meals.splice(i, 1); save(); render(false); }
-  function editBio(k, v) { state.bio[k] = Number(v); save(); render(false); }
-  function addWater(ml) { state.bio.waterMl = (state.bio.waterMl || 0) + ml; save(); render(false); }
+  function addMeal() { state.meals.push({ id: Date.now(), slot: 'Öğün', food: 'Besin', kcal: 300, protein: 20 }); save(); renderSingleHub('beden'); }
+  function editMeal(i, k, v) { state.meals[i][k] = (k === 'kcal' || k === 'protein') ? Number(v) : v; save(); renderSingleHub('beden'); }
+  function delMeal(i) { state.meals.splice(i, 1); save(); renderSingleHub('beden'); }
+  function editBio(k, v) { state.bio[k] = Number(v); save(); renderSingleHub('beden'); }
+  function addWater(ml) { state.bio.waterMl = (state.bio.waterMl || 0) + ml; save(); renderSingleHub('beden'); }
 
   function setOutfit(k, v) { state.outfit[k] = v; save(); }
   function randomOutfit() {
@@ -1624,7 +1961,17 @@
     if (!c.length) return;
     const r = () => c[Math.floor(Math.random() * c.length)].title;
     state.outfit = { top: r(), bottom: r(), outer: r(), shoes: r() };
-    save(); render(false);
+    save(); renderSingleHub('envanter');
+  }
+
+  function extractSubjectFromTitle(title) {
+    const words = title.replace(/[^A-Za-zÇĞİÖŞÜçğıöşü0-9\s]/g, ' ').trim().split(/\s+/);
+    for (const w of words) {
+      if (w.length >= 3 && /^[A-ZÇĞİÖŞÜ]/.test(w) && !STOPWORDS.has(w.toLowerCase())) {
+        return w;
+      }
+    }
+    return null;
   }
 
   function openRoute(id) {
@@ -1633,6 +1980,17 @@
     document.getElementById('routePreview').textContent = it.title;
     document.getElementById('rHub').innerHTML = HUBS.map(h => `<option value="${h.id}">${h.name}</option>`).join('');
     fillRouteFolders();
+
+    detectedRouteEntity = extractSubjectFromTitle(it.title);
+    const wrap = document.getElementById('learnMoveWrap');
+    if (detectedRouteEntity) {
+      document.getElementById('learnMoveLabel').textContent = `"${detectedRouteEntity}" öznesini öğren ve diğer kayıtlarını da taşı`;
+      document.getElementById('learnMoveCheck').checked = true;
+      wrap.style.display = 'flex';
+    } else {
+      wrap.style.display = 'none';
+    }
+
     document.getElementById('routeModal').classList.add('open');
   }
   function fillRouteFolders() {
@@ -1641,11 +1999,25 @@
   }
   function confirmRoute() {
     const it = state.items.find(i => i.id === routingItemId);
+    const targetHub = document.getElementById('rHub').value;
+    const targetFolder = document.getElementById('rFolder').value;
+
     if (it) {
-      it.hub = document.getElementById('rHub').value;
-      it.folder = document.getElementById('rFolder').value;
+      const oldHub = it.hub;
+      it.hub = targetHub;
+      it.folder = targetFolder;
+
+      if (detectedRouteEntity && document.getElementById('learnMoveCheck')?.checked) {
+        const fObj = HUBS.find(h => h.id === targetHub)?.folders.find(f => f.id === targetFolder);
+        const defaultStatus = fObj?.statuses ? fObj.statuses[0] : '';
+        upsertLearnedEntity(detectedRouteEntity, targetHub, targetFolder, it.tag || `#${detectedRouteEntity.toLowerCase()}`, defaultStatus);
+      }
+
+      save();
+      renderSingleHub(oldHub);
+      renderSingleHub(targetHub);
     }
-    save(); closeRouteModal(); render(false);
+    closeRouteModal();
   }
   function closeRouteModal() { document.getElementById('routeModal').classList.remove('open'); }
 
@@ -1662,6 +2034,16 @@
     md += `tags: [memento-os, ikinci-beyin]\n`;
     md += `---\n\n`;
     md += `# MEMENTO OS — Günlük & Sistem Senkronu (${isoDate})\n\n`;
+
+    if (state.learnedEntities.length > 0) {
+      md += `## Öğrenilen Bağlamlar & Özneler\n`;
+      state.learnedEntities.forEach(le => {
+        const h = HUBS.find(x => x.id === le.hub);
+        const f = h?.folders.find(x => x.id === le.folder);
+        md += `- **${le.display}** → [[${h?.name}]] / ${f?.name} (${le.tag})\n`;
+      });
+      md += `\n`;
+    }
 
     HUBS.forEach(h => {
       md += `## [[${h.name}]]\n`;
@@ -1707,9 +2089,10 @@
         if (d && Array.isArray(d.items)) {
           state = d;
           if (!state.fontId) state.fontId = 'jakarta';
+          if (!Array.isArray(state.learnedEntities)) state.learnedEntities = [];
           applyFont(state.fontId);
           save();
-          render(true);
+          renderAll();
         }
       } catch {}
     };
@@ -1732,7 +2115,7 @@
     navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {});
   }
 
-  render(true);
+  renderAll();
 </script>
 </body>
 </html>
