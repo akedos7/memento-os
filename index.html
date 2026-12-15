@@ -37,7 +37,7 @@
       overflow-x: hidden;
     }
 
-    /* SCREEN 0: PURE MINIMAL CAPTURE ("...") */
+    /* SCREEN 0: CENTERED MINIMAL CAPTURE ("...") + GHOST VAPORIZATION */
     .capture-screen {
       min-height: 100vh;
       width: 100%;
@@ -46,56 +46,108 @@
       flex-direction: column;
       justify-content: center;
       align-items: center;
-      padding: 28px;
+      padding: 24px;
       position: relative;
     }
-    .capture-wrap {
+    .capture-stage {
       width: 100%;
-      max-width: 540px;
+      max-width: 480px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      align-items: center;
+      justify-content: center;
+      position: relative;
     }
+    .ghost-layer {
+      position: absolute;
+      bottom: calc(100% - 10px);
+      left: 0;
+      right: 0;
+      height: 90px;
+      pointer-events: none;
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      overflow: visible;
+    }
+    .ghost-word {
+      position: absolute;
+      bottom: 8px;
+      font-size: 15.5px;
+      font-weight: 400;
+      color: rgba(230, 228, 223, 0.85);
+      white-space: nowrap;
+      pointer-events: none;
+      will-change: transform, opacity, filter, letter-spacing;
+      animation: ghostEvaporate 1.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes ghostEvaporate {
+      0% {
+        opacity: 0.88;
+        transform: translateY(0px) scale(1);
+        filter: blur(0px);
+        letter-spacing: 0.2px;
+      }
+      45% {
+        opacity: 0.42;
+        transform: translateY(-22px) scale(1.03);
+        filter: blur(2.5px);
+        letter-spacing: 1.4px;
+      }
+      100% {
+        opacity: 0;
+        transform: translateY(-54px) scale(1.07);
+        filter: blur(8px);
+        letter-spacing: 3.2px;
+      }
+    }
+
     .capture-input {
       width: 100%;
       background: transparent;
       border: none;
       outline: none;
       color: var(--text);
-      font-size: 21px;
+      font-size: 15.5px;
       font-weight: 400;
-      line-height: 1.6;
-      resize: none;
-      min-height: 115px;
+      line-height: 1.5;
+      text-align: center;
       caret-color: var(--gold);
+      padding: 8px 12px;
+      letter-spacing: 0.2px;
     }
     .capture-input::placeholder {
-      color: #4a4945;
-      letter-spacing: 3px;
+      color: #54524d;
+      letter-spacing: 4px;
+      text-align: center;
     }
-    .capture-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
+
+    .capture-sub {
+      margin-top: 14px;
       min-height: 30px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
     }
     .whisper-status {
-      font-size: 12px;
+      font-size: 11.5px;
       color: var(--muted);
-      transition: opacity 0.35s ease;
+      text-align: center;
+      transition: opacity 0.4s ease;
     }
     .whisper-status span { color: var(--gold); }
     .send-minimal {
       background: transparent;
       border: 1px solid var(--border);
-      color: var(--text);
-      padding: 6px 14px;
-      border-radius: 10px;
-      font-size: 13px;
+      color: var(--muted);
+      padding: 5px 14px;
+      border-radius: 99px;
+      font-size: 12px;
       cursor: pointer;
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.2s ease;
+      transition: all 0.2s ease;
     }
     .send-minimal.visible {
       opacity: 1;
@@ -162,7 +214,7 @@
       padding: 2px 6px;
     }
     .hub-name {
-      font-size: 15.5px;
+      font-size: 15px;
       font-weight: 600;
       color: var(--text);
     }
@@ -395,7 +447,7 @@
     }
     .item-row.done { opacity: 0.45; }
     .item-row.done .item-t { text-decoration: line-through; }
-    .item-t { font-size: 13.5px; font-weight: 600; color: var(--text); line-height: 1.4; }
+    .item-t { font-size: 13.5px; font-weight: 600; color: var(--text); line-height: 1.45; }
     .item-n { font-size: 12px; color: var(--muted); line-height: 1.45; white-space: pre-wrap; }
     .item-img { max-height: 180px; width: 100%; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); }
     .meta-strip { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
@@ -410,6 +462,18 @@
     .chip-ok { color: #68b884; border-color: #1f3b29; }
     .chip-warn { color: #cfa84c; border-color: #3d3217; }
     .chip-crit { color: #cf6b6b; border-color: #3d1c1c; }
+    .related-box {
+      background: #060608;
+      border: 1px solid #181715;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 11.5px;
+      color: var(--muted);
+      display: none;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .related-box.open { display: flex; }
     .item-actions {
       display: flex;
       justify-content: space-between;
@@ -613,12 +677,15 @@
   let state = JSON.parse(localStorage.getItem('memento_os_v5') || 'null') || DEFAULT_STATE;
   if (!state.fontId) state.fontId = 'jakarta';
 
-  let screenIndex = 0; // 0 = "...", 1..7 = HUBS[0..6]
+  let screenIndex = 0;
   let activeFolder = 'inbox';
   let tagFilter = '';
   let whisperTimer = null;
   let whisperHtml = '';
   let routingItemId = null;
+
+  // GHOST CAPTURE BUFFER
+  let committedPrefix = '';
 
   // LIVE TIMERS
   let focusSec = 25 * 60;
@@ -679,6 +746,89 @@
     return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   }
 
+  /* ==================== SEMANTIC CONNECTION ENGINE (BAĞLANTI MOTORU) ==================== */
+  const STOPWORDS = new Set([
+    'bir', 'bi', 'bu', 'şu', 'o', 've', 'ile', 'ama', 'fakat', 'için', 'gibi', 'kadar',
+    'daha', 'çok', 'az', 'şey', 'sadece', 'süre', 'ben', 'sen', 'biz', 'siz', 'ne',
+    'nasıl', 'neden', 'niye', 'değil', 'var', 'yok', 'bilmiyorum', 'galiba', 'sanırım',
+    'yani', 'zaten', 'artık', 'şimdi', 'sonra', 'önce', 'olarak', 'olan', 'oldu', 'olacak',
+    'yapmak', 'etmek', 'almak', 'vermek', 'misin', 'mısın', 'musun', 'müsün', 'kadar', 'bile'
+  ]);
+
+  function extractStems(text) {
+    if (!text) return [];
+    const words = text.toLowerCase().replace(/[^a-zçğıöşü0-9\s]/g, ' ').split(/\s+/);
+    const stems = new Set();
+    words.forEach(w => {
+      if (w.length < 3 || STOPWORDS.has(w)) return;
+      stems.add(w.length > 6 ? w.slice(0, 6) : w);
+    });
+    return Array.from(stems);
+  }
+
+  function findRelatedNotes(targetItem) {
+    const myStems = extractStems(`${targetItem.title} ${targetItem.note || ''} ${targetItem.tag || ''}`);
+    if (myStems.length === 0) return [];
+    return state.items.filter(other => {
+      if (other.id === targetItem.id) return false;
+      const otherStems = extractStems(`${other.title} ${other.note || ''} ${other.tag || ''}`);
+      return myStems.some(s => otherStems.includes(s));
+    });
+  }
+
+  /* ==================== GHOST VAPORIZATION ENGINE ==================== */
+  function spawnGhostWord(wordText) {
+    const layer = document.getElementById('ghostLayer');
+    if (!layer || !wordText.trim()) return;
+    const span = document.createElement('span');
+    span.className = 'ghost-word';
+    span.textContent = wordText.trim();
+    layer.appendChild(span);
+    setTimeout(() => {
+      if (span.parentNode) span.parentNode.removeChild(span);
+    }, 1300);
+  }
+
+  function onCaptureInput(e) {
+    const el = e.target;
+    const val = el.value;
+
+    // Detect when user has typed a word, added space(s), AND started typing the next word!
+    const match = val.match(/^([\s\S]*?\s+)(\S+)$/);
+    if (match) {
+      const finishedChunk = match[1];
+      const newWordStart = match[2];
+      committedPrefix += finishedChunk;
+      el.value = newWordStart;
+      spawnGhostWord(finishedChunk);
+    }
+
+    updateSendBtn();
+  }
+
+  function handleCaptureKey(e) {
+    const el = e.target;
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      submitCapture();
+      return;
+    }
+    // Allow seamless backspacing into previously evaporated words if active input is empty
+    if (e.key === 'Backspace' && el.value.length === 0 && committedPrefix.length > 0) {
+      e.preventDefault();
+      const trimmed = committedPrefix.replace(/\s+$/, '');
+      const lastSpace = trimmed.lastIndexOf(' ');
+      if (lastSpace === -1) {
+        el.value = trimmed;
+        committedPrefix = '';
+      } else {
+        el.value = trimmed.slice(lastSpace + 1);
+        committedPrefix = trimmed.slice(0, lastSpace + 1);
+      }
+      updateSendBtn();
+    }
+  }
+
   /* ==================== TURKISH SUFFIX & INTENT-AWARE CLASSIFIER ==================== */
   function hasWord(text, stems) {
     const pattern = new RegExp(`(?<![a-zçğıöşü])(${stems.join('|')})`, 'i');
@@ -688,17 +838,15 @@
   function classifyInput(raw) {
     const t = raw.toLowerCase();
 
-    // Extract TL amount
     const amountMatch = raw.match(/([+-]?\d+(?:[.,]\d+)?)\s*(?:tl|₺|lira)/i);
     const amount = amountMatch
       ? Number(amountMatch[1].replace(',', '.')) * (hasWord(t, ['harcad', 'ödedi', 'verdi', 'gitti', 'aldım']) && !amountMatch[1].startsWith('-') ? -1 : 1)
       : null;
 
-    // Extract time slot
     const timeMatch = raw.match(/\b([01]?\d|2[0-3]):[0-5]\d\b/);
     const timeSlot = timeMatch ? timeMatch[0] : '';
 
-    // 0. PURCHASE DESIRE / HESITATION INTENT ("almayı düşünüyorum", "alsam mı", "kararsızım")
+    // Purchase hesitation intent
     const isThinkingToBuy = hasWord(t, ['almayı düşünüyorum', 'alsam mı', 'alınır mı', 'alacağım', 'sipariş versem', 'bakıyorum', 'kararsız']);
     if (isThinkingToBuy) {
       return {
@@ -725,7 +873,7 @@
       return { hub: 'beden', folder: 'sleep', tag: '#uyku', amount, timeSlot };
     }
 
-    // 2. ENVANTER & ALAN (Turkish suffix-safe)
+    // 2. ENVANTER & ALAN
     if (hasWord(t, ['kedi', 'mama', 'kum', 'tırmalama', 'veteriner'])) {
       return {
         hub: 'envanter',
@@ -835,18 +983,21 @@
   function submitCapture() {
     const el = document.getElementById('captureInput');
     if (!el) return;
-    const text = el.value.trim();
-    if (!text) return;
+    const fullText = (committedPrefix + el.value).trim();
+    if (!fullText) return;
 
-    const route = classifyInput(text);
+    // Evaporate final active word visually upon submit
+    if (el.value.trim()) spawnGhostWord(el.value.trim());
+
+    const route = classifyInput(fullText);
     const hubObj = HUBS.find(h => h.id === route.hub);
     const folderObj = hubObj.folders.find(f => f.id === route.folder);
 
-    state.items.unshift({
+    const newItem = {
       id: Date.now() + Math.floor(Math.random() * 999),
       hub: route.hub,
       folder: route.folder,
-      title: text,
+      title: fullText,
       note: '',
       tag: route.tag || '',
       status: route.status || '',
@@ -857,12 +1008,18 @@
       done: false,
       cooldownUntil: route.cooldownUntil || null,
       createdAt: nowStr()
-    });
+    };
+
+    state.items.unshift(newItem);
     save();
 
+    const links = findRelatedNotes(newItem);
+    committedPrefix = '';
     el.value = '';
     updateSendBtn();
-    whisperHtml = `↳ <span>${hubObj.name}</span> · ${folderObj.name}`;
+
+    const linkText = links.length > 0 ? ` · <span>${links.length} notla bağlandı</span>` : '';
+    whisperHtml = `↳ <span>${hubObj.name}</span> · ${folderObj.name}${linkText}`;
     const wEl = document.getElementById('whisperStatus');
     if (wEl) {
       wEl.innerHTML = whisperHtml;
@@ -873,27 +1030,22 @@
       whisperHtml = '';
       const w2 = document.getElementById('whisperStatus');
       if (w2) w2.style.opacity = '0';
-    }, 2400);
-  }
-
-  function handleCaptureKey(e) {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      submitCapture();
-    }
+    }, 2600);
   }
 
   function updateSendBtn() {
     const el = document.getElementById('captureInput');
     const btn = document.getElementById('sendMinimalBtn');
     if (!el || !btn) return;
-    if (el.value.trim().length > 0) btn.classList.add('visible');
+    const hasAny = (committedPrefix + el.value).trim().length > 0;
+    if (hasAny) btn.classList.add('visible');
     else btn.classList.remove('visible');
   }
 
   /* ==================== SWIPE & NAVIGATION ==================== */
   function goToScreen(idx) {
     screenIndex = Math.max(0, Math.min(HUBS.length, idx));
+    committedPrefix = '';
     if (screenIndex > 0) {
       const h = HUBS[screenIndex - 1];
       activeFolder = h.folders[0].id;
@@ -963,18 +1115,21 @@
   function renderCaptureScreen() {
     return `
       <div class="capture-screen">
-        <div class="capture-wrap">
-          <textarea
+        <div class="capture-stage">
+          <div id="ghostLayer" class="ghost-layer"></div>
+          <input
             id="captureInput"
+            type="text"
             class="capture-input"
             placeholder="..."
+            autocomplete="off"
             autofocus
-            oninput="updateSendBtn()"
+            oninput="onCaptureInput(event)"
             onkeydown="handleCaptureKey(event)"
-          ></textarea>
-          <div class="capture-bar">
-            <div id="whisperStatus" class="whisper-status" style="opacity:${whisperHtml ? '1' : '0'};">${whisperHtml}</div>
+          />
+          <div class="capture-sub">
             <button id="sendMinimalBtn" class="send-minimal" onclick="submitCapture()">↵</button>
+            <div id="whisperStatus" class="whisper-status" style="opacity:${whisperHtml ? '1' : '0'};">${whisperHtml}</div>
           </div>
         </div>
       </div>
@@ -1108,6 +1263,11 @@
     return `<span class="chip chip-crit">${esc(st)}</span>`;
   }
 
+  function toggleRelated(id) {
+    const el = document.getElementById(`rel-${id}`);
+    if (el) el.classList.toggle('open');
+  }
+
   function renderHubScreen() {
     const hub = HUBS[screenIndex - 1];
     const folder = hub.folders.find(f => f.id === activeFolder) || hub.folders[0];
@@ -1179,6 +1339,7 @@
                     ? `<span class="chip chip-warn">Soğuma: ${Math.floor(rem / 3600000)}sa ${Math.floor((rem % 3600000) / 60000)}dk</span>`
                     : `<span class="chip chip-ok">Fren Tamamlandı</span>`;
                 }
+                const related = findRelatedNotes(it);
 
                 return `
                   <div class="item-row ${it.done ? 'done' : ''}">
@@ -1203,8 +1364,14 @@
                       ${renderStatusBadge(it.status)}
                       ${brakeChip}
                       ${it.tag ? `<span class="chip chip-gold" onclick="tagFilter='${esc(it.tag)}';render();">${esc(it.tag)}</span>` : ''}
+                      ${related.length > 0 ? `<span class="chip chip-gold" onclick="toggleRelated(${it.id})">↔ ${related.length} bağlantı</span>` : ''}
                       <span class="chip">${it.createdAt}</span>
                     </div>
+                    ${related.length > 0 ? `
+                      <div id="rel-${it.id}" class="related-box">
+                        ${related.slice(0, 4).map(r => `<div>↳ [[${esc(r.title)}]]</div>`).join('')}
+                      </div>
+                    ` : ''}
                     <div class="item-actions">
                       <div style="display:flex; gap:5px;">
                         <button class="btn btn-xs" onclick="toggleDone(${it.id})">${it.done ? 'Geri Al' : '✓'}</button>
@@ -1337,7 +1504,7 @@
   }
   function closeRouteModal() { document.getElementById('routeModal').classList.remove('open'); }
 
-  /* ==================== EXPORT & IMPORT (OBSIDIAN MEMENTO VAULT COMPATIBLE) ==================== */
+  /* ==================== EXPORT & IMPORT (OBSIDIAN MEMENTO VAULT) ==================== */
   function exportObsidianVault() {
     const isoDate = new Date().toISOString().slice(0, 10);
     let md = `---\n`;
@@ -1363,7 +1530,9 @@
             if (i.amount !== null && i.amount !== undefined) dv.push(`tutar:: ${i.amount}`);
             if (i.progress !== null && i.progress !== undefined) dv.push(`ilerleme:: %${i.progress}`);
             const dvStr = dv.length ? ` (${dv.join(' | ')})` : '';
-            md += `- [${i.done ? 'x' : ' '}] ${i.title}${dvStr} ${i.tag || ''} *(tarih:: ${i.createdAt})*\n`;
+            const links = findRelatedNotes(i);
+            const linkStr = links.length ? ` → ${links.slice(0, 3).map(r => `[[${r.title}]]`).join(', ')}` : '';
+            md += `- [${i.done ? 'x' : ' '}] ${i.title}${dvStr} ${i.tag || ''}${linkStr} *(tarih:: ${i.createdAt})*\n`;
             if (i.note) md += `  - Not: ${i.note}\n`;
           });
           md += `\n`;
