@@ -2,6 +2,987 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MOMENTO OS v3.5</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <meta name="theme-color" content="#080b12" />
+  <style>
+    :root {
+      --bg: #080b12;
+      --bg-grad: radial-gradient(circle at 15% 0%, rgba(124, 92, 255, 0.14), transparent 40%),
+                 radial-gradient(circle at 85% 10%, rgba(6, 182, 212, 0.10), transparent 35%);
+      --panel: #0f1522;
+      --panel-2: #161f33;
+      --panel-3: #1d2842;
+      --border: #25324d;
+      --text: #eef2ff;
+      --muted: #8b9bb8;
+      --accent: #7c5cff;
+      --cyan: #06b6d4;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --pink: #ec4899;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      background-color: var(--bg);
+      background-image: var(--bg-grad);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding-bottom: 40px;
+    }
+    /* TOP BAR */
+    header {
+      background: rgba(15, 21, 34, 0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .pulse-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 10px var(--green);
+    }
+    .brand h1 { font-size: 16px; font-weight: 800; letter-spacing: 0.8px; background: linear-gradient(90deg, #fff, #b7a6ff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .badge { background: rgba(124,92,255,0.2); color: #c4b5fd; border: 1px solid rgba(124,92,255,0.45); font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 600; }
+    .header-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 7px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    button:hover { border-color: var(--accent); transform: translateY(-1px); }
+    button.primary { background: linear-gradient(135deg, var(--accent), #5b3df5); border-color: transparent; color: #fff; font-weight: 600; box-shadow: 0 4px 14px rgba(124,92,255,0.35); }
+    button.cyan-btn { background: rgba(6,182,212,0.15); border-color: rgba(6,182,212,0.4); color: #67e8f9; }
+    button.green-btn { background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.4); color: #6ee7b7; }
+    button.danger-btn:hover { border-color: var(--red); color: #fca5a5; }
+
+    /* MAIN HUB TABS */
+    .hub-nav {
+      background: rgba(15, 21, 34, 0.7);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      overflow-x: auto;
+      padding: 8px 14px;
+      gap: 8px;
+      scrollbar-width: none;
+    }
+    .hub-nav::-webkit-scrollbar { display: none; }
+    .hub-tab {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 14px;
+      color: var(--muted);
+      white-space: nowrap;
+      font-weight: 600;
+      font-size: 13px;
+    }
+    .hub-tab.active {
+      background: linear-gradient(135deg, rgba(124,92,255,0.22), rgba(6,182,212,0.14));
+      border-color: var(--accent);
+      color: #fff;
+      box-shadow: 0 0 16px rgba(124,92,255,0.2);
+    }
+    .count-pill {
+      background: rgba(255,255,255,0.08);
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 11px;
+      color: #cbd5e1;
+    }
+
+    /* CONTAINER */
+    main { max-width: 980px; width: 100%; margin: 18px auto; padding: 0 14px; flex: 1; }
+
+    /* KPI STRIP */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .kpi-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      position: relative;
+      overflow: hidden;
+    }
+    .kpi-card::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0; height: 2px;
+      background: var(--kpi-color, var(--accent));
+    }
+    .kpi-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .kpi-val { font-size: 20px; font-weight: 800; margin-top: 4px; color: #fff; }
+    .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    /* SUB-FOLDERS BAR */
+    .subfolder-bar {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+      scrollbar-width: none;
+    }
+    .subfolder-bar::-webkit-scrollbar { display: none; }
+    .folder-pill {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .folder-pill.active {
+      background: var(--panel-3);
+      border-color: var(--cyan);
+      color: #67e8f9;
+      box-shadow: 0 0 12px rgba(6,182,212,0.2);
+    }
+
+    /* PANELS & FORMS */
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+    }
+    .card-title { font-size: 14px; font-weight: 700; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; color: #e2e8f0; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
+    .form-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    input, select, textarea {
+      background: #090d16;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 11px;
+      border-radius: 9px;
+      font-size: 13px;
+      outline: none;
+      width: 100%;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(124,92,255,0.2); }
+
+    /* PROGRESS BAR */
+    .prog-wrap { background: #090d16; border: 1px solid var(--border); border-radius: 999px; height: 10px; overflow: hidden; margin: 8px 0; }
+    .prog-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--cyan)); transition: width 0.3s ease; }
+
+    /* ITEMS LIST */
+    .items-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+    .item-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--item-accent, var(--accent));
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      transition: 0.15s;
+    }
+    .item-card:hover { border-color: #3b4d75; }
+    .item-card.done { opacity: 0.55; }
+    .item-card.done .item-title { text-decoration: line-through; }
+    .item-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .item-title { font-size: 14px; font-weight: 700; color: #f8fafc; line-height: 1.35; }
+    .item-desc { font-size: 12px; color: #94a3b8; margin-top: 5px; line-height: 1.45; white-space: pre-wrap; }
+    .item-thumb { width: 100%; max-height: 180px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); margin-top: 6px; cursor: pointer; }
+    .badges-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .tag { font-size: 11px; padding: 2px 8px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--border); color: #cbd5e1; }
+    .tag-ok { background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.4); color: #6ee7b7; }
+    .tag-warn { background: rgba(245,158,11,0.15); border-color: rgba(245,158,11,0.4); color: #fcd34d; }
+    .tag-crit { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.4); color: #fca5a5; }
+    .tag-link { background: rgba(124,92,255,0.18); border-color: rgba(124,92,255,0.45); color: #c4b5fd; cursor: pointer; }
+    .item-footer { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid rgba(37,50,77,0.6); padding-top: 8px; gap: 6px; flex-wrap: wrap; }
+    .btn-xs { padding: 4px 8px; font-size: 11px; border-radius: 6px; }
+
+    /* SPECIAL WIDGETS (MEAL TABLE, OUTFIT, TIMELINE) */
+    .meal-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .meal-table th, .meal-table td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    .meal-table th { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+    .outfit-box { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; background: var(--panel-2); padding: 12px; border-radius: 10px; border: 1px dashed var(--cyan); }
+    .empty-box { text-align: center; padding: 36px 16px; border: 1px dashed var(--border); border-radius: 14px; color: var(--muted); font-size: 13px; background: rgba(15,21,34,0.4); }
+
+    /* MODAL */
+    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.8); display: none; align-items: center; justify-content: center; z-index: 100; padding: 16px; }
+    .modal-bg.open { display: flex; }
+    .modal-box { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; max-width: 520px; width: 100%; padding: 18px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="pulse-dot"></div>
+    <h1>MOMENTO OS</h1>
+    <span class="badge">v3.5 PRO</span>
+  </div>
+  <div class="header-actions">
+    <button class="cyan-btn" onclick="exportJSON()">⬇ JSON Yedek</button>
+    <button class="cyan-btn" onclick="document.getElementById('jsonImportInput').click()">⬆ İçe Aktar</button>
+    <input type="file" id="jsonImportInput" accept=".json" style="display:none" onchange="importJSON(event)" />
+    <button class="green-btn" onclick="exportICS()">📅 Takvim (.ics)</button>
+    <button onclick="exportMarkdown()">📝 Obsidian (.md)</button>
+  </div>
+</header>
+
+<nav class="hub-nav" id="hubNav"></nav>
+
+<main id="appMain"></main>
+
+<!-- ROUTE / EDIT MODAL -->
+<div class="modal-bg" id="routeModal">
+  <div class="modal-box">
+    <div class="card-title">
+      <span>Sinyali Başka Merkeze Yönlendir</span>
+      <button class="btn-xs" onclick="closeModal()">✕</button>
+    </div>
+    <p id="routeItemTitle" style="font-size:13px; color:#cbd5e1; margin-bottom:12px;"></p>
+    <div class="form-grid">
+      <div>
+        <label style="font-size:11px; color:var(--muted);">Hedef Merkez</label>
+        <select id="routeTargetHub" onchange="updateRouteFolders()"></select>
+      </div>
+      <div>
+        <label style="font-size:11px; color:var(--muted);">Hedef Alt Klasör</label>
+        <select id="routeTargetFolder"></select>
+      </div>
+    </div>
+    <div class="form-row" style="justify-content:flex-end; margin-top:14px;">
+      <button onclick="closeModal()">İptal</button>
+      <button class="primary" onclick="confirmRoute()">Aktar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const SCHEMA = [
+    {
+      id: 'talamus',
+      icon: '🧠',
+      name: 'Talamus',
+      color: '#a855f7',
+      folders: [
+        { id: 'inbox', name: '⚡ Anlık Yakalama' },
+        { id: 'work', name: '🏢 İş / ELiAR SSH' },
+        { id: 'ideas', name: '💡 Fikir & Proje' },
+        { id: 'pending', name: '⏳ Karar Bekleyen' }
+      ]
+    },
+    {
+      id: 'odak',
+      icon: '🎯',
+      name: 'Odak & Fren',
+      color: '#ec4899',
+      folders: [
+        { id: 'focus', name: '🔥 Aktif Odak Blokları' },
+        { id: 'brake', name: '🛑 Dürtü Freni (24s)' },
+        { id: 'systems', name: '📈 Sistem & BIST' },
+        { id: 'studio', name: '🎹 Müzik & Üretim' }
+      ]
+    },
+    {
+      id: 'akis',
+      icon: '📅',
+      name: 'Akış & Takvim',
+      color: '#06b6d4',
+      folders: [
+        { id: 'daily', name: '☀️ Günlük Zaman Blokları' },
+        { id: 'weekly', name: '📆 Haftalık Rutin' },
+        { id: 'milestones', name: '🚩 Hedefler' },
+        { id: 'memento', name: '📸 Anı & Aktivite Logu' }
+      ]
+    },
+    {
+      id: 'beden',
+      icon: '💪',
+      name: 'Beden & Sağlık',
+      color: '#10b981',
+      folders: [
+        { id: 'nutrition', name: '🥗 Beslenme Programı' },
+        { id: 'workout', name: '🏋️ Ev Antrenmanı' },
+        { id: 'weight', name: '⚖️ Kilo & Ölçüm' },
+        { id: 'energy', name: '🔋 Uyku & Enerji' }
+      ]
+    },
+    {
+      id: 'envanter',
+      icon: '📦',
+      name: 'Envanter',
+      color: '#f59e0b',
+      folders: [
+        { id: 'kitchen', name: '🍳 Mutfak & Market' },
+        { id: 'wardrobe', name: '👕 Kıyafet & Gardırop' },
+        { id: 'gear', name: '🎛️ Ekipman & Stüdyo' },
+        { id: 'electronics', name: '💻 Elektronik' },
+        { id: 'cats', name: '🐾 Kedi Bakım & Stok' }
+      ]
+    },
+    {
+      id: 'hafiza',
+      icon: '🧬',
+      name: 'Hafıza & İnsanlar',
+      color: '#6366f1',
+      folders: [
+        { id: 'people', name: '👤 Kişiler & İlişkiler' },
+        { id: 'obs', name: '👁️ Günlük Gözlemler' },
+        { id: 'zettel', name: '🔗 Zettelkasten Kartları' },
+        { id: 'psych', name: '🎭 Psikoloji & İçgörü' }
+      ]
+    }
+  ];
+
+  const DEFAULT_DATA = {
+    items: [],
+    meals: [
+      { id: 1, slot: 'Kahvaltı (07:30)', food: 'Yumurta + Yulaf / Peynir + Zeytin', kcal: 650, protein: 35 },
+      { id: 2, slot: 'Öğle (12:30 - İş)', food: 'Ana Öğün + Karbonhidrat Desteği', kcal: 850, protein: 45 },
+      { id: 3, slot: 'Akşam (19:30 - Ev)', food: 'Et / Tavuk + Pilav / Makarna', kcal: 900, protein: 55 },
+      { id: 4, slot: 'Gece Ara Öğün', food: 'Kuruyemiş + Muz / Süt', kcal: 450, protein: 18 }
+    ],
+    biometrics: {
+      startWeight: 55,
+      currentWeight: 55,
+      targetWeight: 68,
+      targetKcal: 2900,
+      targetProtein: 140
+    },
+    outfit: { top: '', bottom: '', shoes: '', outer: '' }
+  };
+
+  let state = JSON.parse(localStorage.getItem('momento_os_v35') || 'null') || DEFAULT_DATA;
+  let activeHub = 'envanter';
+  let activeFolder = 'kitchen';
+  let activeTagFilter = '';
+  let routingItemId = null;
+
+  function saveState() {
+    localStorage.setItem('momento_os_v35', JSON.stringify(state));
+  }
+
+  function escapeHtml(str) {
+    if (!str) return '';
+    return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  }
+
+  function switchHub(hubId) {
+    activeHub = hubId;
+    const hub = SCHEMA.find(h => h.id === hubId);
+    activeFolder = hub.folders[0].id;
+    activeTagFilter = '';
+    renderAll();
+  }
+
+  function switchFolder(folderId) {
+    activeFolder = folderId;
+    activeTagFilter = '';
+    renderAll();
+  }
+
+  function renderNav() {
+    const nav = document.getElementById('hubNav');
+    nav.innerHTML = SCHEMA.map(h => {
+      const count = state.items.filter(i => i.hub === h.id && !i.done).length;
+      return `
+        <button class="hub-tab ${h.id === activeHub ? 'active' : ''}" onclick="switchHub('${h.id}')">
+          ${h.icon} ${h.name} <span class="count-pill">${count}</span>
+        </button>
+      `;
+    }).join('');
+  }
+
+  function renderKPIs(hub) {
+    const hubItems = state.items.filter(i => i.hub === hub.id);
+    const openCount = hubItems.filter(i => !i.done).length;
+    const doneCount = hubItems.filter(i => i.done).length;
+
+    if (hub.id === 'beden') {
+      const totalKcal = state.meals.reduce((s, m) => s + (Number(m.kcal) || 0), 0);
+      const totalProt = state.meals.reduce((s, m) => s + (Number(m.protein) || 0), 0);
+      const wDiff = (state.biometrics.currentWeight - state.biometrics.startWeight).toFixed(1);
+      return `
+        <div class="kpi-grid">
+          <div class="kpi-card" style="--kpi-color:#10b981;">
+            <div class="kpi-label">Günlük Kalori Planı</div>
+            <div class="kpi-val">${totalKcal} <span style="font-size:12px;color:var(--muted);">/ ${state.biometrics.targetKcal} kcal</span></div>
+            <div class="prog-wrap"><div class="prog-fill" style="width:${Math.min(100, (totalKcal/state.biometrics.targetKcal)*100)}%"></div></div>
+          </div>
+          <div class="kpi-card" style="--kpi-color:#06b6d4;">
+            <div class="kpi-label">Günlük Protein</div>
+            <div class="kpi-val">${totalProt}g <span style="font-size:12px;color:var(--muted);">/ ${state.biometrics.targetProtein}g</span></div>
+            <div class="prog-wrap"><div class="prog-fill" style="width:${Math.min(100, (totalProt/state.biometrics.targetProtein)*100)}%"></div></div>
+          </div>
+          <div class="kpi-card" style="--kpi-color:#a855f7;">
+            <div class="kpi-label">Kilo Durumu</div>
+            <div class="kpi-val">${state.biometrics.currentWeight} kg <span style="font-size:12px;color:#6ee7b7;">(${wDiff >= 0 ? '+'+wDiff : wDiff} kg)</span></div>
+            <div class="kpi-sub">Hedef: ${state.biometrics.targetWeight} kg</div>
+          </div>
+        </div>
+      `;
+    }
+
+    if (hub.id === 'envanter') {
+      const critCount = hubItems.filter(i => i.status === 'Kritik').length;
+      const warnCount = hubItems.filter(i => i.status === 'Azaldı').length;
+      return `
+        <div class="kpi-grid">
+          <div class="kpi-card" style="--kpi-color:#f59e0b;">
+            <div class="kpi-label">Toplam Envanter</div>
+            <div class="kpi-val">${hubItems.length} Parça</div>
+            <div class="kpi-sub">5 alt klasörde kayıtlı</div>
+          </div>
+          <div class="kpi-card" style="--kpi-color:#ef4444;">
+            <div class="kpi-label">Kritik / Eksik</div>
+            <div class="kpi-val">${critCount}</div>
+            <div class="kpi-sub">Acil alınacaklar</div>
+          </div>
+          <div class="kpi-card" style="--kpi-color:#06b6d4;">
+            <div class="kpi-label">Azalan Stok</div>
+            <div class="kpi-val">${warnCount}</div>
+            <div class="kpi-sub">Yakında yenilenecek</div>
+          </div>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="kpi-grid">
+        <div class="kpi-card" style="--kpi-color:${hub.color};">
+          <div class="kpi-label">Aktif Kayıt (${hub.name})</div>
+          <div class="kpi-val">${openCount}</div>
+          <div class="kpi-sub">Tamamlanan: ${doneCount}</div>
+        </div>
+        <div class="kpi-card" style="--kpi-color:#06b6d4;">
+          <div class="kpi-label">Seçili Alt Klasör</div>
+          <div class="kpi-val">${hubItems.filter(i => i.folder === activeFolder).length}</div>
+          <div class="kpi-sub">${hub.folders.find(f => f.id === activeFolder)?.name || ''}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderSubfolders(hub) {
+    return `
+      <div class="subfolder-bar">
+        ${hub.folders.map(f => {
+          const cnt = state.items.filter(i => i.hub === hub.id && i.folder === f.id).length;
+          return `
+            <button class="folder-pill ${f.id === activeFolder ? 'active' : ''}" onclick="switchFolder('${f.id}')">
+              ${f.name} (${cnt})
+            </button>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+
+  function renderSpecialWidgets() {
+    // 1. Editable Nutrition Program inside Beden -> nutrition
+    if (activeHub === 'beden' && activeFolder === 'nutrition') {
+      return `
+        <div class="card">
+          <div class="card-title">
+            <span>🥗 Düzenlenebilir Günlük Beslenme & Makro Programı</span>
+            <button class="btn-xs primary" onclick="addMealRow()">+ Öğün Ekle</button>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="meal-table">
+              <thead>
+                <tr>
+                  <th>Öğün / Saat</th>
+                  <th>İçerik / Menü</th>
+                  <th style="width:90px;">Kalori</th>
+                  <th style="width:90px;">Protein (g)</th>
+                  <th style="width:50px;"></th>
+                </tr>
+              </thead>
+              <tbody>
+                ${state.meals.map((m, idx) => `
+                  <tr>
+                    <td><input value="${escapeHtml(m.slot)}" onchange="updateMeal(${idx}, 'slot', this.value)" /></td>
+                    <td><input value="${escapeHtml(m.food)}" onchange="updateMeal(${idx}, 'food', this.value)" /></td>
+                    <td><input type="number" value="${m.kcal}" onchange="updateMeal(${idx}, 'kcal', this.value)" /></td>
+                    <td><input type="number" value="${m.protein}" onchange="updateMeal(${idx}, 'protein', this.value)" /></td>
+                    <td><button class="btn-xs danger-btn" onclick="deleteMeal(${idx})">✕</button></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+          <div class="form-row" style="margin-top:12px;">
+            <div style="flex:1; min-width:120px;">
+              <label style="font-size:11px; color:var(--muted);">Hedef Kalori (kcal)</label>
+              <input type="number" value="${state.biometrics.targetKcal}" onchange="updateBio('targetKcal', this.value)" />
+            </div>
+            <div style="flex:1; min-width:120px;">
+              <label style="font-size:11px; color:var(--muted);">Hedef Protein (g)</label>
+              <input type="number" value="${state.biometrics.targetProtein}" onchange="updateBio('targetProtein', this.value)" />
+            </div>
+            <div style="flex:1; min-width:120px;">
+              <label style="font-size:11px; color:var(--muted);">Güncel Kilo (kg)</label>
+              <input type="number" step="0.1" value="${state.biometrics.currentWeight}" onchange="updateBio('currentWeight', this.value)" />
+            </div>
+            <div style="flex:1; min-width:120px;">
+              <label style="font-size:11px; color:var(--muted);">Hedef Kilo (kg)</label>
+              <input type="number" step="0.1" value="${state.biometrics.targetWeight}" onchange="updateBio('targetWeight', this.value)" />
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // 2. Outfit Combiner inside Envanter -> wardrobe
+    if (activeHub === 'envanter' && activeFolder === 'wardrobe') {
+      const clothes = state.items.filter(i => i.hub === 'envanter' && i.folder === 'wardrobe');
+      return `
+        <div class="card">
+          <div class="card-title">
+            <span>👔 Günlük Kombin Oluşturucu (Outfit Builder)</span>
+            <button class="btn-xs cyan-btn" onclick="randomOutfit()">🎲 Rastgele Kombin</button>
+          </div>
+          <div class="outfit-box">
+            <div>
+              <label style="font-size:11px; color:var(--muted);">Üst Giyim</label>
+              <select onchange="setOutfit('top', this.value)">
+                <option value="">Seç...</option>
+                ${clothes.map(c => `<option value="${escapeHtml(c.title)}" ${state.outfit.top === c.title ? 'selected' : ''}>${escapeHtml(c.title)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label style="font-size:11px; color:var(--muted);">Alt Giyim</label>
+              <select onchange="setOutfit('bottom', this.value)">
+                <option value="">Seç...</option>
+                ${clothes.map(c => `<option value="${escapeHtml(c.title)}" ${state.outfit.bottom === c.title ? 'selected' : ''}>${escapeHtml(c.title)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label style="font-size:11px; color:var(--muted);">Dış Giyim</label>
+              <select onchange="setOutfit('outer', this.value)">
+                <option value="">Seç...</option>
+                ${clothes.map(c => `<option value="${escapeHtml(c.title)}" ${state.outfit.outer === c.title ? 'selected' : ''}>${escapeHtml(c.title)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label style="font-size:11px; color:var(--muted);">Ayakkabı</label>
+              <select onchange="setOutfit('shoes', this.value)">
+                <option value="">Seç...</option>
+                ${clothes.map(c => `<option value="${escapeHtml(c.title)}" ${state.outfit.shoes === c.title ? 'selected' : ''}>${escapeHtml(c.title)}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    return '';
+  }
+
+  function renderAddForm(hub) {
+    const folderObj = hub.folders.find(f => f.id === activeFolder);
+    const isEnvanter = hub.id === 'envanter';
+    const isOdak = hub.id === 'odak';
+    const isAkis = hub.id === 'akis';
+
+    return `
+      <form class="card" onsubmit="handleCreateItem(event)">
+        <div class="card-title">
+          <span>➕ ${folderObj ? folderObj.name : hub.name} — Yeni Kayıt</span>
+          <span style="font-size:11px; color:var(--muted);">Fotoğraf & Etiket Destekli</span>
+        </div>
+        <div class="form-grid">
+          <input id="fTitle" type="text" placeholder="Başlık / Ürün / Görev / Kişi adı..." required />
+          ${isEnvanter ? `
+            <select id="fStatus">
+              <option value="Yeterli">🟢 Stok: Yeterli / Mevcut</option>
+              <option value="Azaldı">🟡 Stok: Azaldı</option>
+              <option value="Kritik">🔴 Stok: Kritik / Alınacak</option>
+            </select>
+          ` : ''}
+          ${isOdak ? `
+            <input id="fProgress" type="number" min="0" max="100" value="0" placeholder="İlerleme % (0-100)" />
+          ` : ''}
+          ${isAkis ? `
+            <input id="fTime" type="text" placeholder="Saat / Gün (örn: 19:30 veya Pzt)" />
+          ` : ''}
+          <input id="fTag" type="text" placeholder="Etiket (örn: #eliar, #kombin, #bist)" />
+        </div>
+        <div class="form-row">
+          <textarea id="fNote" rows="2" placeholder="Detay, miktar, not veya gözlem..."></textarea>
+        </div>
+        <div class="form-row" style="justify-content:space-between; align-items:center;">
+          <label style="font-size:12px; color:#67e8f9; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+            📷 Fotoğraf Ekle (Opsiyonel)
+            <input type="file" id="fImage" accept="image/*" style="display:none;" onchange="previewFileName(this)" />
+            <span id="fImageName" style="color:var(--muted); font-size:11px;"></span>
+          </label>
+          <button type="submit" class="primary">Kaydet</button>
+        </div>
+      </form>
+    `;
+  }
+
+  function previewFileName(input) {
+    const label = document.getElementById('fImageName');
+    if (input.files && input.files[0]) label.textContent = input.files[0].name;
+  }
+
+  function compressImage(file) {
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const maxW = 640;
+          const scale = Math.min(1, maxW / img.width);
+          canvas.width = img.width * scale;
+          canvas.height = img.height * scale;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', 0.72));
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function handleCreateItem(e) {
+    e.preventDefault();
+    const title = document.getElementById('fTitle').value.trim();
+    if (!title) return;
+
+    const note = document.getElementById('fNote')?.value.trim() || '';
+    const tag = document.getElementById('fTag')?.value.trim() || '';
+    const status = document.getElementById('fStatus')?.value || '';
+    const progress = document.getElementById('fProgress') ? Number(document.getElementById('fProgress').value || 0) : null;
+    const timeSlot = document.getElementById('fTime')?.value.trim() || '';
+    const fileInput = document.getElementById('fImage');
+
+    let image = '';
+    if (fileInput && fileInput.files && fileInput.files[0]) {
+      image = await compressImage(fileInput.files[0]);
+    }
+
+    state.items.unshift({
+      id: Date.now() + Math.floor(Math.random() * 999),
+      hub: activeHub,
+      folder: activeFolder,
+      title,
+      note,
+      tag,
+      status,
+      progress,
+      timeSlot,
+      image,
+      done: false,
+      cooldownUntil: (activeHub === 'odak' && activeFolder === 'brake') ? Date.now() + 24 * 3600 * 1000 : null,
+      createdAt: new Date().toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+    });
+
+    saveState();
+    renderAll();
+  }
+
+  function renderItems(hub) {
+    let list = state.items.filter(i => i.hub === hub.id && i.folder === activeFolder);
+    if (activeTagFilter) {
+      list = list.filter(i => (i.tag || '').toLowerCase().includes(activeTagFilter.toLowerCase()));
+    }
+
+    if (list.length === 0) {
+      return `<div class="empty-box">Bu alt klasörde henüz kayıt yok. Yukarıdaki panelden fotoğraf, etiket veya detay ekleyerek başlatabilirsin.</div>`;
+    }
+
+    return `
+      ${activeTagFilter ? `<div style="margin-bottom:10px; font-size:12px;">Filtre: <span class="tag tag-link">${escapeHtml(activeTagFilter)}</span> <button class="btn-xs" onclick="clearTagFilter()">Temizle</button></div>` : ''}
+      <div class="items-grid">
+        ${list.map(item => {
+          let statusBadge = '';
+          if (item.status === 'Yeterli') statusBadge = `<span class="tag tag-ok">🟢 Yeterli</span>`;
+          if (item.status === 'Azaldı') statusBadge = `<span class="tag tag-warn">🟡 Azaldı</span>`;
+          if (item.status === 'Kritik') statusBadge = `<span class="tag tag-crit">🔴 Kritik</span>`;
+
+          let cooldownHtml = '';
+          if (item.cooldownUntil) {
+            const remMs = item.cooldownUntil - Date.now();
+            if (remMs > 0) {
+              const hrs = Math.floor(remMs / 3600000);
+              const mins = Math.floor((remMs % 3600000) / 60000);
+              cooldownHtml = `<div class="tag tag-warn">⏳ 24s Fren Aktif: ${hrs}sa ${mins}dk kaldı</div>`;
+            } else {
+              cooldownHtml = `<div class="tag tag-ok">✅ 24s Bekleme Tamamlandı</div>`;
+            }
+          }
+
+          let progressHtml = '';
+          if (item.progress !== null && item.progress !== undefined) {
+            progressHtml = `
+              <div>
+                <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--muted);">
+                  <span>İlerleme</span><span>%${item.progress}</span>
+                </div>
+                <div class="prog-wrap"><div class="prog-fill" style="width:${item.progress}%"></div></div>
+                <div style="display:flex; gap:4px;">
+                  <button class="btn-xs" onclick="stepProgress(${item.id}, -10)">-10%</button>
+                  <button class="btn-xs" onclick="stepProgress(${item.id}, 10)">+10%</button>
+                </div>
+              </div>
+            `;
+          }
+
+          return `
+            <div class="item-card ${item.done ? 'done' : ''}" style="--item-accent:${hub.color};">
+              <div>
+                <div class="item-top">
+                  <div class="item-title">${item.timeSlot ? `<span style="color:#67e8f9;">[${escapeHtml(item.timeSlot)}]</span> ` : ''}${escapeHtml(item.title)}</div>
+                </div>
+                ${item.note ? `<div class="item-desc">${escapeHtml(item.note)}</div>` : ''}
+                ${item.image ? `<img src="${item.image}" class="item-thumb" alt="ek" />` : ''}
+                ${progressHtml}
+                <div class="badges-row" style="margin-top:8px;">
+                  ${statusBadge}
+                  ${cooldownHtml}
+                  ${item.tag ? `<span class="tag tag-link" onclick="filterByTag('${escapeHtml(item.tag)}')">${escapeHtml(item.tag)}</span>` : ''}
+                  <span class="tag">${item.createdAt}</span>
+                </div>
+              </div>
+              <div class="item-footer">
+                <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                  <button class="btn-xs" onclick="toggleDone(${item.id})">${item.done ? 'Geri Al' : '✓ Tamam'}</button>
+                  ${item.status ? `<button class="btn-xs" onclick="cycleStatus(${item.id})">Stok Değiştir</button>` : ''}
+                  <button class="btn-xs" onclick="openRouteModal(${item.id})">↗ Aktar</button>
+                </div>
+                <button class="btn-xs danger-btn" onclick="deleteItem(${item.id})">Sil</button>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+
+  function renderAll() {
+    const hub = SCHEMA.find(h => h.id === activeHub);
+    renderNav();
+    document.getElementById('appMain').innerHTML = `
+      ${renderKPIs(hub)}
+      ${renderSubfolders(hub)}
+      ${renderSpecialWidgets()}
+      ${renderAddForm(hub)}
+      ${renderItems(hub)}
+    `;
+  }
+
+  // ITEM ACTIONS
+  function toggleDone(id) {
+    const it = state.items.find(i => i.id === id);
+    if (it) it.done = !it.done;
+    saveState(); renderAll();
+  }
+
+  function deleteItem(id) {
+    state.items = state.items.filter(i => i.id !== id);
+    saveState(); renderAll();
+  }
+
+  function stepProgress(id, delta) {
+    const it = state.items.find(i => i.id === id);
+    if (it) it.progress = Math.max(0, Math.min(100, (it.progress || 0) + delta));
+    saveState(); renderAll();
+  }
+
+  function cycleStatus(id) {
+    const order = ['Yeterli', 'Azaldı', 'Kritik'];
+    const it = state.items.find(i => i.id === id);
+    if (it) {
+      const next = order[(order.indexOf(it.status) + 1) % order.length];
+      it.status = next;
+    }
+    saveState(); renderAll();
+  }
+
+  function filterByTag(tag) {
+    activeTagFilter = tag;
+    renderAll();
+  }
+
+  function clearTagFilter() {
+    activeTagFilter = '';
+    renderAll();
+  }
+
+  // MEAL & BIOMETRICS ACTIONS
+  function addMealRow() {
+    state.meals.push({ id: Date.now(), slot: 'Ek Öğün', food: 'Yeni Besin', kcal: 300, protein: 20 });
+    saveState(); renderAll();
+  }
+
+  function updateMeal(idx, key, val) {
+    state.meals[idx][key] = (key === 'kcal' || key === 'protein') ? Number(val) : val;
+    saveState(); renderAll();
+  }
+
+  function deleteMeal(idx) {
+    state.meals.splice(idx, 1);
+    saveState(); renderAll();
+  }
+
+  function updateBio(key, val) {
+    state.biometrics[key] = Number(val);
+    saveState(); renderAll();
+  }
+
+  // OUTFIT ACTIONS
+  function setOutfit(slot, val) {
+    state.outfit[slot] = val;
+    saveState();
+  }
+
+  function randomOutfit() {
+    const clothes = state.items.filter(i => i.hub === 'envanter' && i.folder === 'wardrobe');
+    if (clothes.length === 0) return alert('Önce Kıyafet & Gardırop klasörüne kıyafet eklemelisin.');
+    const pick = () => clothes[Math.floor(Math.random() * clothes.length)].title;
+    state.outfit = { top: pick(), bottom: pick(), outer: pick(), shoes: pick() };
+    saveState(); renderAll();
+  }
+
+  // ROUTE MODAL
+  function openRouteModal(id) {
+    routingItemId = id;
+    const it = state.items.find(i => i.id === id);
+    document.getElementById('routeItemTitle').textContent = `"${it.title}" kaydını taşı:`;
+    const hubSel = document.getElementById('routeTargetHub');
+    hubSel.innerHTML = SCHEMA.map(h => `<option value="${h.id}">${h.icon} ${h.name}</option>`).join('');
+    updateRouteFolders();
+    document.getElementById('routeModal').classList.add('open');
+  }
+
+  function updateRouteFolders() {
+    const targetHubId = document.getElementById('routeTargetHub').value;
+    const hub = SCHEMA.find(h => h.id === targetHubId);
+    document.getElementById('routeTargetFolder').innerHTML = hub.folders.map(f => `<option value="${f.id}">${f.name}</option>`).join('');
+  }
+
+  function confirmRoute() {
+    const it = state.items.find(i => i.id === routingItemId);
+    if (it) {
+      it.hub = document.getElementById('routeTargetHub').value;
+      it.folder = document.getElementById('routeTargetFolder').value;
+    }
+    saveState(); closeModal(); renderAll();
+  }
+
+  function closeModal() {
+    document.getElementById('routeModal').classList.remove('open');
+  }
+
+  // EXPORT & IMPORT (JSON, ICS, MARKDOWN)
+  function exportJSON() {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `momento-os-yedek-${new Date().toISOString().slice(0,10)}.json`;
+    a.click();
+  }
+
+  function importJSON(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const parsed = JSON.parse(e.target.result);
+        if (parsed && Array.isArray(parsed.items)) {
+          state = parsed;
+          saveState();
+          renderAll();
+          alert('Yedek başarıyla içeri aktarıldı!');
+        }
+      } catch {
+        alert('Geçersiz JSON yedek dosyası.');
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  function exportICS() {
+    const events = state.items.filter(i => i.hub === 'akis');
+    const nowStamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+    let ics = "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//MOMENTO OS//TR\n";
+    events.forEach(ev => {
+      ics += `BEGIN:VEVENT\nUID:${ev.id}@momento.os\nDTSTAMP:${nowStamp}\nDTSTART:${nowStamp}\nSUMMARY:${ev.title}\nDESCRIPTION:${(ev.note || '').replace(/\n/g, ' ')}\nEND:VEVENT\n`;
+    });
+    ics += "END:VCALENDAR";
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `momento-takvim-${new Date().toISOString().slice(0,10)}.ics`;
+    a.click();
+  }
+
+  function exportMarkdown() {
+    let md = `# MOMENTO OS v3.5 — Obsidian Aktarımı\nTarih: ${new Date().toLocaleString('tr-TR')}\n\n`;
+    SCHEMA.forEach(h => {
+      md += `## ${h.icon} ${h.name}\n`;
+      h.folders.forEach(f => {
+        const items = state.items.filter(i => i.hub === h.id && i.folder === f.id);
+        md += `### ${f.name}\n`;
+        if (items.length === 0) md += `- *(Boş)*\n`;
+        items.forEach(i => {
+          md += `- [${i.done ? 'x' : ' '}] **${i.title}** ${i.status ? `\`[${i.status}]\`` : ''} ${i.tag ? `${i.tag}` : ''} ${i.note ? `— ${i.note}` : ''}\n`;
+        });
+        md += `\n`;
+      });
+    });
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `momento-obsidian-${new Date().toISOString().slice(0,10)}.md`;
+    a.click();
+  }
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').then(reg => reg.update()).catch(() => {});
+  }
+
+  renderAll();
+</script>
+</body>
+</html><!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MOMENTO OS v3.0</title>
   <link rel="manifest" href="manifest.json" />
