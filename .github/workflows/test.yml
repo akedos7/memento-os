@@ -28,4 +28,6 @@ jobs:
           python3 -m py_compile kasa/kontrol.py
           mkdir -p /tmp/kasa/01-Ham/Alan/Klasor /tmp/kasa/Sablonlar
           printf -- '---\nmemento_id: 1734700000000\ngizlilik: S1\n---\n# Not\n' > "/tmp/kasa/01-Ham/Alan/Klasor/Not 1.md"
+          mkdir -p /tmp/kasa/02-Bilgi
+          printf '{"tur":"memento-oneriler","tasi":[{"memento_id":1734700000000,"alan":"hafiza","klasor":"people"}],"ogren":[]}' > /tmp/kasa/02-Bilgi/_oneriler.json
           python3 kasa/kontrol.py /tmp/kasa

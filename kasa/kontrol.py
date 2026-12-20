@@ -11,7 +11,10 @@ Bakılanlar:
 - Bilgi, karar ve haftalık notları kaynaklarının en yüksek gizlilik seviyesini almış mı
 - Kırık [[bağlantı]] var mı
 - _islenen.md listesinde kasada olmayan memento_id var mı
+- Ben.md en az S3 mü
+- _oneriler.json geçerli mi: biçim, var olan memento_id, S3/S4 olmayan kaynak
 """
+import json
 import re
 import sys
 from pathlib import Path
@@ -94,6 +97,36 @@ def main(root):
             err(rel, f"gizlilik geçersiz: {level or 'boş'}")
         elif sources and LEVELS.index(level) < max(LEVELS.index(s) for s in sources):
             err(rel, f"gizlilik {level}, ama kaynaklarından biri {max(sources, key=LEVELS.index)}")
+
+    ben = root / "02-Bilgi" / "Ben.md"
+    if ben.is_file():
+        level = (frontmatter(ben.read_text(encoding="utf-8", errors="replace")) or {}).get("gizlilik", "")
+        if level in LEVELS and LEVELS.index(level) < LEVELS.index("S3"):
+            err("02-Bilgi/Ben.md", f"profil en az S3 olmalı, {level} yazıyor")
+
+    sug = root / "02-Bilgi" / "_oneriler.json"
+    if sug.is_file():
+        rel = "02-Bilgi/_oneriler.json"
+        try:
+            data = json.loads(sug.read_text(encoding="utf-8"))
+        except ValueError as e:
+            data = None
+            err(rel, f"JSON okunamadı: {e}")
+        if data is not None:
+            if not isinstance(data, dict) or data.get("tur") != "memento-oneriler":
+                err(rel, 'tur: "memento-oneriler" olmalı')
+            else:
+                for k, s in enumerate(data.get("tasi") or []):
+                    mid = str(s.get("memento_id", "")) if isinstance(s, dict) else ""
+                    if not mid or not s.get("alan") or not s.get("klasor"):
+                        err(rel, f"tasi[{k}]: memento_id, alan ve klasor gerekli")
+                    elif mid not in raw_level:
+                        warn(rel, f"tasi[{k}]: {mid} ham notlarda yok")
+                    elif raw_level[mid] in ("S3", "S4"):
+                        err(rel, f"tasi[{k}]: {mid} {raw_level[mid]}, öneriye girmemeli")
+                for k, s in enumerate(data.get("ogren") or []):
+                    if not isinstance(s, dict) or not s.get("ad") or not s.get("alan") or not s.get("klasor"):
+                        err(rel, f"ogren[{k}]: ad, alan ve klasor gerekli")
 
     done = root / "02-Bilgi" / "_islenen.md"
     if done.is_file():

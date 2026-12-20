@@ -131,6 +131,90 @@ function run(w) {
     return n === 1 || n;
   });
 
+  // Beyin: sinapslar
+  const withState = (json, fn) => {
+    w.eval('window.__saved = state');
+    try { w.eval(`state = normalizeState(${json});`); return fn(); }
+    finally { w.eval('state = window.__saved'); }
+  };
+  check('Taşı ile düzeltme öğrenilir, benzer kayıt doğru yere gider', () => withState('{ items: [] }', () => {
+    const before = w.classifyInput('leyla için tarama yapıldı').folder;
+    const it = { id: 1, hub: 'talamus', folder: 'inbox', title: 'leyla için tarama yapıldı' };
+    w.learnFromMove(it, 'talamus/inbox', 'hafiza/people');
+    const c = w.classifyInput('leyla tarama sonucu geldi');
+    return (before === 'inbox' && c.folder === 'people' && !!c.habit) || [before, c];
+  }));
+  check('Tek ortak kelime tek düzeltmeyle yetmez, ikinci düzeltmede yeter', () => withState('{ items: [] }', () => {
+    w.learnFromMove({ id: 1, title: 'zeyno aradı' }, 'talamus/inbox', 'hafiza/people');
+    const once = w.classifyInput('zeyno').folder;
+    w.learnFromMove({ id: 2, title: 'zeyno geldi' }, 'talamus/inbox', 'hafiza/people');
+    const twice = w.classifyInput('zeyno').folder;
+    return (once !== 'people' && twice === 'people') || [once, twice];
+  }));
+  check('Bağ unutulur: 7 günde yarıya iner, farklı günde tekrar yarı ömrü uzatır', () => {
+    const now = Date.now();
+    const a = w.synStrength({ w: 2, days: 1, last: now - 7 * 864e5 }, now);
+    const b = w.synStrength({ w: 2, days: 2, last: now - 7 * 864e5 }, now);
+    return (Math.abs(a - 1) < 1e-9 && b > 1.4) || [a, b];
+  });
+  check('Uyku: zayıf bağ budanır, 3 günde tekrar edilmiş güçlü bağ kalıcı olur', () => withState(`{ synapses: {
+      'mama>envanter/home': { w: 2, n: 3, days: 3, last: ${Date.now()}, lt: false },
+      'eski>talamus/ideas': { w: 0.2, n: 1, days: 1, last: ${Date.now() - 40 * 864e5}, lt: false } } }`, () => {
+    const r = w.consolidate(Date.now(), true);
+    const s = w.eval('state.synapses');
+    return (r.promoted === 1 && r.pruned === 1 && s['mama>envanter/home'].lt && !s['eski>talamus/ideas']) || r;
+  }));
+  check('Açık öğretme alışkanlıktan önce gelir', () => withState(`{ learnedEntities: [{ key: 'karamel', display: 'Karamel', hub: 'envanter', folder: 'home', tag: '#kedi' }],
+      synapses: { 'karame>finans/cashflow': { w: 5, n: 5, days: 5, last: ${Date.now()}, lt: true } } }`, () => w.classifyInput('Karamel kustu').folder === 'home' || w.classifyInput('Karamel kustu')));
+  check('Birlikte açılan iki not bağlanır', () => withState(`{ items: [
+      { id: 11, hub: 'talamus', folder: 'inbox', title: 'akvaryum' }, { id: 12, hub: 'talamus', folder: 'inbox', title: 'bisiklet' }] }`, () => {
+    const before = w.findRelatedNotes(w.eval('state.items[0]')).length;
+    w.coActivate(11, 12);
+    const after = w.findRelatedNotes(w.eval('state.items[0]')).map(i => i.id);
+    return (before === 0 && after[0] === 12) || [before, after];
+  }));
+
+  // Kalıplar
+  check('Kalıp: cumartesi harcaması öne çıkar', () => {
+    const now = new Date(2026, 11, 20, 20, 0).getTime(); // pazar
+    const items = [];
+    let id = 0;
+    for (let k = 1; k <= 21; k++) {
+      const d = new Date(now - k * 864e5); d.setHours(12);
+      items.push({ id: d.getTime() + id++, hub: 'finans', folder: 'cashflow', title: 'x', amount: d.getDay() === 6 ? -1000 : -100 });
+    }
+    return withState(JSON.stringify({ items }), () => { const r = w.insights(now); return r.some(x => x.key === 'harcama-gun' && x.text.startsWith('Cumartesi')) || r; });
+  });
+  check('Kalıp: az uyunan günlerde odak farkı', () => {
+    const now = new Date(2026, 11, 20, 20, 0).getTime();
+    const sleepLog = [], items = [];
+    for (let k = 0; k < 8; k++) {
+      const date = w.localISO(new Date(now - k * 864e5));
+      const short = k % 2 === 0;
+      sleepLog.push({ date, bed: short ? '02:00' : '23:00', wake: '07:30', q: 3 });
+      items.push({ id: new Date(date + 'T00:00').getTime() + 15 * 36e5, hub: 'odak', folder: 'timer', title: 'x', minutes: short ? 20 : 90, done: true });
+    }
+    return withState(JSON.stringify({ items, sleepLog }), () => { const r = w.insights(now); return r.some(x => x.key === 'uyku-odak' && x.text.includes('20 dk') && x.text.includes('90 dk')) || r; });
+  });
+  check('Kalıp: veri azsa susar', () => withState('{ items: [] }', () => w.insights().length === 0 || w.insights()));
+
+  // Claude önerileri
+  check('Claude önerisi uygulanınca kayıt taşınır ve öğrenilir', () => withState(`{ items: [{ id: 21, hub: 'talamus', folder: 'inbox', title: 'zumba dersi kaydı', tag: '#gelen' }] }`, () => {
+    w.takeSuggestions({ tur: 'memento-oneriler', tasi: [{ memento_id: 21, alan: 'beden', klasor: 'workout', neden: 'spor' }, { memento_id: 999, alan: 'beden', klasor: 'workout' }],
+      ogren: [{ ad: 'Zeyno', alan: 'Hafıza & İnsanlar', klasor: 'İnsanlar & İlişkiler' }, { ad: 'X', alan: 'yok', klasor: 'yok' }] });
+    const n = w.eval('state.suggestions.length');
+    w.applyAllSuggestions(); w.closeSuggest();
+    const it = w.eval('state.items[0]');
+    const learned = w.eval('state.learnedEntities.map(e => e.display + ">" + e.folder).join()');
+    const habit = w.classifyInput('zumba dersi yarın').folder;
+    return (n === 2 && it.folder === 'workout' && learned === 'Zeyno>people' && habit === 'workout') || [n, it.folder, learned, habit];
+  }));
+  check('Hafıza çıktısı belirsiz kayıtları listeler, S3 olanı listelemez', () => withState(`{ items: [
+      { id: 31, hub: 'talamus', folder: 'inbox', title: 'garip bir şey' }, { id: 32, hub: 'talamus', folder: 'inbox', title: 'gizli', level: 'S3' }] }`, () => {
+    const md = w.memoryMarkdown();
+    return (md.includes('memento_id: 31') && !md.includes('memento_id: 32') && md.includes('| hafiza | people |')) || md;
+  }));
+
   check('weekKey pazartesiyi verir', () => w.weekKey(new Date(2026, 11, 27)) === '2026-12-21' || w.weekKey(new Date(2026, 11, 27)));
 }
 

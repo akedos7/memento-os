@@ -84,6 +84,26 @@ Kayıtlar artık tarayıcının büyük veritabanına (IndexedDB) da yazılır; 
 
 Menüden **Haftalık Gözden Geçirme**: son 7 günün kayıtları, giriş-çıkış, tamamlananlar, açık kararlar, bekleyenler ve işlenmemiş ham kayıtlar. Altına gelecek haftanın en çok üç önceliğini yaz; özetle birlikte `.md` olarak inebilir ve Obsidian kasası çıktısına da girer.
 
+## Memento seni nasıl öğrenir
+
+Memento iki tür hafıza tutar:
+
+- **Öğretilenler (bilgi):** "Leyla benim kedim" gibi açık tanımlar. Bir kez söylemen yeter, menüde **Öğrenilen Bağlamlar** altında durur.
+- **Alışkanlık bağları:** bir kelime ile bir klasör arasındaki bağ. Bir kaydı **Taşı** ile doğru yere koyduğunda o kaydın kelimeleri yeni klasöre bağlanır, eski klasörle bağı zayıflar. Taşımadan tamamladığın ya da işlendi dediğin kayıt da bulunduğu klasörle bağı biraz güçlendirir. Bağ yeterince güçlenince benzer kayıtlar kendiliğinden oraya gider; menüde güç çubuğuyla görünür, ✕ ile unutturabilirsin.
+
+Bağlar kullanılmadıkça zayıflar: 7 günde yarıya iner. Farklı günlerde tekrar ettikçe bu süre uzar. **Günü kapat** bir uyku gibi çalışır: çok zayıflamış bağlar silinir, en az 3 farklı günde tekrar edilmiş güçlü bağlar kalıcı olur. Bir kaydın bağlantılarından birine dokunup açtığında o iki not da birbirine bağlanır.
+
+**Haftalık Gözden Geçirme** altında **Fark ettiklerim** bölümü son 4 haftanın kalıplarını yazar: hangi gün daha çok harcadığın, az uyuduğun günlerde odak ve ruh halinin nasıl değiştiği, odak saatlerin, frenden vazgeçtiklerin, sıklaşan konular. Veri azsa susar. Bunlar gözlemdir, neden-sonuç değil.
+
+### Claude ile öğrenme (sunucusuz)
+
+Obsidian çıktısında `01-Ham/_beyin/Hafiza.md` de gelir: öğretilenler, güçlü bağlar, kalıplar ve kuralların yerleştiremediği kayıtlar. Claude Code'a kasada "kasayı işle" dediğinde:
+
+1. `02-Bilgi/Ben.md` profilini günceller: insanlar, hedefler, alışkanlıklar, tercihler. Her bilginin kaynağı yazılır.
+2. Belirsiz kayıtlar ve notlarda geçen yeni adlar için `02-Bilgi/_oneriler.json` yazar.
+
+Bu dosyayı Memento'da menüden **JSON Yükle** ile aç. Her öneriyi **Uygula** ya da **Geç**; uyguladığın her öneri Taşı ile düzeltmiş gibi öğrenilir. Bekleyen öneriler menüde **Claude önerileri** olarak durur.
+
 ## Obsidian
 
 1. `kasa/` klasörünün içindekileri Obsidian kasana kopyala (bir kez).
