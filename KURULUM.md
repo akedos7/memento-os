@@ -64,7 +64,7 @@ Süre bitince ses, titreşim ve (izin verdiysen) bildirim gelir. Sayaç çalış
 - **Spor:** yaptığın hareketleri işaretle, **Antrenmanı kaydet** de. Geçmiş, haftalık sıklık ve kişisel rekorlar tutulur.
 - **Beslenme:** plan öğünlerinden yediklerini işaretle, plan dışını ayrıca ekle. Her gün sıfırdan başlar, son 7 gün grafikte.
 - **Kilo:** her ölçüm tarihiyle saklanır, hedef çizgisiyle grafik çizilir.
-- **Uyku:** sabah yatış ve kalkış saatini, kaliteyi kaydet. 14 gecelik grafik, ortalama ve yatış düzeni görünür. **Döngü hesaplayıcı** 90 dakikalık döngülere göre kalkış ya da yatış saati önerir; saate dokununca alarmlı takvim kaydı iner. Tarayıcı uygulaması gece boyunca sesini dinleyemez, REM ölçemez ve kendi başına alarm çalamaz; bunun için Sleep as Android gibi bir uygulama gerekir.
+- **Uyku:** sabah yatış ve kalkış saatini, kaliteyi kaydet. 14 gecelik grafik, ortalama ve yatış düzeni görünür. **Döngü hesaplayıcı** 90 dakikalık döngülere göre kalkış ya da yatış saati önerir; saate dokununca alarmlı takvim kaydı iner. Tarayıcı uygulaması gece boyunca sesini dinleyemez ve kendi başına alarm çalamaz; gece takibi ve akıllı alarm Dalga uygulamasında (aşağıda).
 
 ## Dalga ile uyku
 
