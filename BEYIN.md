@@ -1,0 +1,41 @@
+# Memento beyni: hangi ilke, ne kadar
+
+Memento bir beyin değil, beynin bilinen öğrenme ilkelerini sayılarla uygulayan bir program. Nöron yok; kelime, klasör ve kayıt arasında ağırlıklar var. Aşağıdaki tablo hangi ilkeyi ne kadar uyguladığımızı dürüstçe gösterir.
+
+Düzeyler:
+- **Model:** bilimde kullanılan bir formül birebir uygulanıyor.
+- **Benzetme:** ilkenin mantığı var, formülü bizim seçimimiz.
+- **Yok:** henüz uygulanmıyor.
+
+| İlke | Beyinde | Memento'da | Düzey |
+|---|---|---|---|
+| Hebb öğrenmesi ("birlikte ateşlenen birlikte bağlanır") | Sinaps güçlenir | Taşı ve onay, kelime → klasör bağını güçlendirir | Benzetme |
+| Hata ile öğrenme (Rescorla-Wagner) | Beklenmeyen sonuç daha çok öğretir | Beklenen onay az, emin olunan yanlış tahminin düzeltilmesi çok öğretir | Model (sadeleştirilmiş) |
+| Unutma eğrisi (Ebbinghaus) | Anı zamanla üstel söner | Bağ 7 günde yarıya iner | Model |
+| Aralıklı tekrar | Farklı günlerde tekrar kalıcılaştırır | Her farklı günde tekrar yarı ömrü ikiye katlar | Benzetme |
+| Uykuda pekiştirme ve budama | Uyku güçlü izleri pekiştirir, zayıfları budar | "Günü kapat": zayıf bağ silinir, 3 günde tekrarlanan kalıcı olur | Benzetme |
+| Sistem pekiştirmesi (hipokampüs → korteks) | Tekrarlanan deneyim genel bilgiye dönüşür | Kalıcı ve güçlü bir ad, uykuda "öğreneyim mi?" önerisine dönüşür | Benzetme |
+| İki hafıza sistemi | Bildirimsel bilgi ve alışkanlık ayrı | "Öğretilenler" ve "Alışkanlık bağları" ayrı, bilgi önce gelir | Benzetme |
+| Anı izi ve erişilebilirlik (ACT-R) | Sık ve yakın hatırlanan daha kolay gelir | Her kayıt için A = ln(Σ t^-0,5); aramada sıralama | Model |
+| Test etkisi | Hatırlamak anıyı güçlendirir | Aramadan ya da bağlantıdan açılan kayda iz eklenir | Model |
+| Yeniden oynatma (replay) | Uykuda anılar yeniden oynatılır | Solmakta olan kişisel kayıtlar "Solan anılar" kartında önüne gelir | Benzetme |
+| Bilinçli unutma | Bastırma ve yönlendirilmiş unutma | "Bırak" ve bağdaki ✕ | Benzetme |
+| Duygusal önem (amigdala) | Duygulu olay daha güçlü kodlanır | Duygu kelimesi, ünlem, uç ruh hali: daha güçlü iz ve öğrenme | Benzetme |
+| Çalışma belleği (~4 öğe) | Az önceki bağlam aklında tutulur | Son 15 dakikadaki 4 kayıt; belirsiz kayıt o bağlama gider | Benzetme |
+| Hazırlama (priming) | Az önceki uyaran yorumu yönlendirir | Çalışma belleğiyle aynı mekanizma | Benzetme |
+| Yayılan aktivasyon ve ilişkilendirme | Bir kavram komşularını uyarır | Birlikte açılan notlar bağlanır; ortak nadir kelime bağ kurar | Benzetme |
+| Yanal ketleme | Rakip temsiller birbirini bastırır | En güçlü klasör ikinciden 2 kat önde değilse karar vermez | Benzetme |
+| Kalıp algılama | Düzenlilikleri fark etme | Haftalık "Fark ettiklerim" | Benzetme |
+| Tahmin eden beyin | Sürekli bir sonrakini tahmin eder | Yok: yazarken canlı tahmin henüz yok | Yok |
+| Dikkat ve hedef | Hedefe göre neyin önemli olduğunu seçer | Yok: Ben.md hedefleri uygulamaya geri gelmiyor | Yok |
+| Dil anlama | Anlamı anlar | Kelime kökü kuralları; anlam için Claude kasada çalışır | Yok (uygulamada) |
+
+## Birebir taklit neden mümkün değil
+
+İnsan beyninde yaklaşık 86 milyar nöron ve trilyonlarca sinaps var; çoğu mekanizma hâlâ tam bilinmiyor. Bir telefon uygulaması bunu kopyalayamaz. Yapabildiğimiz, davranışı iyi açıklayan modelleri (Hebb, Rescorla-Wagner, Ebbinghaus, ACT-R, tamamlayıcı öğrenme sistemleri) seçip kendi verine uygulamak. Hedef, beyin gibi görünmek değil, beyin gibi öğrenmek: düzelttikçe doğrulaşan, kullanmadıkça unutan, önemliyi tutan bir hafıza.
+
+## Sırada
+
+1. **Tahmin:** yazarken kaydın nereye gideceğini canlı göstermek; yanlışsa daha göndermeden düzeltmek (tahmin hatası en güçlü öğrenme anı).
+2. **Hedef ve dikkat:** Ben.md'deki hedefler uygulamaya dönsün; hedefe değen kayıtlar daha güçlü kodlansın, haftalık kalıplar hedefe göre seçilsin.
+3. **Anlam:** isteğe bağlı olarak Claude ile anlamsal benzerlik (eşitleme sunucusu kurulunca).

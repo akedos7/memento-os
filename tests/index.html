@@ -215,6 +215,54 @@ function run(w) {
     return (md.includes('memento_id: 31') && !md.includes('memento_id: 32') && md.includes('| hafiza | people |')) || md;
   }));
 
+  // Beyin 2
+  check('Duygusal önem: duygu kelimesi ve ünlem puan verir, düz cümle vermez', () => {
+    const a = w.salience('Bugün çok mutluyum, başardım!'), b = w.salience('market listesi');
+    return (a >= 0.6 && b === 0) || [a, b];
+  });
+  check('Anı izi: hatırlanan kayıt hatırlanmayandan daha aktif', () => {
+    const now = Date.now(), old = now - 20 * 864e5;
+    const a = { id: old, title: 'a', mem: { r: [now - 864e5], e: 0 } }, b = { id: old, title: 'b', mem: { r: [], e: 0 } };
+    return w.itemActivation(a, now) > w.itemActivation(b, now) || [w.itemActivation(a, now), w.itemActivation(b, now)];
+  });
+  check('Solan anı listesi: eski ve unutulmuş kişisel kayıt gelir, "Bırak" denen gelmez', () => withState(`{ items: [
+      { id: ${Date.now() - 30 * 864e5}, hub: 'hafiza', folder: 'people', title: 'Deniz ile kamp' },
+      { id: ${Date.now() - 30 * 864e5 + 1}, hub: 'hafiza', folder: 'people', title: 'bırakılan', mem: { r: [], e: 0, let: true } },
+      { id: ${Date.now() - 864e5}, hub: 'hafiza', folder: 'people', title: 'yeni' }] }`, () => {
+    const r = w.fadingMemories().map(i => i.title);
+    return (r.length === 1 && r[0] === 'Deniz ile kamp') || r;
+  }));
+  check('Çalışma belleği: art arda iki kayıt aynı yere gidince belirsiz kayıt da oraya gider', () => {
+    w.eval('workingMemory = []');
+    const before = w.classifyInput('qwxz').folder;
+    w.wmPush('beden/workout'); w.wmPush('beden/workout');
+    const after = w.classifyInput('qwxz');
+    w.eval('workingMemory = []');
+    return (before === 'inbox' && after.folder === 'workout' && after.primed) || [before, after];
+  });
+  check('Şaşırma: emin olunan yanlış tahmin daha güçlü düzeltilir', () => withState('{ items: [] }', () => {
+    w.learnFromMove({ title: 'pupa' }, 'talamus/inbox', 'finans/cashflow');
+    w.learnFromMove({ title: 'pupa' }, 'finans/cashflow', 'hafiza/media');
+    const surprised = w.eval(`synStrength(state.synapses['pupa>hafiza/media'])`);
+    w.eval('state.synapses = {}');
+    w.learnFromMove({ title: 'pupa' }, 'talamus/inbox', 'hafiza/media');
+    const plain = w.eval(`synStrength(state.synapses['pupa>hafiza/media'])`);
+    return surprised > plain || [surprised, plain];
+  }));
+  check('Uyku: kalıcı ve güçlü ad bilgi hafızasına önerilir, reddedilen tekrar önerilmez', () => withState(`{ items: [
+      { id: 1, hub: 'hafiza', folder: 'people', title: 'Selin aradı' }, { id: 2, hub: 'hafiza', folder: 'people', title: "Selin'le kahve" }],
+      synapses: { 'selin>hafiza/people': { w: 3, n: 4, days: 4, last: ${Date.now()}, lt: true } } }`, () => {
+    const r1 = w.consolidate(Date.now(), true);
+    const name = w.eval('state.suggestions[0] && state.suggestions[0].name');
+    w.applySuggestion(0, false); w.closeSuggest();
+    const r2 = w.consolidate(Date.now(), true);
+    return (r1.proposed === 1 && name === 'Selin' && r2.proposed === 0) || [r1, name, r2];
+  }));
+  check('Arama sık hatırlananı öne alır', () => withState(`{ items: [
+      { id: ${Date.now() - 50 * 864e5}, hub: 'talamus', folder: 'inbox', title: 'kamp eski' },
+      { id: ${Date.now() - 60 * 864e5}, hub: 'talamus', folder: 'inbox', title: 'kamp hatırlanan', mem: { r: [${Date.now() - 864e5}, ${Date.now() - 2 * 864e5}], e: 0 } }] }`,
+    () => w.searchItems('kamp')[0].title === 'kamp hatırlanan' || w.searchItems('kamp').map(i => i.title)));
+
   check('weekKey pazartesiyi verir', () => w.weekKey(new Date(2026, 11, 27)) === '2026-12-21' || w.weekKey(new Date(2026, 11, 27)));
 }
 
