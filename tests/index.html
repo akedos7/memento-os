@@ -310,6 +310,25 @@ function run(w) {
     return w.classifyInput('kahve aldım 120 TL').folder === 'cashflow' || w.classifyInput('kahve aldım 120 TL');
   }));
 
+  // Şemaya hızlı öğrenme
+  const leylaSchema = `learnedEntities: [{ key: 'leyla', display: 'Leyla', hub: 'envanter', folder: 'home', tag: '#kedi', status: 'Yeterli' }]`;
+  check('Şema: "Leyla\'nın veterineri Dr. Ayşe" Ayşe\'yi tek seferde Leyla\'nın yerine öğretir', () => withState(`{ items: [], ${leylaSchema} }`, () => {
+    const r = w.assimilateSchema("Leyla'nın veterineri Dr. Ayşe");
+    const c = w.classifyInput('Ayşe yarın aradı');
+    return (r && r.rule.display === 'Ayşe' && r.rule.rel.role === 'veterineri' && c.folder === 'home') || [r && r.rule, c.folder];
+  }));
+  check('Şema yoksa hızlı öğrenme de yok', () => withState('{ items: [] }', () => w.assimilateSchema("Midas'ın sunucusu Hetzner") === null));
+  check('Kesmesiz yazım da tanınır: "Midasın sunucusu Hetzner"', () => withState(`{ items: [], learnedEntities: [{ key: 'midas', display: 'Midas', hub: 'odak', folder: 'projects', tag: '#proje' }] }`, () => {
+    const r = w.assimilateSchema('Midasın sunucusu Hetzner');
+    return (r && r.rule.folder === 'projects' && r.schema === 'Midas') || r;
+  }));
+  check('Gün ve ay adı şema üyesi olmaz: "Midas\'ın teslimi Cuma"', () => withState(`{ items: [], learnedEntities: [{ key: 'midas', display: 'Midas', hub: 'odak', folder: 'projects', tag: '#proje' }] }`,
+    () => w.assimilateSchema("Midas'ın teslimi Cuma") === null));
+  check('Şema öğrenmesi önceki kayıtları da taşır', () => withState(`{ items: [{ id: 5, hub: 'talamus', folder: 'inbox', title: 'Ayşe ile görüşme' }], ${leylaSchema} }`, () => {
+    const r = w.assimilateSchema("Leyla'nın veterineri Dr. Ayşe");
+    return (r.movedCount === 1 && w.eval('state.items[0].folder') === 'home') || r;
+  }));
+
   check('weekKey pazartesiyi verir', () => w.weekKey(new Date(2026, 11, 27)) === '2026-12-21' || w.weekKey(new Date(2026, 11, 27)));
 }
 
