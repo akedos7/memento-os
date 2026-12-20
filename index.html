@@ -272,6 +272,17 @@
       pointer-events: none;
       transition: all 0.2s ease;
     }
+    .mic-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      width: 30px; height: 30px;
+      border-radius: 99px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .mic-btn.rec { color: #cf6b6b; border-color: #cf6b6b; animation: micPulse 1.1s ease-in-out infinite; }
+    @keyframes micPulse { 50% { box-shadow: 0 0 0 6px rgba(207, 107, 107, 0.15); } }
     .send-minimal.visible {
       opacity: 1;
       pointer-events: auto;
@@ -733,6 +744,8 @@
 
 <div id="errorToast" role="alert" style="display:none; position:fixed; left:16px; right:16px; bottom:34px; z-index:120; background:#1c0d0d; border:1px solid #cf6b6b; color:#f0c4c4; border-radius:10px; padding:11px 13px; font-size:12.5px;"></div>
 
+<div id="infoToast" role="status" style="display:none; position:fixed; left:16px; right:16px; bottom:34px; z-index:119; background:#12121c; border:1px solid var(--accent); color:var(--text, #e8e7f5); border-radius:10px; padding:9px 11px; font-size:12.5px; gap:8px; align-items:center;"></div>
+
 <!-- PULL-TO-REFRESH BAR -->
 <div class="ptr-indicator" id="ptrIndicator">
   <span class="ptr-spinner" id="ptrSpinner"></span>
@@ -764,6 +777,8 @@
   </div>
   <div>
     <div class="drawer-section-lbl">Obsidian, Yedek & Sistem</div>
+    <button class="drawer-item" onclick="closeDrawer(); openSearch();">Ara</button>
+    <button class="drawer-item" onclick="closeDrawer(); openZ();">Gün Sonu (Z Raporu)</button>
     <button class="drawer-item" onclick="closeDrawer(); openWeekly();">Haftalık Gözden Geçirme</button>
     <button class="drawer-item" onclick="exportVaultZip(); closeDrawer();">Obsidian Kasası (.zip, not başına dosya)</button>
     <button class="drawer-item" onclick="exportObsidianVault(); closeDrawer();">Obsidian Tek Dosya (.md)</button>
@@ -778,6 +793,23 @@
 <!-- WEEKLY REVIEW MODAL -->
 <div class="modal-bg" id="weekModal" onclick="if (event.target === this) closeWeekly()">
   <div class="modal-card week-card" id="weekBody"></div>
+</div>
+
+<!-- SEARCH MODAL -->
+<div class="modal-bg" id="searchModal" onclick="if (event.target === this) closeSearch()">
+  <div class="modal-card week-card">
+    <div class="card-head">
+      <span>Ara</span>
+      <button class="btn btn-xs" onclick="closeSearch()">✕</button>
+    </div>
+    <input id="searchInput" type="search" autocomplete="off" placeholder="Kelime yaz..." oninput="renderSearch(this.value)" onkeydown="if (event.key === 'Escape') closeSearch()" />
+    <div id="searchResults" style="margin-top:8px;"></div>
+  </div>
+</div>
+
+<!-- Z REPORT MODAL -->
+<div class="modal-bg" id="zModal" onclick="if (event.target === this) closeZ()">
+  <div class="modal-card week-card" id="zBody"></div>
 </div>
 
 <!-- ROUTE MODAL -->
@@ -881,7 +913,7 @@
         { id: 'people', name: 'İnsanlar & İlişkiler' },
         { id: 'zettel', name: 'Zettelkasten' },
         { id: 'psych', name: 'Psikoloji & İçgörü' },
-        { id: 'media', name: 'Medya, Kitap & Oyun' }
+        { id: 'media', name: 'Medya, Kitap & Oyun', statuses: ['İstek', 'Devam', 'Bitti'] }
       ]
     }
   ];
@@ -908,7 +940,14 @@
       targetProtein: 140,
       waterMl: 0
     },
-    outfit: { top: '', bottom: '', outer: '', shoes: '' }
+    outfit: { top: '', bottom: '', outer: '', shoes: '' },
+    workoutLog: [],
+    weightLog: [],
+    sleepLog: [],
+    dayLog: {},
+    zReports: {},
+    budget: 0,
+    lastBackupAt: 0
   };
 
   const storedImages = new Set();
@@ -927,6 +966,9 @@
     ['items', 'learnedEntities', 'workouts', 'meals'].forEach(k => { if (!Array.isArray(out[k])) out[k] = base[k]; });
     out.bio = { ...base.bio, ...(out.bio || {}) };
     out.outfit = { ...base.outfit, ...(out.outfit || {}) };
+    ['workoutLog', 'weightLog', 'sleepLog'].forEach(k => { if (!Array.isArray(out[k])) out[k] = []; });
+    ['dayLog', 'zReports'].forEach(k => { if (!out[k] || typeof out[k] !== 'object' || Array.isArray(out[k])) out[k] = {}; });
+    out.meals.forEach((m, k) => { if (!m.id) m.id = k + 1; });
     if (!out.fontId) out.fontId = 'jakarta';
     const seen = new Set();
     out.items.forEach(it => {
@@ -940,6 +982,11 @@
     });
     return out;
   }
+  const IN_TEST = (() => { try { return !!window.frameElement && /\/tests\//.test(parent.location.pathname); } catch { return false; } })();
+  let lsFullWarned = false;
+  /* IndexedDB kopyası okunana kadar ona yazılmaz; yoksa eski localStorage verisi yenisinin üstüne yazılabilir. */
+  let idbReady = false;
+  let imgDbPromise = null;
   let state = normalizeState(loadState());
 
   let screenIndex = 0;
@@ -1049,14 +1096,18 @@
           folder: 'timer',
           title: `${focusTopic} (${Math.round(focusInit / 60)} dk tamamlandı)`,
           note: '', tag: '#odak', status: '', timeSlot: '', amount: null, progress: null, image: '',
+          minutes: Math.round(focusInit / 60),
           done: true, doneAt: Date.now(), cooldownUntil: null, createdAt: nowStr()
         });
         save();
+        releaseWake();
+        alertUser(`${focusTopic}: ${Math.round(focusInit / 60)} dakika bitti`, 'Mola zamanı.', [400, 200, 400, 200, 400]);
+        renderSingleHub('odak');
       }
     }
     const restLeft = restEnd ? Math.max(0, Math.ceil((restEnd - now) / 1000)) : 0;
     if (restLeft !== restSec) { restSec = restLeft; changed = true; }
-    if (!restSec && restEnd) { restEnd = 0; saveTimer(); }
+    if (!restSec && restEnd) { restEnd = 0; saveTimer(); alertUser('Dinlenme bitti', 'Sıradaki sete geç.', [300, 150, 300]); }
     if (changed) {
       const fEl = document.getElementById('clockVal');
       if (fEl) fEl.textContent = fmtClock(focusSec);
@@ -1066,6 +1117,63 @@
   }
   setInterval(tickTimers, 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) tickTimers(); });
+
+  /* ==================== UYARI: SES, TİTREŞİM, BİLDİRİM ==================== */
+  let audioCtx = null;
+  function beep(times = 3) {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const t0 = audioCtx.currentTime;
+      for (let k = 0; k < times; k++) {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = 'sine'; o.frequency.value = 880;
+        g.gain.setValueAtTime(0.0001, t0 + k * 0.45);
+        g.gain.exponentialRampToValueAtTime(0.35, t0 + k * 0.45 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + k * 0.45 + 0.3);
+        o.connect(g).connect(audioCtx.destination);
+        o.start(t0 + k * 0.45); o.stop(t0 + k * 0.45 + 0.32);
+      }
+    } catch (e) {}
+  }
+  /* Ses için tarayıcı bir dokunuşla izin ister: sayaç başlarken ses motoru açılır. */
+  function unlockAudio() {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    } catch (e) {}
+  }
+  function askNotify() {
+    if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
+  }
+  function alertUser(title, body, pattern) {
+    beep();
+    try { navigator.vibrate?.(pattern || [300, 150, 300]); } catch (e) {}
+    if (!('Notification' in window) || Notification.permission !== 'granted') { if (document.hidden === false) showInfo(`${title}. ${body}`); return; }
+    const opts = { body, icon: 'icons/icon-192.png', badge: 'icons/favicon-32.png', vibrate: pattern, tag: 'memento-sayac', renotify: true };
+    navigator.serviceWorker?.getRegistration().then(r => r ? r.showNotification(title, opts) : new Notification(title, opts))
+      .catch(() => { try { new Notification(title, opts); } catch (e) {} });
+    if (!document.hidden) showInfo(`${title}. ${body}`);
+  }
+  /* Sayaç çalışırken ekran kararmasın: Android ekran kapanınca sayfayı uyutur ve uyarı gecikir. */
+  let wakeLock = null;
+  async function holdWake() {
+    try { if ('wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } } catch (e) {}
+  }
+  function releaseWake() { try { wakeLock?.release(); } catch (e) {} wakeLock = null; }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && focusOn) holdWake(); });
+
+  function focusMinutesOn(dayIso) {
+    return state.items.filter(i => i.hub === 'odak' && i.folder === 'timer' && localISO(new Date(i.doneAt || i.id)) === dayIso)
+      .reduce((t, i) => t + (i.minutes || Number((i.title.match(/\((\d+) dk tamamlandı\)/) || [])[1]) || 0), 0);
+  }
+  function focusStreak() {
+    let n = 0;
+    for (let d = new Date(); n < 365; d = plusDays(d, -1)) {
+      if (focusMinutesOn(localISO(d)) > 0) n++;
+      else if (n > 0 || localISO(d) !== localISO()) break;
+    }
+    return n;
+  }
 
   function fmtClock(s) {
     return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
@@ -1079,20 +1187,79 @@
     return id;
   }
 
-  /* Metin localStorage'da, fotoğraflar IndexedDB'de durur. */
+  /* Kayıtlar hem localStorage'a (hızlı açılış) hem IndexedDB'ye (büyük ve kalıcı) yazılır.
+     localStorage yaklaşık 5 MB'ta dolar; dolduğunda IndexedDB kopyası esas alınır.
+     Fotoğraflar yalnızca IndexedDB'de durur. */
   function save() {
     relatedIndex = null;
+    if (idbReady || IN_TEST) state.savedAt = Date.now();
     const slim = {
       ...state,
       items: state.items.map(i => (i.image && storedImages.has(i.id)) ? { ...i, image: '', hasImg: true } : i)
     };
-    try {
-      localStorage.setItem('memento_os_v6', JSON.stringify(slim));
-      return true;
-    } catch (e) {
-      showError('Kaydedilemedi: cihaz depolaması dolu. Menüden JSON yedek indir.');
-      return false;
+    const json = JSON.stringify(slim);
+    let lsOk = true;
+    try { localStorage.setItem('memento_os_v6', json); } catch (e) { lsOk = false; }
+    if (IN_TEST || !idbReady) {
+      if (!lsOk && !idbReady && !IN_TEST) return true;
+      if (!lsOk) showError('Kaydedilemedi: cihaz depolaması dolu. Menüden JSON yedek indir.');
+      return lsOk;
     }
+    if (!('indexedDB' in window)) {
+      if (!lsOk) showError('Kaydedilemedi: cihaz depolaması dolu. Menüden JSON yedek indir.');
+      return lsOk;
+    }
+    imgTx('readwrite', st => st.put(json, '__state__'), 'state').catch(() => {
+      if (!lsOk) showError('Kaydedilemedi: cihaz depolaması dolu. Menüden JSON yedek indir.');
+    });
+    if (!lsOk && !lsFullWarned) {
+      lsFullWarned = true;
+      try { localStorage.setItem('memento_os_ls_dolu', '1'); } catch {}
+      showInfo('Hızlı depolama doldu; kayıtlar büyük veritabanına yazılıyor. Bir JSON yedek almak iyi olur.');
+    }
+    return true;
+  }
+  /* Açılışta IndexedDB'deki kopya localStorage'dakinden yeniyse onu kullanır. */
+  async function loadStateFromIdb() {
+    if (IN_TEST || !('indexedDB' in window)) { idbReady = true; return; }
+    try {
+      let json = null;
+      await imgTx('readonly', st => { st.get('__state__').onsuccess = e => { json = e.target.result || null; }; }, 'state');
+      const d = json ? JSON.parse(json) : null;
+      if (d && Array.isArray(d.items) && (d.savedAt || 0) > (state.savedAt || 0)) {
+        await imagesReady;
+        state = normalizeState(d);
+        storedImages.clear();
+        idbReady = true;
+        await loadImages();
+        migrate();
+        applyFont(state.fontId);
+        renderAll();
+        return;
+      }
+    } catch (e) {}
+    idbReady = true;
+    save();
+  }
+  function showInfo(msg, actionLabel, action) {
+    const el = document.getElementById('infoToast');
+    if (!el) return;
+    el.innerHTML = `<span>${esc(msg)}</span>`;
+    if (actionLabel) {
+      const b = document.createElement('button');
+      b.className = 'btn btn-xs btn-accent';
+      b.textContent = actionLabel;
+      b.onclick = () => { el.style.display = 'none'; action(); };
+      el.appendChild(b);
+    }
+    const x = document.createElement('button');
+    x.className = 'btn btn-xs';
+    x.textContent = '✕';
+    x.onclick = () => { el.style.display = 'none'; };
+    el.appendChild(x);
+    el.style.display = 'flex';
+    clearTimeout(showInfo.t);
+    showInfo.t = setTimeout(() => { el.style.display = 'none'; }, 12000);
   }
   function showError(msg) {
     const el = document.getElementById('errorToast');
@@ -1103,21 +1270,24 @@
     showError.t = setTimeout(() => { el.style.display = 'none'; }, 9000);
   }
 
-  let imgDbPromise = null;
   function imgDb() {
     if (!imgDbPromise) imgDbPromise = new Promise((res, rej) => {
-      const rq = indexedDB.open('memento_os_img', 1);
-      rq.onupgradeneeded = () => rq.result.createObjectStore('img');
+      const rq = indexedDB.open('memento_os_img', 2);
+      rq.onupgradeneeded = () => {
+        const db = rq.result;
+        if (!db.objectStoreNames.contains('img')) db.createObjectStore('img');
+        if (!db.objectStoreNames.contains('state')) db.createObjectStore('state');
+      };
       rq.onsuccess = () => res(rq.result);
       rq.onerror = () => rej(rq.error);
     });
     return imgDbPromise;
   }
-  async function imgTx(mode, fn) {
+  async function imgTx(mode, fn, store = 'img') {
     const db = await imgDb();
     return new Promise((res, rej) => {
-      const tx = db.transaction('img', mode);
-      const out = fn(tx.objectStore('img'));
+      const tx = db.transaction(store, mode);
+      const out = fn(tx.objectStore(store));
       tx.oncomplete = () => res(out);
       tx.onerror = tx.onabort = () => rej(tx.error);
     });
@@ -1204,8 +1374,16 @@
     let n = toNumber(m[2]) * (m[3] === 'bin' ? 1e3 : m[3] === 'milyon' ? 1e6 : 1);
     if (!isFinite(n)) return null;
     n = Math.round(n * 100) / 100;
-    const spent = hasWord(raw, ['harcad', 'ödedi', 'verdi', 'gitti', 'aldım']) && !hasWord(raw, ['maaş', 'prim']);
-    return (m[1] === '-' || (spent && m[1] !== '+')) ? -n : n;
+    /* Tutar varsayılan olarak gider sayılır; yalnızca gelir sözcüğü ya da "+" işareti geliri gösterir.
+       "kira 15.000 TL", "market 450 TL" eskiden gelir yazılıyordu. */
+    if (m[1] === '+') return n;
+    if (m[1] === '-') return -n;
+    return isIncomeText(raw) ? n : -n;
+  }
+  const INCOME_WORDS = ['maaş', 'prim', 'ikramiye', 'gelir', 'kazandım', 'kazanç', 'geldi', 'yattı', 'tahsil', 'iade', 'burs', 'harçlık', 'sattım', 'kira geliri', 'alacağımı aldım', 'ödeme aldım', 'para aldım', 'avans'];
+  function isIncomeText(raw) {
+    if (hasWord(raw, ['harcad', 'ödedi', 'verdi', 'gitti'])) return false;
+    return hasWord(raw, INCOME_WORDS);
   }
   function fmtAmount(n) {
     return Number(n).toLocaleString('tr-TR', { maximumFractionDigits: 2 });
@@ -1990,7 +2168,10 @@
             ></textarea>
           </div>
           <div class="capture-sub" ontouchstart="event.stopPropagation()" onclick="event.stopPropagation()">
-            <button id="sendMinimalBtn" class="send-minimal" onclick="submitCapture()">↵</button>
+            <div style="display:flex; gap:8px; align-items:center;">
+              ${SpeechRec ? `<button id="micBtn" class="mic-btn" onclick="toggleVoice(event)" aria-label="Sesle yaz" title="Sesle yaz">●</button>` : ''}
+              <button id="sendMinimalBtn" class="send-minimal" onclick="submitCapture()">↵</button>
+            </div>
             <div id="whisperStatus" class="whisper-status" style="opacity:${whisperHtml ? '1' : '0'};">${whisperHtml}</div>
           </div>
         </div>
@@ -1999,6 +2180,9 @@
   }
 
   function renderSpecialTool(hub, activeFolder) {
+    return renderBaseTool(hub, activeFolder) + renderExtraTool(hub, activeFolder);
+  }
+  function renderBaseTool(hub, activeFolder) {
     if (hub.id === 'odak' && activeFolder === 'timer') {
       return `
         <div class="card">
@@ -2016,6 +2200,19 @@
             <button class="btn btn-accent" onclick="toggleFocus()">${focusOn ? 'Duraklat' : 'Başlat'}</button>
             <button class="btn" onclick="resetFocus()">Sıfırla</button>
           </div>
+          ${(() => {
+            const days = Array.from({ length: 7 }, (_, k) => plusDays(new Date(), k - 6));
+            const mins = days.map(d => focusMinutesOn(localISO(d)));
+            const week = mins.reduce((a, b) => a + b, 0);
+            return `
+              <div class="week-stats" style="margin-top:10px;">
+                <div class="week-stat"><b>${mins[6]} dk</b><span>Bugün</span></div>
+                <div class="week-stat"><b>${Math.round(week / 6) / 10} sa</b><span>Son 7 gün</span></div>
+                <div class="week-stat"><b>${focusStreak()} gün</b><span>Seri</span></div>
+              </div>
+              ${miniBars(mins, days.map(d => DAY_SHORT[d.getDay()]))}
+              <div style="font-size:10.5px; color:var(--muted); margin-top:6px;">Bitince ses, titreşim ve bildirim gelir. Sayaç çalışırken ekran açık kalır; ekranı kilitlersen uyarı gecikebilir.</div>`;
+          })()}
         </div>
       `;
     }
@@ -2061,31 +2258,34 @@
     }
 
     if (hub.id === 'beden' && activeFolder === 'nutrition') {
-      const k = state.meals.reduce((s, m) => s + (Number(m.kcal) || 0), 0);
-      const p = state.meals.reduce((s, m) => s + (Number(m.protein) || 0), 0);
+      const L = state.dayLog[localISO()] || { eaten: [], extra: [], waterMl: 0 };
+      const t = dayTotals(localISO());
+      const week = Array.from({ length: 7 }, (_, k) => localISO(plusDays(new Date(), k - 6)));
       return `
         <div class="card">
           <div class="card-head">
-            <span>Beslenme (${k}/${state.bio.targetKcal} kcal · ${p}/${state.bio.targetProtein}g)</span>
-            <div style="display:flex; gap:4px;">
-              <button class="btn btn-xs" onclick="addWater(250)">+250ml (${state.bio.waterMl}ml)</button>
-              <button class="btn btn-xs btn-accent" onclick="addMeal()">+ Öğün</button>
-            </div>
+            <span>Bugün (${t.kcal}/${state.bio.targetKcal} kcal · ${t.protein}/${state.bio.targetProtein}g)</span>
+            <button class="btn btn-xs" onclick="addWater(250)">+250ml (${L.waterMl || 0}ml)</button>
           </div>
-          <div class="prog-track"><div class="prog-bar" style="width:${Math.min(100, (k / state.bio.targetKcal) * 100)}%"></div></div>
-          <table class="compact-table" style="margin-top:8px;">
+          <div class="prog-track"><div class="prog-bar" style="width:${Math.min(100, (t.kcal / state.bio.targetKcal) * 100)}%"></div></div>
+          <div class="prog-track" style="margin-top:4px;"><div class="prog-bar" style="width:${Math.min(100, (t.protein / state.bio.targetProtein) * 100)}%; opacity:0.6;"></div></div>
+          ${week.some(d => dayTotals(d).kcal) ? miniBars(week.map(d => dayTotals(d).kcal), week.map(d => DAY_SHORT[isoToDate(d).getDay()]), { goal: state.bio.targetKcal }) : ''}
+          <div class="week-sec"><h4>Plan · yediklerini işaretle</h4></div>
+          <table class="compact-table">
             <thead>
               <tr>
-                <th style="width:23%;">Öğün</th>
-                <th style="width:41%;">İçerik</th>
-                <th style="width:15%;">Kcal</th>
-                <th style="width:13%;">Prt</th>
+                <th style="width:22px;"></th>
+                <th style="width:20%;">Öğün</th>
+                <th style="width:30%;">İçerik</th>
+                <th style="width:18%;">Kcal</th>
+                <th style="width:15%;">Prt</th>
                 <th style="width:28px;"></th>
               </tr>
             </thead>
             <tbody>
               ${state.meals.map((m, idx) => `
-                <tr>
+                <tr style="${L.eaten.includes(m.id) ? '' : 'opacity:0.7;'}">
+                  <td><input type="checkbox" ${L.eaten.includes(m.id) ? 'checked' : ''} onchange="toggleEaten(${m.id})" style="width:14px;height:14px;" /></td>
                   <td><input type="text" ${NO_AUTOFILL} value="${esc(m.slot)}" onchange="editMeal(${idx},'slot',this.value)" /></td>
                   <td><input type="text" ${NO_AUTOFILL} value="${esc(m.food)}" onchange="editMeal(${idx},'food',this.value)" /></td>
                   <td><input type="number" ${NO_AUTOFILL} value="${m.kcal}" onchange="editMeal(${idx},'kcal',this.value)" /></td>
@@ -2095,11 +2295,19 @@
               `).join('')}
             </tbody>
           </table>
+          <div class="row-flex" style="justify-content:flex-end;"><button class="btn btn-xs" onclick="addMeal()">+ Plana öğün</button></div>
+          <div class="week-sec"><h4>Plan dışı yediklerin</h4>
+            ${L.extra.map((x, k) => `<div class="week-row"><span class="t">${esc(x.food)}</span><span>${x.kcal} kcal · ${x.protein} g <button class="btn btn-xs" onclick="delExtraFood(${k})">✕</button></span></div>`).join('')}
+            <div style="display:flex; gap:4px; margin-top:4px;">
+              <input id="xFood" type="text" ${NO_AUTOFILL} placeholder="Ne yedin" style="flex:2;" />
+              <input id="xKcal" type="number" ${NO_AUTOFILL} placeholder="kcal" style="flex:1;" />
+              <input id="xPrt" type="number" ${NO_AUTOFILL} placeholder="prt" style="flex:1;" />
+              <button class="btn btn-xs btn-accent" onclick="addExtraFood()">+</button>
+            </div>
+          </div>
           <div class="grid-2" style="margin-top:10px;">
             <div><span style="font-size:10.5px;color:var(--muted);">Hedef Kcal</span><input type="number" ${NO_AUTOFILL} value="${state.bio.targetKcal}" onchange="editBio('targetKcal',this.value)" /></div>
             <div><span style="font-size:10.5px;color:var(--muted);">Hedef Protein</span><input type="number" ${NO_AUTOFILL} value="${state.bio.targetProtein}" onchange="editBio('targetProtein',this.value)" /></div>
-            <div><span style="font-size:10.5px;color:var(--muted);">Güncel Kilo</span><input type="number" step="0.1" ${NO_AUTOFILL} value="${state.bio.currentWeight}" onchange="editBio('currentWeight',this.value)" /></div>
-            <div><span style="font-size:10.5px;color:var(--muted);">Hedef Kilo</span><input type="number" step="0.1" ${NO_AUTOFILL} value="${state.bio.targetWeight}" onchange="editBio('targetWeight',this.value)" /></div>
           </div>
         </div>
       `;
@@ -2132,8 +2340,8 @@
 
   function renderStatusBadge(st) {
     if (!st) return '';
-    if (['Yeterli', 'Aktif', 'Temiz', 'Geçerli'].includes(st)) return `<span class="chip chip-ok">${esc(st)}</span>`;
-    if (['Azaldı', 'Bakım / Yenile', 'Yenilenecek', 'Kirli', 'Yaklaşıyor'].includes(st)) return `<span class="chip chip-warn">${esc(st)}</span>`;
+    if (['Yeterli', 'Aktif', 'Temiz', 'Geçerli', 'Bitti', 'Devam'].includes(st)) return `<span class="chip chip-ok">${esc(st)}</span>`;
+    if (['Azaldı', 'Bakım / Yenile', 'Yenilenecek', 'Kirli', 'Yaklaşıyor', 'İstek'].includes(st)) return `<span class="chip chip-warn">${esc(st)}</span>`;
     return `<span class="chip chip-crit">${esc(st)}</span>`;
   }
 
@@ -2168,9 +2376,12 @@
             <div class="hub-step">Alan ${idx + 1} / ${HUBS.length}</div>
           </div>
         </div>
-        <button class="hamburger-btn" onclick="openDrawer()" aria-label="Menü">
-          <span></span><span></span><span></span>
-        </button>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <button class="btn btn-xs" onclick="openSearch()" aria-label="Ara" title="Tüm kayıtlarda ara" style="font-size:14px; padding:4px 9px;">⌕</button>
+          <button class="hamburger-btn" onclick="openDrawer()" aria-label="Menü">
+            <span></span><span></span><span></span>
+          </button>
+        </div>
       </div>
 
       <div class="hub-body">
@@ -2186,12 +2397,18 @@
         <div class="card" onkeydown="handleHubCardKey(event, '${hub.id}')">
           <div class="grid-2">
             <input id="fTitle-${hub.id}" type="text" ${NO_AUTOFILL} placeholder="Yeni kayıt..." />
-            ${hub.id === 'envanter' ? `
+            ${(hub.id === 'envanter' || folder.statuses) && !(DATED[folder.id] && folder.id !== 'tech') ? `
               <select id="fStatus-${hub.id}">
-                ${folderStatuses.map(s => `<option value="${s}">${s}</option>`).join('')}
+                ${(folder.id === 'tech' ? ['Aktif', 'İptal / Pasif'] : folderStatuses).map(s => `<option value="${s}">${s}</option>`).join('')}
               </select>
             ` : ''}
-            ${hub.id === 'finans' ? `<input id="fAmount-${hub.id}" type="number" step="0.01" ${NO_AUTOFILL} placeholder="Tutar (₺)" />` : ''}
+            ${hub.id === 'finans' ? `<input id="fAmount-${hub.id}" type="number" step="0.01" min="0" ${NO_AUTOFILL} placeholder="Tutar (₺)" />
+              <select id="fSign-${hub.id}">
+                ${folder.id === 'debts' ? '<option value="-1">Borcum (ben ödeyeceğim)</option><option value="1">Alacağım (bana ödenecek)</option>' : '<option value="-1">Gider</option><option value="1">Gelir</option>'}
+              </select>` : ''}
+            ${DATED[folder.id] ? `<input id="fDue-${hub.id}" type="date" title="${DATED[folder.id]}" aria-label="${DATED[folder.id]}" />` : ''}
+            ${folder.id === 'tech' ? `<input id="fCost-${hub.id}" type="number" step="0.01" min="0" ${NO_AUTOFILL} placeholder="Ücret (₺)" />
+              <select id="fPeriod-${hub.id}"><option value="ay">Aylık</option><option value="yil">Yıllık</option></select>` : ''}
             ${hub.id === 'akis' ? `<input id="fTime-${hub.id}" type="text" ${NO_AUTOFILL} placeholder="Saat / Tarih" />` : ''}
             ${(hub.id === 'odak' && folder.id === 'projects') ? `<input id="fProg-${hub.id}" type="number" min="0" max="100" value="0" ${NO_AUTOFILL} placeholder="İlerleme %" />` : ''}
             <input id="fTag-${hub.id}" type="text" ${NO_AUTOFILL} placeholder="#etiket" />
@@ -2215,7 +2432,7 @@
           <div class="items-list">
             ${list.map(it => {
               let brakeChip = '';
-              if (it.cooldownUntil) {
+              if (it.cooldownUntil && !it.brakeResult) {
                 const rem = it.cooldownUntil - Date.now();
                 brakeChip = rem > 0
                   ? `<span class="chip chip-warn">Soğuma: ${Math.floor(rem / 3600000)}sa ${Math.floor((rem % 3600000) / 60000)}dk</span>`
@@ -2224,7 +2441,7 @@
               const related = findRelatedNotes(it);
 
               return `
-                <div class="item-row ${it.done ? 'done' : ''}">
+                <div class="item-row ${it.done ? 'done' : ''}" id="item-${it.id}">
                   <div class="item-t">
                     ${it.timeSlot ? `<span style="color:var(--accent);">[${esc(it.timeSlot)}]</span> ` : ''}
                     ${esc(it.title)}
@@ -2242,8 +2459,15 @@
                       </div>
                     </div>
                   ` : ''}
+                  ${datedRowExtras(it)}
+                  ${(it.cooldownUntil && !it.done && it.cooldownUntil <= Date.now()) ? `
+                    <div style="display:flex; gap:6px; margin-top:6px;">
+                      <button class="btn btn-xs" onclick="brakeDecide(${it.id}, 'aldi')">Yine de aldım</button>
+                      <button class="btn btn-xs btn-accent" onclick="brakeDecide(${it.id}, 'vazgecti')">Vazgeçtim</button>
+                    </div>` : ''}
+                  ${it.brakeResult ? `<div style="font-size:11px; color:${it.brakeResult === 'vazgecti' ? '#68b884' : 'var(--muted)'}; margin-top:4px;">${it.brakeResult === 'vazgecti' ? 'Vazgeçildi' : 'Alındı'}</div>` : ''}
                   <div class="meta-strip">
-                    ${renderStatusBadge(it.status)}
+                    ${renderStatusBadge(effStatus(it))}
                     ${brakeChip}
                     ${it.tag ? `<span class="chip chip-gold" onclick="tagFilter=this.textContent;renderSingleHub('${hub.id}');">${esc(it.tag)}</span>` : ''}
                     ${related.length > 0 ? `<span class="chip chip-gold" onclick="toggleRelated(${it.id})">↔ ${related.length} bağlantı</span>` : ''}
@@ -2259,7 +2483,7 @@
                   <div class="item-actions">
                     <div style="display:flex; gap:5px;">
                       <button class="btn btn-xs" onclick="toggleDone(${it.id})">${it.done ? 'Geri Al' : '✓'}</button>
-                      ${it.status ? `<button class="btn btn-xs" onclick="cycleStatus(${it.id})">Durum</button>` : ''}
+                      ${(it.status || folder.statuses) && !(it.dueDate && it.folder === 'docs') ? `<button class="btn btn-xs" onclick="cycleStatus(${it.id})">Durum</button>` : ''}
                       <button class="btn btn-xs" onclick="openRoute(${it.id})">Taşı</button>
                     </div>
                     <button class="btn btn-xs" onclick="delItem(${it.id})">Sil</button>
@@ -2463,7 +2687,12 @@
     const tag = document.getElementById(`fTag-${hubId}`)?.value.trim() || '';
     const status = document.getElementById(`fStatus-${hubId}`)?.value || '';
     const timeSlot = document.getElementById(`fTime-${hubId}`)?.value.trim() || '';
-    const amount = document.getElementById(`fAmount-${hubId}`)?.value ? Number(document.getElementById(`fAmount-${hubId}`).value) : null;
+    const sign = Number(document.getElementById(`fSign-${hubId}`)?.value || 1);
+    const amount = document.getElementById(`fAmount-${hubId}`)?.value ? Math.abs(Number(document.getElementById(`fAmount-${hubId}`).value)) * sign : null;
+    const dueDate = document.getElementById(`fDue-${hubId}`)?.value || null;
+    const costRaw = document.getElementById(`fCost-${hubId}`)?.value;
+    const cost = costRaw ? Math.abs(Number(costRaw)) : null;
+    const period = document.getElementById(`fPeriod-${hubId}`)?.value || null;
     const progress = document.getElementById(`fProg-${hubId}`)?.value !== undefined ? Number(document.getElementById(`fProg-${hubId}`).value) : null;
     const fileEl = document.getElementById(`fImg-${hubId}`);
     let image = '';
@@ -2476,6 +2705,7 @@
       hub: hubId,
       folder: activeFolder,
       title, note, tag, status, timeSlot, amount, progress, image,
+      ...(dueDate ? { dueDate } : {}), ...(cost !== null ? { cost } : {}), ...(period ? { period } : {}),
       done: false,
       cooldownUntil: (hubId === 'odak' && activeFolder === 'brake') ? Date.now() + 24 * 3600 * 1000 : null,
       createdAt: nowStr()
@@ -2505,12 +2735,14 @@
       focusOn = false; focusEnd = 0;
     } else if (focusSec > 0) {
       focusOn = true; focusEnd = Date.now() + focusSec * 1000;
+      unlockAudio(); askNotify(); holdWake();
     }
+    if (!focusOn) releaseWake();
     saveTimer();
     renderSingleHub('odak');
   }
-  function resetFocus() { focusOn = false; focusEnd = 0; focusSec = focusInit; saveTimer(); renderSingleHub('odak'); }
-  function startRest(s) { restSec = s; restEnd = Date.now() + s * 1000; saveTimer(); renderSingleHub('beden'); }
+  function resetFocus() { focusOn = false; focusEnd = 0; focusSec = focusInit; releaseWake(); saveTimer(); renderSingleHub('odak'); }
+  function startRest(s) { unlockAudio(); restSec = s; restEnd = Date.now() + s * 1000; saveTimer(); renderSingleHub('beden'); }
 
   function addWorkout() { state.workouts.push({ id: Date.now(), day: 'Gün', move: 'Hareket', sets: '3x12', weight: '-', done: false }); save(); renderSingleHub('beden'); }
   function editWorkout(i, k, v) { state.workouts[i][k] = v; save(); }
@@ -2521,7 +2753,7 @@
   function editMeal(i, k, v) { state.meals[i][k] = (k === 'kcal' || k === 'protein') ? Number(v) : v; save(); renderSingleHub('beden'); }
   function delMeal(i) { state.meals.splice(i, 1); save(); renderSingleHub('beden'); }
   function editBio(k, v) { state.bio[k] = Number(v); save(); renderSingleHub('beden'); }
-  function addWater(ml) { state.bio.waterMl = (state.bio.waterMl || 0) + ml; save(); renderSingleHub('beden'); }
+  function addWater(ml) { const L = today(); L.waterMl = (L.waterMl || 0) + ml; state.bio.waterMl = L.waterMl; save(); renderSingleHub('beden'); }
 
   function setOutfit(k, v) { state.outfit[k] = v; save(); }
   function randomOutfit() {
@@ -2599,6 +2831,645 @@
     a.download = name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+
+  /* ==================== KÜÇÜK GRAFİKLER ==================== */
+  function miniBars(values, labels, opts = {}) {
+    const max = Math.max(opts.max || 0, ...values, 1);
+    const n = values.length, w = 100 / n;
+    const bars = values.map((v, k) => {
+      const h = Math.round((v / max) * 46);
+      return `<rect x="${k * w + w * 0.18}" y="${50 - h}" width="${w * 0.64}" height="${Math.max(h, v ? 2 : 0)}" rx="1.5" fill="var(--accent)" opacity="${k === n - 1 ? 1 : 0.6}"><title>${esc(labels[k] || '')}: ${v}</title></rect>`;
+    }).join('');
+    const goal = opts.goal ? `<line x1="0" x2="100" y1="${50 - (opts.goal / max) * 46}" y2="${50 - (opts.goal / max) * 46}" stroke="var(--muted)" stroke-dasharray="2 2" stroke-width="0.6"/>` : '';
+    const lbl = labels.map((l, k) => `<span style="flex:1; text-align:center;">${esc(l)}</span>`).join('');
+    return `<svg viewBox="0 0 100 52" preserveAspectRatio="none" style="width:100%; height:64px; margin-top:8px; display:block;">${goal}${bars}</svg>
+      <div style="display:flex; font-size:9.5px; color:var(--muted);">${lbl}</div>`;
+  }
+  function sparkline(points, opts = {}) {
+    if (points.length < 2) return '<div style="font-size:11px; color:var(--muted); margin-top:8px;">Grafik için en az iki ölçüm gerekli.</div>';
+    const vals = points.map(p => p.v);
+    let lo = Math.min(...vals, opts.target ?? Infinity), hi = Math.max(...vals, opts.target ?? -Infinity);
+    if (hi - lo < 1) { hi += 0.5; lo -= 0.5; }
+    const x = k => (k / (points.length - 1)) * 100;
+    const y = v => 46 - ((v - lo) / (hi - lo)) * 42;
+    const path = points.map((p, k) => `${k ? 'L' : 'M'}${x(k).toFixed(2)},${y(p.v).toFixed(2)}`).join(' ');
+    const tgt = opts.target !== undefined ? `<line x1="0" x2="100" y1="${y(opts.target)}" y2="${y(opts.target)}" stroke="var(--muted)" stroke-dasharray="2 2" stroke-width="0.6"/>` : '';
+    return `<svg viewBox="0 0 100 50" preserveAspectRatio="none" style="width:100%; height:70px; margin-top:8px; display:block;">${tgt}
+      <path d="${path}" fill="none" stroke="var(--accent)" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg>
+      <div style="display:flex; justify-content:space-between; font-size:9.5px; color:var(--muted);"><span>${esc(points[0].label)}</span><span>${esc(points[points.length - 1].label)}</span></div>`;
+  }
+  const DAY_SHORT = ['Pz', 'Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct'];
+  const shortDate = iso => { const [y, m, d] = iso.split('-').map(Number); return `${d} ${MONTHS[m - 1].slice(0, 3)}`; };
+  const isoToDate = iso => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
+  const daysUntil = iso => Math.round((isoToDate(iso) - isoToDate(localISO())) / 864e5);
+  const lbl = t => `<span style="font-size:10.5px;color:var(--muted);">${t}</span>`;
+
+  /* ==================== TARİHLİ KAYITLAR: ABONELİK, EVRAK, DOĞUM GÜNÜ ==================== */
+  const DATED = { tech: 'Yenileme tarihi', docs: 'Bitiş tarihi', people: 'Doğum günü' };
+  function nextDue(it) {
+    if (!it.dueDate) return null;
+    let d = isoToDate(it.dueDate);
+    const today = isoToDate(localISO());
+    const step = it.folder === 'people' ? 'yil' : it.folder === 'tech' ? (it.period || 'ay') : it.period;
+    if (!step) return d;
+    let guard = 0;
+    while (d < today && guard++ < 500) d = step === 'yil' ? new Date(d.getFullYear() + 1, d.getMonth(), d.getDate()) : new Date(d.getFullYear(), d.getMonth() + 1, d.getDate());
+    return d;
+  }
+  function effStatus(it) {
+    if (!it.dueDate) return it.status;
+    const left = Math.round((nextDue(it) - isoToDate(localISO())) / 864e5);
+    if (it.folder === 'docs') return left < 0 ? 'Süresi Doldu' : left <= 30 ? 'Yaklaşıyor' : 'Geçerli';
+    if (it.folder === 'tech' && it.status !== 'İptal / Pasif') return left <= 7 ? 'Yenilenecek' : 'Aktif';
+    return it.status;
+  }
+  function setDue(id, v) {
+    const it = state.items.find(i => i.id === id);
+    if (!it) return;
+    it.dueDate = v || null;
+    save(); renderSingleHub(it.hub);
+  }
+  function setItemField(id, k, v) {
+    const it = state.items.find(i => i.id === id);
+    if (!it) return;
+    it[k] = k === 'cost' ? (v === '' ? null : Math.abs(Number(v))) : v;
+    save(); renderSingleHub(it.hub);
+  }
+  const costOf = it => it.cost ?? (it.amount ? Math.abs(it.amount) : null);
+  function monthlyCost(it) {
+    const c = costOf(it);
+    if (!c || it.status === 'İptal / Pasif') return 0;
+    return it.period === 'yil' ? c / 12 : c;
+  }
+  function datedRowExtras(it) {
+    if (!DATED[it.folder]) return '';
+    const nd = nextDue(it);
+    const left = nd ? Math.round((nd - isoToDate(localISO())) / 864e5) : null;
+    const when = nd ? (left === 0 ? 'bugün' : left > 0 ? `${left} gün sonra` : `${-left} gün geçti`) : '';
+    return `
+      <div class="grid-2" style="margin-top:6px;">
+        <div>${lbl(DATED[it.folder] + (when ? ` · ${when}` : ''))}<input type="date" value="${esc(it.dueDate || '')}" onchange="setDue(${it.id}, this.value)" /></div>
+        ${it.folder === 'tech' ? `<div>${lbl('Ücret (₺) ve dönem')}<div style="display:flex; gap:4px;">
+          <input type="number" step="0.01" ${NO_AUTOFILL} value="${costOf(it) ?? ''}" onchange="setItemField(${it.id}, 'cost', this.value)" />
+          <select onchange="setItemField(${it.id}, 'period', this.value)">
+            <option value="ay" ${it.period !== 'yil' ? 'selected' : ''}>Aylık</option>
+            <option value="yil" ${it.period === 'yil' ? 'selected' : ''}>Yıllık</option>
+          </select></div></div>` : ''}
+      </div>`;
+  }
+  function upcomingList(list, days, fmt) {
+    const rows = list.map(it => ({ it, d: nextDue(it) })).filter(x => x.d)
+      .map(x => ({ ...x, left: Math.round((x.d - isoToDate(localISO())) / 864e5) }))
+      .filter(x => x.left <= days).sort((a, b) => a.left - b.left);
+    if (!rows.length) return `<div class="week-row" style="color:var(--muted);">${days} gün içinde yok</div>`;
+    return rows.map(x => `<div class="week-row"><span class="t">${esc(x.it.title)}</span><span style="color:${x.left < 0 ? '#cf6b6b' : x.left <= 7 ? '#d9a55b' : 'var(--muted)'};">${fmt(x)}</span></div>`).join('');
+  }
+  const leftText = x => x.left < 0 ? `${-x.left} gün geçti` : x.left === 0 ? 'bugün' : `${x.left} gün`;
+
+  /* ==================== FİNANS ==================== */
+  const CATS = [
+    ['Market & Yemek', ['market', 'yemek', 'kahve', 'restoran', 'kafe', 'cafe', 'manav', 'fırın', 'yiyecek', 'sipariş', 'yemeksepeti', 'getir', 'migros', 'bim', 'a101', 'şok']],
+    ['Kira & Ev', ['kira', 'aidat', 'mobilya', 'ev eşyası']],
+    ['Fatura', ['fatura', 'elektrik', 'doğalgaz', 'su faturası', 'internet', 'telefon', 'turkcell', 'vodafone', 'türk telekom']],
+    ['Ulaşım', ['benzin', 'yakıt', 'mazot', 'otobüs', 'metro', 'taksi', 'uber', 'istanbulkart', 'bilet', 'uçak', 'otopark']],
+    ['Abonelik', ['netflix', 'spotify', 'youtube', 'icloud', 'abonelik', 'prime', 'disney', 'chatgpt', 'claude', 'exxen', 'blutv']],
+    ['Sağlık & Spor', ['eczane', 'ilaç', 'doktor', 'hastane', 'diş', 'spor salonu', 'gym', 'takviye', 'protein tozu']],
+    ['Eğlence', ['sinema', 'oyun', 'konser', 'steam', 'kitap', 'bar', 'tatil']],
+    ['Giyim', ['kıyafet', 'ayakkabı', 'mont', 'tişört', 'pantolon', 'ceket']],
+    ['Borç & Kredi', ['kredi', 'taksit', 'borç', 'kart ekstresi', 'ekstre']]
+  ];
+  function catOf(it) {
+    if (it.cat) return it.cat;
+    if ((it.amount || 0) > 0) return 'Gelir';
+    const t = `${it.title} ${it.note || ''}`;
+    const hit = CATS.find(([, keys]) => hasWord(t, keys));
+    return hit ? hit[0] : 'Diğer';
+  }
+  function monthItems(y, m) {
+    return state.items.filter(i => i.amount !== null && i.amount !== undefined && i.hub === 'finans' && i.folder === 'cashflow' && (() => { const d = new Date(i.id); return d.getFullYear() === y && d.getMonth() === m; })());
+  }
+  function setBudget(v) { state.budget = Math.max(0, Number(v) || 0); save(); renderSingleHub('finans'); }
+  function renderCashflowTool() {
+    const now = new Date();
+    const cur = monthItems(now.getFullYear(), now.getMonth());
+    const prevD = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const prev = monthItems(prevD.getFullYear(), prevD.getMonth());
+    const inc = cur.filter(i => i.amount > 0).reduce((t, i) => t + i.amount, 0);
+    const exp = Math.abs(cur.filter(i => i.amount < 0).reduce((t, i) => t + i.amount, 0));
+    const prevExp = Math.abs(prev.filter(i => i.amount < 0).reduce((t, i) => t + i.amount, 0));
+    const byCat = {};
+    cur.filter(i => i.amount < 0).forEach(i => { const c = catOf(i); byCat[c] = (byCat[c] || 0) - i.amount; });
+    const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
+    const budget = state.budget || 0;
+    const dayN = now.getDate(), monthDays = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    return `
+      <div class="card">
+        <div class="card-head"><span>${MONTHS[now.getMonth()][0].toLocaleUpperCase('tr-TR') + MONTHS[now.getMonth()].slice(1)} özeti</span></div>
+        <div class="week-stats">
+          <div class="week-stat"><b style="color:#68b884;">${fmtAmount(inc)}</b><span>Gelir ₺</span></div>
+          <div class="week-stat"><b style="color:#cf6b6b;">${fmtAmount(exp)}</b><span>Gider ₺</span></div>
+          <div class="week-stat"><b>${fmtAmount(inc - exp)}</b><span>Net ₺</span></div>
+        </div>
+        <div style="font-size:11px; color:var(--muted); margin-top:6px;">Geçen ayın toplam gideri: ${fmtAmount(prevExp)} ₺. Bu gidişle bu ay: ~${fmtAmount(Math.round(exp / dayN * monthDays))} ₺.</div>
+        ${budget ? `
+          <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-top:8px;"><span>Aylık bütçe</span><span>${fmtAmount(exp)} / ${fmtAmount(budget)} ₺</span></div>
+          <div class="prog-track"><div class="prog-bar" style="width:${Math.min(100, exp / budget * 100)}%; ${exp > budget ? 'background:#cf6b6b;' : ''}"></div></div>` : ''}
+        <div class="week-sec"><h4>Kategoriler</h4>
+          ${cats.length ? cats.map(([c, v]) => `
+            <div class="week-row"><span class="t">${esc(c)}</span><span>${fmtAmount(v)} ₺</span></div>
+            <div class="prog-track" style="margin:2px 0 4px;"><div class="prog-bar" style="width:${(v / cats[0][1]) * 100}%"></div></div>`).join('') : '<div class="week-row" style="color:var(--muted);">Bu ay gider yok</div>'}
+        </div>
+        <div style="margin-top:8px;">${lbl('Aylık bütçe (₺, 0 = kapalı)')}<input type="number" ${NO_AUTOFILL} value="${budget || ''}" onchange="setBudget(this.value)" /></div>
+      </div>`;
+  }
+  function renderDebtsTool() {
+    const open = state.items.filter(i => i.hub === 'finans' && i.folder === 'debts' && !i.done && i.amount !== null && i.amount !== undefined);
+    const recv = open.filter(i => i.amount > 0).reduce((t, i) => t + i.amount, 0);
+    const owe = Math.abs(open.filter(i => i.amount < 0).reduce((t, i) => t + i.amount, 0));
+    return `
+      <div class="card">
+        <div class="card-head"><span>Açık borç ve alacak</span></div>
+        <div class="week-stats">
+          <div class="week-stat"><b style="color:#68b884;">${fmtAmount(recv)}</b><span>Alacağım ₺</span></div>
+          <div class="week-stat"><b style="color:#cf6b6b;">${fmtAmount(owe)}</b><span>Borcum ₺</span></div>
+          <div class="week-stat"><b>${fmtAmount(recv - owe)}</b><span>Net ₺</span></div>
+        </div>
+        <div style="font-size:10.5px; color:var(--muted); margin-top:6px;">Ödenince kaydın ✓ düğmesine dokun, toplamdan düşer.</div>
+      </div>`;
+  }
+
+  /* ==================== DÜRTÜ FRENİ ==================== */
+  function brakeDecide(id, result) {
+    const it = state.items.find(i => i.id === id);
+    if (!it) return;
+    it.brakeResult = result;
+    it.done = true; it.doneAt = Date.now();
+    save(); renderSingleHub(it.hub);
+  }
+  function renderBrakeTool() {
+    const list = state.items.filter(i => i.hub === 'odak' && i.folder === 'brake');
+    const skipped = list.filter(i => i.brakeResult === 'vazgecti');
+    const saved = skipped.reduce((t, i) => t + Math.abs(i.amount || 0), 0);
+    const waiting = list.filter(i => !i.done && i.cooldownUntil && i.cooldownUntil > Date.now()).length;
+    const ready = list.filter(i => !i.done && i.cooldownUntil && i.cooldownUntil <= Date.now()).length;
+    return `
+      <div class="card">
+        <div class="card-head"><span>Dürtü Freni</span></div>
+        <div class="week-stats">
+          <div class="week-stat"><b>${waiting}</b><span>Soğuyor</span></div>
+          <div class="week-stat"><b>${ready}</b><span>Karar bekliyor</span></div>
+          <div class="week-stat"><b style="color:#68b884;">${fmtAmount(saved)}</b><span>Kurtarılan ₺</span></div>
+        </div>
+        <div style="font-size:10.5px; color:var(--muted); margin-top:6px;">24 saat dolunca kayıtta "Aldım" ya da "Vazgeçtim" çıkar. Takvim çıktısına bitiş anı alarm olarak girer.</div>
+      </div>`;
+  }
+
+  /* ==================== ALIŞVERİŞ LİSTESİ ==================== */
+  function shoppingList() {
+    return state.items.filter(i => i.hub === 'envanter' && ['kitchen', 'home', 'wardrobe', 'studio'].includes(i.folder) && !i.done && ['Azaldı', 'Kritik', 'Alınacak', 'İstek / Alınacak'].includes(i.status));
+  }
+  async function shareShopping() {
+    const text = shoppingList().map(i => `- ${i.title}`).join('\n');
+    if (!text) return;
+    try {
+      if (navigator.share) await navigator.share({ title: 'Alışveriş listesi', text });
+      else { await navigator.clipboard.writeText(text); showInfo('Liste kopyalandı.'); }
+    } catch (e) {}
+  }
+  function renderShoppingTool() {
+    const list = shoppingList();
+    return `
+      <div class="card">
+        <div class="card-head"><span>Alışveriş listesi (${list.length})</span>${list.length ? '<button class="btn btn-xs" onclick="shareShopping()">Paylaş</button>' : ''}</div>
+        ${list.length ? list.map(i => `<div class="week-row"><span class="t">${esc(i.title)}</span>${renderStatusBadge(i.status)}</div>`).join('') : '<div class="week-row" style="color:var(--muted);">"Azaldı", "Kritik" ya da "Alınacak" olan kayıtlar burada toplanır.</div>'}
+      </div>`;
+  }
+
+  /* ==================== SPOR GEÇMİŞİ ==================== */
+  function finishWorkout() {
+    const done = state.workouts.filter(w => w.done);
+    if (!done.length) { showInfo('Önce yaptığın hareketleri işaretle.'); return; }
+    const date = localISO();
+    done.forEach(w => state.workoutLog.push({ date, move: w.move, sets: w.sets, weight: w.weight }));
+    state.workouts.forEach(w => { w.done = false; });
+    save(); renderSingleHub('beden');
+    showInfo(`${done.length} hareket bugünün antrenmanına kaydedildi.`);
+  }
+  const kgOf = w => { const m = String(w || '').replace(',', '.').match(/\d+(\.\d+)?/); return m ? Number(m[0]) : 0; };
+  function renderWorkoutHistory() {
+    const log = state.workoutLog;
+    const days = [...new Set(log.map(l => l.date))].sort().reverse();
+    const best = {};
+    log.forEach(l => { const k = l.move.trim().toLocaleLowerCase('tr-TR'); if (!best[k] || kgOf(l.weight) > kgOf(best[k].weight)) best[k] = l; });
+    const weeks = Array.from({ length: 8 }, (_, k) => {
+      const start = plusDays(isoToDate(weekKey()), (k - 7) * 7);
+      const end = plusDays(start, 7);
+      return { label: shortDate(localISO(start)), n: new Set(log.filter(l => { const d = isoToDate(l.date); return d >= start && d < end; }).map(l => l.date)).size };
+    });
+    return `
+      <div class="card">
+        <div class="card-head"><span>Antrenman geçmişi</span><button class="btn btn-xs btn-accent" onclick="finishWorkout()">Antrenmanı kaydet</button></div>
+        <div style="font-size:10.5px; color:var(--muted);">Yaptıklarını işaretle, sonra "Antrenmanı kaydet". İşaretler sıfırlanır, geçmiş kalır.</div>
+        ${log.length ? `
+          ${lbl('Haftalık antrenman günü (son 8 hafta)')}
+          ${miniBars(weeks.map(w => w.n), weeks.map(w => w.label), { max: 4 })}
+          <div class="week-sec"><h4>Son antrenmanlar</h4>
+            ${days.slice(0, 4).map(d => `<div class="week-row"><span class="t">${shortDate(d)}: ${esc(log.filter(l => l.date === d).map(l => l.move).join(', '))}</span></div>`).join('')}
+          </div>
+          <div class="week-sec"><h4>Kişisel rekorlar</h4>
+            ${Object.values(best).filter(b => kgOf(b.weight) > 0).slice(0, 8).map(b => `<div class="week-row"><span class="t">${esc(b.move)}</span><span>${esc(b.weight)} · ${shortDate(b.date)}</span></div>`).join('') || '<div class="week-row" style="color:var(--muted);">Kilo yazılan hareket yok</div>'}
+          </div>` : ''}
+      </div>`;
+  }
+
+  /* ==================== KİLO ==================== */
+  function logWeight(v) {
+    const kg = Number(String(v).replace(',', '.'));
+    if (!kg) return;
+    const date = localISO();
+    const ex = state.weightLog.find(w => w.date === date);
+    if (ex) ex.kg = kg; else state.weightLog.push({ date, kg });
+    state.weightLog.sort((a, b) => a.date.localeCompare(b.date));
+    state.bio.currentWeight = kg;
+    save(); renderSingleHub('beden');
+  }
+  function renderWeightTool() {
+    const log = state.weightLog.slice(-60);
+    const last = log[log.length - 1];
+    const monthAgo = [...log].reverse().find(w => daysUntil(w.date) <= -28);
+    const diff = last && monthAgo ? Math.round((last.kg - monthAgo.kg) * 10) / 10 : null;
+    const toGo = Math.round((state.bio.targetWeight - (last?.kg ?? state.bio.currentWeight)) * 10) / 10;
+    return `
+      <div class="card">
+        <div class="card-head"><span>Kilo</span></div>
+        <div class="week-stats">
+          <div class="week-stat"><b>${last?.kg ?? state.bio.currentWeight}</b><span>Güncel kg</span></div>
+          <div class="week-stat"><b>${diff === null ? '–' : (diff > 0 ? '+' : '') + diff}</b><span>Son 1 ay</span></div>
+          <div class="week-stat"><b>${(toGo > 0 ? '+' : '') + toGo}</b><span>Hedefe kg</span></div>
+        </div>
+        ${sparkline(log.map(w => ({ v: w.kg, label: shortDate(w.date) })), { target: state.bio.targetWeight })}
+        <div class="grid-2" style="margin-top:8px;">
+          <div>${lbl('Bugünkü ölçüm (kg)')}<input type="number" step="0.1" ${NO_AUTOFILL} placeholder="${last?.kg ?? ''}" onchange="logWeight(this.value)" /></div>
+          <div>${lbl('Hedef kilo')}<input type="number" step="0.1" ${NO_AUTOFILL} value="${state.bio.targetWeight}" onchange="editBio('targetWeight',this.value)" /></div>
+        </div>
+      </div>`;
+  }
+
+  /* ==================== BESLENME GÜNLÜĞÜ ==================== */
+  function today() {
+    const d = localISO();
+    if (!state.dayLog[d]) state.dayLog[d] = { eaten: [], extra: [], waterMl: 0 };
+    return state.dayLog[d];
+  }
+  function dayTotals(iso) {
+    const L = state.dayLog[iso];
+    if (!L) return { kcal: 0, protein: 0, water: 0 };
+    const meals = state.meals.filter(m => L.eaten.includes(m.id));
+    const all = [...meals, ...L.extra];
+    return { kcal: all.reduce((t, m) => t + (Number(m.kcal) || 0), 0), protein: all.reduce((t, m) => t + (Number(m.protein) || 0), 0), water: L.waterMl || 0 };
+  }
+  function toggleEaten(mealId) {
+    const L = today();
+    L.eaten = L.eaten.includes(mealId) ? L.eaten.filter(x => x !== mealId) : [...L.eaten, mealId];
+    save(); renderSingleHub('beden');
+  }
+  function addExtraFood() {
+    const f = document.getElementById('xFood')?.value.trim();
+    if (!f) return;
+    today().extra.push({ food: f, kcal: Number(document.getElementById('xKcal').value) || 0, protein: Number(document.getElementById('xPrt').value) || 0 });
+    save(); renderSingleHub('beden');
+  }
+  function delExtraFood(k) { today().extra.splice(k, 1); save(); renderSingleHub('beden'); }
+
+  /* ==================== UYKU ==================== */
+  const CYCLE = 90, FALL_ASLEEP = 14;
+  const hm = d => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const toMin = t => { const [h, m] = String(t).split(':').map(Number); return h * 60 + (m || 0); };
+  function sleepMinutes(s) { let d = toMin(s.wake) - toMin(s.bed); if (d <= 0) d += 1440; return d; }
+  function wakeSuggestions(bedDate) {
+    return [6, 5, 4].map(n => ({ n, t: new Date(bedDate.getTime() + (FALL_ASLEEP + n * CYCLE) * 60000) }));
+  }
+  function bedSuggestions(wakeStr) {
+    const now = new Date();
+    const [h, m] = wakeStr.split(':').map(Number);
+    let w = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m);
+    if (w <= now) w = plusDays(w, 1), w.setHours(h, m);
+    return [6, 5, 4].map(n => ({ n, t: new Date(w.getTime() - (FALL_ASLEEP + n * CYCLE) * 60000) }));
+  }
+  let sleepWakeTarget = '07:30';
+  function setSleepWakeTarget(v) { sleepWakeTarget = v || '07:30'; renderSingleHub('beden'); }
+  function logSleep() {
+    const bed = document.getElementById('sBed').value, wake = document.getElementById('sWake').value;
+    if (!bed || !wake) return;
+    const date = localISO();
+    const entry = { date, bed, wake, q: Number(document.getElementById('sQ').value) || 3, wakes: Number(document.getElementById('sWakes').value) || 0, note: document.getElementById('sNote').value.trim() };
+    state.sleepLog = state.sleepLog.filter(s => s.date !== date);
+    state.sleepLog.push(entry);
+    state.sleepLog.sort((a, b) => a.date.localeCompare(b.date));
+    save(); renderSingleHub('beden');
+    showInfo(`Uyku kaydedildi: ${Math.floor(sleepMinutes(entry) / 60)} sa ${sleepMinutes(entry) % 60} dk.`);
+  }
+  function alarmICS(date, title) {
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+    const dt = `${localISO(date).replace(/-/g, '')}T${hm(date).replace(':', '')}00`;
+    const end = new Date(date.getTime() + 15 * 60000);
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MEMENTO//TR', 'BEGIN:VEVENT', `UID:alarm-${date.getTime()}@memento`, `DTSTAMP:${stamp}`,
+      `DTSTART:${dt}`, `DTEND:${localISO(end).replace(/-/g, '')}T${hm(end).replace(':', '')}00`, `SUMMARY:${icsText(title)}`,
+      'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsText(title)}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'];
+    download(lines.map(icsFold).join('\r\n') + '\r\n', 'text/calendar;charset=utf-8', `memento-alarm-${hm(date).replace(':', '')}.ics`);
+  }
+  function sleepAlarm(ms) { alarmICS(new Date(ms), 'Uyan: döngü sonu'); }
+  function renderSleepTool() {
+    const log = state.sleepLog;
+    const last14 = Array.from({ length: 14 }, (_, k) => localISO(plusDays(new Date(), k - 13)));
+    const hours = last14.map(d => { const s = log.find(x => x.date === d); return s ? Math.round(sleepMinutes(s) / 6) / 10 : 0; });
+    const week = log.filter(s => daysUntil(s.date) > -7);
+    const avgMin = week.length ? week.reduce((t, s) => t + sleepMinutes(s), 0) / week.length : 0;
+    const avgQ = week.length ? Math.round(week.reduce((t, s) => t + s.q, 0) / week.length * 10) / 10 : 0;
+    const beds = week.map(s => { const m = toMin(s.bed); return m < 720 ? m + 1440 : m; });
+    const meanBed = beds.length ? beds.reduce((a, b) => a + b, 0) / beds.length : 0;
+    const spread = beds.length > 1 ? Math.round(Math.sqrt(beds.reduce((t, b) => t + (b - meanBed) ** 2, 0) / beds.length)) : 0;
+    const last = log[log.length - 1];
+    const now = new Date();
+    const wakeNow = wakeSuggestions(now);
+    const bedFor = bedSuggestions(sleepWakeTarget);
+    const fmtH = m => `${Math.floor(m / 60)} sa ${Math.round(m % 60)} dk`;
+    return `
+      <div class="card">
+        <div class="card-head"><span>Uyku</span></div>
+        <div class="week-stats">
+          <div class="week-stat"><b>${last ? fmtH(sleepMinutes(last)) : '–'}</b><span>Son gece</span></div>
+          <div class="week-stat"><b>${avgMin ? fmtH(avgMin) : '–'}</b><span>7 gün ort.</span></div>
+          <div class="week-stat"><b>${avgQ || '–'}${avgQ ? '/5' : ''}</b><span>Kalite ort.</span></div>
+        </div>
+        ${log.length ? miniBars(hours, last14.map((d, k) => k % 2 ? '' : shortDate(d).split(' ')[0]), { max: 10, goal: 8 }) : ''}
+        ${beds.length > 1 ? `<div style="font-size:11px; color:var(--muted); margin-top:6px;">Yatış saatin bu hafta ortalama ±${spread} dk oynuyor${spread > 45 ? '; düzenli yatış uyku kalitesini en çok etkileyen şeylerden biri' : ', düzenli'}.</div>` : ''}
+        <div class="week-sec"><h4>Bu sabahı kaydet</h4>
+          <div class="grid-2">
+            <div>${lbl('Yattım')}<input id="sBed" type="time" value="${last?.bed || '23:30'}" /></div>
+            <div>${lbl('Kalktım')}<input id="sWake" type="time" value="${last?.wake || '07:30'}" /></div>
+            <div>${lbl('Kalite')}<select id="sQ">${[5, 4, 3, 2, 1].map(q => `<option value="${q}" ${q === 3 ? 'selected' : ''}>${'★'.repeat(q)}${'☆'.repeat(5 - q)}</option>`).join('')}</select></div>
+            <div>${lbl('Gece uyanma')}<input id="sWakes" type="number" min="0" value="0" /></div>
+          </div>
+          <input id="sNote" type="text" ${NO_AUTOFILL} placeholder="Not (kafein, rüya, gürültü...)" style="margin-top:6px;" />
+          <div class="row-flex" style="justify-content:flex-end;"><button class="btn btn-accent" onclick="logSleep()">Kaydet</button></div>
+        </div>
+        <div class="week-sec"><h4>Döngü hesaplayıcı (90 dk)</h4>
+          <div style="font-size:11px; color:var(--muted);">Şimdi yatarsan (uykuya dalma ~${FALL_ASLEEP} dk) bir döngünün sonunda uyanmak için:</div>
+          <div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:5px;">
+            ${wakeNow.map(s => `<button class="btn btn-xs" onclick="sleepAlarm(${s.t.getTime()})" title="Takvime alarm olarak indir">${hm(s.t)} · ${s.n} döngü</button>`).join('')}
+          </div>
+          <div style="font-size:11px; color:var(--muted); margin-top:8px;">Şu saatte kalkmam gerekiyor: <input type="time" value="${sleepWakeTarget}" onchange="setSleepWakeTarget(this.value)" style="width:auto; display:inline-block; padding:2px 6px;" /> → şu saatlerde yat:</div>
+          <div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:5px;">
+            ${bedFor.map(s => `<span class="chip">${hm(s.t)} · ${s.n} döngü</span>`).join('')}
+          </div>
+          <div style="font-size:10.5px; color:var(--muted); margin-top:8px;">Saat düğmesine dokununca alarmlı takvim kaydı iner; telefonunun takvimi o saatte bildirim verir. Tarayıcı uygulaması gece boyunca sesini ya da hareketini dinleyemez ve kendi başına alarm çalamaz; REM ölçen akıllı alarm için Sleep as Android gibi bir uygulama gerekir.</div>
+        </div>
+      </div>`;
+  }
+
+  /* ==================== EK ARAÇLARIN DAĞITIMI ==================== */
+  function renderExtraTool(hub, folder) {
+    if (hub.id === 'finans' && folder === 'cashflow') return renderCashflowTool();
+    if (hub.id === 'finans' && folder === 'debts') return renderDebtsTool();
+    if (hub.id === 'odak' && folder === 'brake') return renderBrakeTool();
+    if (hub.id === 'beden' && folder === 'workout') return renderWorkoutHistory();
+    if (hub.id === 'beden' && folder === 'weight') return renderWeightTool();
+    if (hub.id === 'beden' && folder === 'sleep') return renderSleepTool();
+    if (hub.id === 'envanter' && ['kitchen', 'home'].includes(folder)) return renderShoppingTool();
+    if (hub.id === 'envanter' && folder === 'tech') {
+      const list = state.items.filter(i => i.hub === 'envanter' && i.folder === 'tech');
+      const month = list.reduce((t, i) => t + monthlyCost(i), 0);
+      return `
+        <div class="card">
+          <div class="card-head"><span>Abonelikler</span></div>
+          <div class="week-stats">
+            <div class="week-stat"><b>${fmtAmount(Math.round(month))}</b><span>Aylık ₺</span></div>
+            <div class="week-stat"><b>${fmtAmount(Math.round(month * 12))}</b><span>Yıllık ₺</span></div>
+            <div class="week-stat"><b>${list.filter(i => monthlyCost(i) > 0).length}</b><span>Ücretli</span></div>
+          </div>
+          <div class="week-sec"><h4>30 gün içinde yenilenecek</h4>${upcomingList(list.filter(i => i.status !== 'İptal / Pasif'), 30, x => `${leftText(x)}${costOf(x.it) ? ` · ${fmtAmount(costOf(x.it))} ₺` : ''}`)}</div>
+          <div style="font-size:10.5px; color:var(--muted); margin-top:6px;">Kaydın altına yenileme tarihini ve ücretini yaz; tarih geçince bir sonraki döneme kendiliğinden kayar, takvim çıktısında bir gün önceden hatırlatılır.</div>
+        </div>`;
+    }
+    if (hub.id === 'envanter' && folder === 'docs') {
+      const list = state.items.filter(i => i.hub === 'envanter' && i.folder === 'docs');
+      return `
+        <div class="card">
+          <div class="card-head"><span>Yaklaşan bitişler</span></div>
+          ${upcomingList(list, 60, leftText)}
+          <div style="font-size:10.5px; color:var(--muted); margin-top:6px;">Durum bitiş tarihinden hesaplanır: 30 gün kala "Yaklaşıyor". Takvim çıktısında bir hafta önceden hatırlatılır.</div>
+        </div>`;
+    }
+    if (hub.id === 'hafiza' && folder === 'people') {
+      const list = state.items.filter(i => i.hub === 'hafiza' && i.folder === 'people');
+      return `
+        <div class="card">
+          <div class="card-head"><span>Yaklaşan doğum günleri</span></div>
+          ${upcomingList(list, 30, leftText)}
+        </div>`;
+    }
+    return '';
+  }
+
+  /* ==================== ARAMA ==================== */
+  function openSearch() {
+    document.getElementById('searchModal').classList.add('open');
+    const el = document.getElementById('searchInput');
+    el.value = '';
+    renderSearch('');
+    setTimeout(() => el.focus(), 50);
+  }
+  function closeSearch() { document.getElementById('searchModal').classList.remove('open'); }
+  function searchItems(q) {
+    const words = fold(q).trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return [];
+    return state.items.filter(it => {
+      const hay = fold(`${it.title} ${it.note || ''} ${it.tag || ''} ${it.status || ''}`);
+      return words.every(w => hay.includes(w));
+    });
+  }
+  function renderSearch(q) {
+    const res = searchItems(q);
+    const box = document.getElementById('searchResults');
+    if (!q.trim()) { box.innerHTML = '<div class="week-row" style="color:var(--muted);">Başlık, not, etiket ya da durumda arar.</div>'; return; }
+    box.innerHTML = res.length ? res.slice(0, 40).map(it => {
+      const h = HUBS.find(x => x.id === it.hub), f = h?.folders.find(x => x.id === it.folder);
+      return `<div class="week-row" style="cursor:pointer;" onclick="jumpToItem(${it.id})"><span class="t">${it.done ? '✓ ' : ''}${esc(it.title)}</span><span style="color:var(--muted); font-size:10.5px; white-space:nowrap;">${esc(f?.name || '')}</span></div>`;
+    }).join('') + (res.length > 40 ? `<div class="week-row" style="color:var(--muted);">+${res.length - 40} sonuç daha</div>` : '')
+      : '<div class="week-row" style="color:var(--muted);">Sonuç yok</div>';
+  }
+  function jumpToItem(id) {
+    const it = state.items.find(i => i.id === id);
+    if (!it) return;
+    closeSearch();
+    hubActiveFolders[it.hub] = it.folder;
+    const idx = HUBS.findIndex(h => h.id === it.hub);
+    renderSingleHub(it.hub);
+    goToScreen(idx + 1);
+    setTimeout(() => {
+      const el = document.getElementById(`item-${id}`);
+      if (!el) return;
+      el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      el.style.outline = '1px solid var(--accent)';
+      setTimeout(() => { el.style.outline = ''; }, 2200);
+    }, 380);
+  }
+
+  /* ==================== SESLE YAZ ==================== */
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let recognizer = null;
+  function toggleVoice(e) {
+    e?.stopPropagation();
+    const btn = document.getElementById('micBtn');
+    if (recognizer) { recognizer.stop(); return; }
+    recognizer = new SpeechRec();
+    recognizer.lang = 'tr-TR';
+    recognizer.interimResults = false;
+    recognizer.maxAlternatives = 1;
+    recognizer.onresult = ev => {
+      const text = Array.from(ev.results).map(r => r[0].transcript).join(' ').trim();
+      if (text) { committedPrefix += text + ' '; updateCaptureUI(); showDraft(); }
+    };
+    recognizer.onerror = ev => { if (ev.error === 'not-allowed') showError('Mikrofon izni verilmedi.'); };
+    recognizer.onend = () => { recognizer = null; btn?.classList.remove('rec'); };
+    btn?.classList.add('rec');
+    try { recognizer.start(); } catch (err) { recognizer = null; btn?.classList.remove('rec'); }
+  }
+
+  /* ==================== PAYLAŞ MENÜSÜNDEN GELEN ==================== */
+  function takeSharedText() {
+    const p = new URLSearchParams(location.search);
+    if (!location.search) return;
+    history.replaceState(null, '', location.pathname);
+    if (p.has('z')) { openZ(); return; }
+    if (p.has('ara')) { openSearch(); return; }
+    const text = [p.get('title'), p.get('text'), p.get('url')].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+    if (!text) return;
+    committedPrefix += text + ' ';
+    updateCaptureUI();
+    showDraft();
+    showInfo('Paylaşılan metin taslağa eklendi. Göndermek için ↵.');
+  }
+
+  /* ==================== YEDEK HATIRLATMA ==================== */
+  function backupReminder() {
+    if (IN_TEST || state.items.length < 5) return;
+    const last = state.lastBackupAt || 0;
+    const days = Math.floor((Date.now() - last) / 864e5);
+    if (days < 7) return;
+    if (Number(sessionStorage.getItem('memento_yedek_sordu') || 0)) return;
+    sessionStorage.setItem('memento_yedek_sordu', '1');
+    showInfo(last ? `Son yedeğin ${days} gün önceydi. Kayıtlar yalnızca bu tarayıcıda.` : 'Henüz yedek almadın. Kayıtlar yalnızca bu tarayıcıda.', 'Yedek indir', exportJSON);
+  }
+
+  /* ==================== GÜN SONU: Z RAPORU ==================== */
+  let zDate = null;
+  function zData(iso) {
+    const items = state.items;
+    const onDay = ts => ts && localISO(new Date(ts)) === iso;
+    const added = items.filter(i => onDay(i.id));
+    const money = added.filter(i => i.amount !== null && i.amount !== undefined && i.hub === 'finans' && i.folder === 'cashflow');
+    const tomorrow = localISO(plusDays(isoToDate(iso), 1));
+    const plans = items.filter(i => i.hub === 'akis' && !i.done).map(i => ({ i, w: eventWhen(i) })).filter(x => x.w && localISO(x.w.date) === tomorrow);
+    return {
+      iso,
+      added,
+      done: items.filter(i => i.done && onDay(i.doneAt)),
+      income: money.filter(i => i.amount > 0).reduce((t, i) => t + i.amount, 0),
+      expense: money.filter(i => i.amount < 0).reduce((t, i) => t + i.amount, 0),
+      focus: focusMinutesOn(iso),
+      workout: state.workoutLog.filter(l => l.date === iso),
+      food: dayTotals(iso),
+      weight: state.weightLog.find(w => w.date === iso),
+      sleep: state.sleepLog.find(s => s.date === iso),
+      brake: added.filter(i => i.folder === 'brake'),
+      raw: added.filter(i => !i.processed),
+      tomorrow: plans,
+      byHub: HUBS.map(h => ({ name: h.name, n: added.filter(i => i.hub === h.id).length })).filter(x => x.n)
+    };
+  }
+  function openZ() {
+    zDate = localISO();
+    renderZ();
+    document.getElementById('zModal').classList.add('open');
+  }
+  function closeZ() { document.getElementById('zModal').classList.remove('open'); }
+  function zEntry() { if (!state.zReports[zDate]) state.zReports[zDate] = { mood: 0, note: '' }; return state.zReports[zDate]; }
+  function setZ(k, v) { zEntry()[k] = k === 'mood' ? Number(v) : String(v).slice(0, 1000); save(); if (k === 'mood') renderZ(); }
+  function renderZ() {
+    const z = zData(zDate);
+    const e = state.zReports[zDate] || { mood: 0, note: '' };
+    const row = (t, extra = '') => `<div class="week-row"><span class="t">${t}</span>${extra}</div>`;
+    const list = (title, arr, mk) => `<div class="week-sec"><h4>${title} (${arr.length})</h4>${arr.length ? arr.slice(0, 6).map(mk).join('') : row('<span style="color:var(--muted);">Yok</span>')}</div>`;
+    const fmtH = m => `${Math.floor(m / 60)} sa ${m % 60} dk`;
+    document.getElementById('zBody').innerHTML = `
+      <div class="card-head"><span>Gün Sonu · Z Raporu</span><button class="btn btn-xs" onclick="closeZ()">✕</button></div>
+      <div style="font-size:11.5px; color:var(--muted);">${isoToDate(zDate).toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${e.closedAt ? ' · kapatıldı' : ''}</div>
+      <div class="week-stats">
+        <div class="week-stat"><b>${z.added.length}</b><span>Yeni kayıt</span></div>
+        <div class="week-stat"><b>${z.done.length}</b><span>Tamamlanan</span></div>
+        <div class="week-stat"><b>${z.focus} dk</b><span>Odak</span></div>
+        <div class="week-stat"><b style="color:#68b884;">${fmtAmount(z.income)}</b><span>Giriş ₺</span></div>
+        <div class="week-stat"><b style="color:#cf6b6b;">${fmtAmount(Math.abs(z.expense))}</b><span>Çıkış ₺</span></div>
+        <div class="week-stat"><b>${z.raw.length}</b><span>Ham</span></div>
+      </div>
+      <div class="week-sec"><h4>Beden</h4>
+        ${row('Uyku (dün gece)', z.sleep ? `${fmtH(sleepMinutes(z.sleep))} · ${'★'.repeat(z.sleep.q)}` : '<span style="color:var(--muted);">kaydedilmedi</span>')}
+        ${row('Spor', z.workout.length ? esc(z.workout.map(w => w.move).join(', ')) : '<span style="color:var(--muted);">yok</span>')}
+        ${row('Beslenme', `${z.food.kcal} kcal · ${z.food.protein} g protein · ${z.food.water} ml su`)}
+        ${z.weight ? row('Kilo', `${z.weight.kg} kg`) : ''}
+      </div>
+      ${list('Tamamlananlar', z.done, i => row(esc(i.title)))}
+      ${list('Yarın takvimde', z.tomorrow, x => row(esc(x.i.title), x.w.time ? `<span>${x.w.time}</span>` : ''))}
+      ${z.brake.length ? list('Bugün frene takılanlar', z.brake, i => row(esc(i.title))) : ''}
+      <div class="week-sec"><h4>Gün nasıldı?</h4>
+        <div style="display:flex; gap:5px;">${[1, 2, 3, 4, 5].map(n => `<button class="btn btn-xs ${e.mood === n ? 'btn-accent' : ''}" onclick="setZ('mood', ${n})">${n}</button>`).join('')}</div>
+        <textarea class="box-input" rows="3" ${NO_AUTOFILL} placeholder="Bugün öğrendiğim, iyi giden, takılan..." oninput="setZ('note', this.value)" style="margin-top:6px;">${esc(e.note)}</textarea>
+      </div>
+      <div class="row-flex" style="justify-content:flex-end; margin-top:12px;">
+        <button class="btn" onclick="download(zMarkdown(zDate), 'text/markdown;charset=utf-8', 'memento-gun-' + zDate + '.md')">.md indir</button>
+        <button class="btn btn-accent" onclick="closeDay()">Günü kapat</button>
+      </div>
+      <div style="font-size:10.5px; color:var(--muted); margin-top:6px;">"Günü kapat" raporu saklar; Obsidian kasası çıktısında 01-Ham/_gunluk altına girer.</div>`;
+  }
+  function closeDay() {
+    const e = zEntry();
+    e.closedAt = Date.now();
+    e.md = zMarkdown(zDate);
+    save();
+    closeZ();
+    showInfo('Gün kapatıldı. İyi geceler.');
+  }
+  function zMarkdown(iso) {
+    const z = zData(iso);
+    const e = state.zReports[iso] || {};
+    const open = arr => arr.filter(i => itemLevel(i) !== 'S4');
+    const sec = (title, arr) => `\n## ${title} (${arr.length})\n${arr.map(i => `- ${noteLink(i)}`).join('\n') || '- Yok'}\n`;
+    const fmtH = m => `${Math.floor(m / 60)} sa ${m % 60} dk`;
+    return `---\ntur: gun-sonu\ntarih: ${iso}\ngizlilik: S3\n${e.mood ? `ruh_hali: ${e.mood}\n` : ''}odak_dk: ${z.focus}\n` +
+      (z.sleep ? `uyku_dk: ${sleepMinutes(z.sleep)}\nuyku_kalite: ${z.sleep.q}\n` : '') + (z.weight ? `kilo: ${z.weight.kg}\n` : '') +
+      `kcal: ${z.food.kcal}\nprotein: ${z.food.protein}\n---\n\n# Gün sonu ${iso}\n` +
+      `\n- Yeni kayıt: ${z.added.length}\n- Tamamlanan: ${z.done.length}\n- Giriş: ${fmtAmount(z.income)} ₺\n- Çıkış: ${fmtAmount(Math.abs(z.expense))} ₺\n- Odak: ${z.focus} dk\n` +
+      `- Uyku: ${z.sleep ? `${fmtH(sleepMinutes(z.sleep))}, kalite ${z.sleep.q}/5 (${z.sleep.bed}–${z.sleep.wake})` : 'kaydedilmedi'}\n` +
+      `- Spor: ${z.workout.length ? z.workout.map(w => `${w.move} ${w.sets} ${w.weight}`).join(', ') : 'yok'}\n` +
+      `- Beslenme: ${z.food.kcal} kcal, ${z.food.protein} g protein, ${z.food.water} ml su\n` +
+      (z.byHub.length ? `- Alanlar: ${z.byHub.map(x => `${x.name} ${x.n}`).join(', ')}\n` : '') +
+      sec('Tamamlananlar', open(z.done)) +
+      sec('Bugün eklenenler', open(z.added)) +
+      `\n## Yarın\n${z.tomorrow.filter(x => itemLevel(x.i) !== 'S4').map(x => `- ${x.w.time ? x.w.time + ' ' : ''}${noteLink(x.i)}`).join('\n') || '- Yok'}\n` +
+      `\n## Günün notu\n${(e.note || '').trim() || '- '}\n`;
+  }
+  function eveningNudge() {
+    if (IN_TEST) return;
+    const h = new Date().getHours();
+    const iso = localISO();
+    if (h < 21 || state.zReports[iso]?.closedAt) return;
+    if (sessionStorage.getItem('memento_z_sordu') === iso) return;
+    if (!state.items.some(i => localISO(new Date(i.id)) === iso)) return;
+    sessionStorage.setItem('memento_z_sordu', iso);
+    showInfo('Günü kapatmak ister misin?', 'Z raporu', openZ);
   }
 
   /* Sıkıştırmasız ZIP: kütüphane gerektirmez. */
@@ -2682,6 +3553,9 @@
       files.push({ name: `01-Ham/${safeName(h?.name || it.hub)}/${safeName(f?.name || it.folder)}/${noteName(it)}.md`, data: md });
     });
     files.push({ name: `01-Ham/_haftalik/${localISO()}.md`, data: weeklyReview(open) });
+    Object.entries(state.zReports).forEach(([iso, z]) => {
+      if (z.closedAt) files.push({ name: `01-Ham/_gunluk/${iso}.md`, data: iso === localISO() ? zMarkdown(iso) : (z.md || zMarkdown(iso)) });
+    });
     return files;
   }
 
@@ -2758,6 +3632,8 @@
 
   async function exportJSON() {
     await imagesReady;
+    state.lastBackupAt = Date.now();
+    save();
     download(JSON.stringify(state, null, 2), 'application/json', `memento-yedek-${localISO()}.json`);
   }
   function importJSON(e) {
@@ -2815,10 +3691,36 @@
       if (w.weekly) lines.push('RRULE:FREQ=WEEKLY');
       lines.push(`SUMMARY:${icsText(ev.title)}`);
       if (ev.note) lines.push(`DESCRIPTION:${icsText(ev.note)}`);
+      lines.push(...valarm(ev.title, w.time ? '-PT15M' : 'PT9H'));
       lines.push('END:VEVENT');
+    });
+    /* Tarihli kayıtlar: abonelik yenilemesi, evrak bitişi, doğum günü. */
+    const RULES = {
+      tech: { pre: 'Yenileme: ', alarm: '-P1D', rrule: it => it.period === 'yil' ? 'RRULE:FREQ=YEARLY' : 'RRULE:FREQ=MONTHLY' },
+      docs: { pre: 'Bitiyor: ', alarm: '-P7D', rrule: () => '' },
+      people: { pre: 'Doğum günü: ', alarm: 'PT9H', rrule: () => 'RRULE:FREQ=YEARLY' }
+    };
+    state.items.filter(i => i.dueDate && RULES[i.folder] && i.status !== 'İptal / Pasif' && itemLevel(i) !== 'S4').forEach(it => {
+      const r = RULES[it.folder];
+      const d = it.folder === 'docs' ? isoToDate(it.dueDate) : nextDue(it);
+      lines.push('BEGIN:VEVENT', `UID:due-${it.id}@memento`, `DTSTAMP:${stamp}`,
+        `DTSTART;VALUE=DATE:${ymd(d)}`, `DTEND;VALUE=DATE:${ymd(plusDays(d, 1))}`);
+      const rr = r.rrule(it);
+      if (rr) lines.push(rr);
+      lines.push(`SUMMARY:${icsText(r.pre + it.title)}${costOf(it) && it.folder === 'tech' ? icsText(` (${fmtAmount(costOf(it))} ₺)`) : ''}`, ...valarm(r.pre + it.title, r.alarm), 'END:VEVENT');
+    });
+    /* Dürtü freni: 24 saat dolunca karar hatırlatması. */
+    state.items.filter(i => i.cooldownUntil && !i.done && i.cooldownUntil > Date.now()).forEach(it => {
+      const d = new Date(it.cooldownUntil);
+      const dt = `${ymd(d)}T${hm(d).replace(':', '')}00`;
+      lines.push('BEGIN:VEVENT', `UID:fren-${it.id}@memento`, `DTSTAMP:${stamp}`, `DTSTART:${dt}`, `DTEND:${dt}`,
+        `SUMMARY:${icsText('Fren bitti, karar ver: ' + it.title)}`, ...valarm('Fren bitti: ' + it.title, 'PT0M'), 'END:VEVENT');
     });
     lines.push('END:VCALENDAR');
     return { text: lines.map(icsFold).join('\r\n') + '\r\n', skipped };
+  }
+  function valarm(text, trigger) {
+    return ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsText(text)}`, `TRIGGER:${trigger}`, 'END:VALARM'];
   }
   function exportICS() {
     const { text, skipped } = buildICS();
@@ -2828,7 +3730,8 @@
 
   /* Eski sürümün "1.500 TL" → 1,5 hatasıyla kaydettiği tutarları bir kez düzeltir. */
   function migrate() {
-    if (state.schema >= 7) return;
+    if (state.schema >= 8) return;
+    if (state.schema >= 7) { migrateSigns(); return; }
     state.items.forEach(it => {
       const old = it.title.match(/([+-]?\d+(?:[.,]\d+)?)\s*(?:tl|₺|lira)/i);
       if (!old || it.amount === null) return;
@@ -2836,7 +3739,18 @@
       const right = parseAmount(it.title);
       if (right !== null && Math.abs(right) !== Math.abs(it.amount)) it.amount = Math.abs(right) * (it.amount < 0 ? -1 : 1);
     });
-    state.schema = 7;
+    migrateSigns();
+  }
+  /* Schema 8: işaretsiz yazılmış giderler eskiden gelir sayılıyordu. Başlığındaki tutar
+     kayıtlı tutarla aynıysa ve yeni kurala göre gider çıkıyorsa işareti çevrilir. */
+  function migrateSigns() {
+    state.items.forEach(it => {
+      if (it.amount === null || it.amount === undefined || it.amount <= 0) return;
+      if (/[+]\s*\d|[+]\s*₺/.test(it.title)) return;
+      const now = parseAmount(it.title);
+      if (now !== null && now < 0 && Math.abs(now) === it.amount) it.amount = now;
+    });
+    state.schema = 8;
     save();
   }
 
@@ -2848,6 +3762,8 @@
   renderAll();
   showDraft();
   const imagesReady = loadImages();
+  loadStateFromIdb().then(() => { takeSharedText(); backupReminder(); eveningNudge(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) eveningNudge(); });
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
 </script>
 </body>

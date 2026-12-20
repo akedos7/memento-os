@@ -1,4 +1,4 @@
-const CACHE_NAME = 'memento-os-v8';
+const CACHE_NAME = 'memento-os-v9';
 const ASSETS = [
   './',
   './index.html',
@@ -55,6 +55,6 @@ self.addEventListener('fetch', (event) => {
         }
         return response;
       })
-      .catch(() => caches.match(event.request))
+      .catch(() => caches.match(event.request, { ignoreSearch: true }))
   );
 });
