@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<title>Memento testleri</title>
+<style>
+  body { background: #08090d; color: #e8e7f5; font: 13px/1.5 system-ui, sans-serif; padding: 16px; }
+  .ok { color: #68b884; } .fail { color: #cf6b6b; }
+  iframe { position: absolute; width: 390px; height: 844px; left: -9999px; }
+</style>
+</head>
+<body>
+<h3>Memento testleri</h3>
+<p id="summary">Çalışıyor…</p>
+<ol id="out"></ol>
+<script>
+/* Uygulamayı gizli bir çerçevede açar ve iç fonksiyonlarını dener.
+   Yalnızca yerel sunucuda çalışır: aynı adreste açılırsa uygulama verisine dokunabilir.
+   Çalıştır:  python3 -m http.server 8000  →  http://localhost:8000/tests/ */
+const LOCAL = ['localhost', '127.0.0.1', ''].includes(location.hostname);
+const out = document.getElementById('out');
+const results = [];
+function check(name, fn) {
+  let ok = false, info = '';
+  try { const r = fn(); ok = r === true; if (!ok) info = ` → ${JSON.stringify(r)}`; }
+  catch (e) { info = ` → ${e.message}`; }
+  results.push(ok);
+  const li = document.createElement('li');
+  li.className = ok ? 'ok' : 'fail';
+  li.textContent = `${ok ? '✓' : '✗'} ${name}${info}`;
+  out.appendChild(li);
+}
+const ymd = d => d && `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+function run(w) {
+  // Tutar
+  check('1.500 TL → 1500', () => Math.abs(w.parseAmount('1.500 TL harcadım')) === 1500 || w.parseAmount('1.500 TL harcadım'));
+  check('12.500,50 TL → 12500.5', () => Math.abs(w.parseAmount('kira 12.500,50 TL')) === 12500.5 || w.parseAmount('kira 12.500,50 TL'));
+  check('12,5 bin TL → 12500', () => Math.abs(w.parseAmount('12,5 bin TL maaş')) === 12500 || w.parseAmount('12,5 bin TL maaş'));
+  check('₺2.000 → 2000', () => Math.abs(w.parseAmount('market ₺2.000')) === 2000 || w.parseAmount('market ₺2.000'));
+  check('tutarsız metin → null', () => w.parseAmount('kamp için malzeme') === null);
+
+  // Takvim: kayıt 23.12.2026 Çarşamba 10:00'da girilmiş gibi
+  const base = new Date(2026, 11, 23, 10, 0).getTime();
+  const when = title => w.eventWhen({ id: base, title, timeSlot: '' });
+  check('yarın 14:30 → 24.12 14:30', () => { const r = when('yarın 14:30 dişçi'); return (ymd(r?.date) === '2026-12-24' && r.time === '14:30') || r; });
+  check('25 Aralık → 25.12', () => ymd(when('25 Aralık doğum günü')?.date) === '2026-12-25' || when('25 Aralık doğum günü'));
+  check('her pazartesi 10:00 → 28.12, haftalık', () => { const r = when('her pazartesi 10:00 toplantı'); return (ymd(r?.date) === '2026-12-28' && r.weekly && r.time === '10:00') || r; });
+  check('pazar → 27.12 (pazartesi değil)', () => ymd(when('pazar kahvaltı')?.date) === '2026-12-27' || when('pazar kahvaltı'));
+  check('12.01.2027 → 12.01.2027', () => ymd(when('12.01.2027 vize')?.date) === '2027-01-12' || when('12.01.2027 vize'));
+  check('tarihsiz kayıt → null', () => when('kitap oku') === null);
+
+  // Sınıflandırma: kelime başı yanlış eşleşmeleri
+  const cls = t => w.classifyInput(t);
+  check('"Hatırlat" teknolojiye/aboneliğe gitmez', () => !['tech', 'subs'].includes(cls('Hatırlat annemi ara').folder) || cls('Hatırlat annemi ara'));
+  check('"kasım" spora gitmez', () => cls('kasım ayında tatil').hub !== 'beden' || cls('kasım ayında tatil'));
+  check('"altında" piyasaya gitmez', () => cls('masanın altında kutu var').folder !== 'market' || cls('masanın altında kutu var'));
+  check('"1.500 TL harcadım" → finans, -1500', () => { const c = cls('1.500 TL harcadım'); return (c.hub === 'finans' && c.amount === -1500) || c; });
+
+  // Sayaç
+  check('fmtClock(65) → 01:05', () => w.fmtClock(65) === '01:05' || w.fmtClock(65));
+  check('Odak sayacı bitiş anına göre işler', () => {
+    w.eval('setFocus(1); toggleFocus(); focusEnd = Date.now() + 5000; tickTimers();');
+    const left = w.eval('focusSec');
+    w.eval('resetFocus()');
+    return left === 5 || left;
+  });
+
+  // Haftalık
+  check('weekData son 7 günü sayar, ham kayıtları ayırır', () => {
+    const now = Date.now();
+    const items = [
+      { id: now - 864e5, hub: 'finans', folder: 'cashflow', title: 'a', amount: -100, processed: false },
+      { id: now - 2 * 864e5, hub: 'finans', folder: 'cashflow', title: 'b', amount: 300, processed: true },
+      { id: now - 10 * 864e5, hub: 'talamus', folder: 'decision', title: 'c', amount: null }
+    ];
+    const d = w.weekData(items, now);
+    return (d.recent.length === 2 && d.raw.length === 1 && d.income === 300 && d.expense === -100 && d.decisions.length === 1) || d;
+  });
+  check('weekKey pazartesiyi verir', () => w.weekKey(new Date(2026, 11, 27)) === '2026-12-21' || w.weekKey(new Date(2026, 11, 27)));
+}
+
+if (!LOCAL) {
+  document.getElementById('summary').textContent = 'Testler yalnızca yerel sunucuda çalışır (localhost).';
+} else {
+  const snapshot = { ...localStorage };
+  const frame = document.createElement('iframe');
+  frame.src = '../index.html';
+  frame.onload = () => setTimeout(() => {
+    try { run(frame.contentWindow); }
+    finally {
+      localStorage.clear();
+      Object.entries(snapshot).forEach(([k, v]) => localStorage.setItem(k, v));
+    }
+    const failed = results.filter(r => !r).length;
+    const s = document.getElementById('summary');
+    s.className = failed ? 'fail' : 'ok';
+    s.textContent = failed ? `${failed} / ${results.length} test başarısız` : `${results.length} testin hepsi geçti`;
+    document.title = failed ? `FAIL ${failed}/${results.length}` : `PASS ${results.length}`;
+  }, 300);
+  document.body.appendChild(frame);
+}
+</script>
+</body>
+</html>
