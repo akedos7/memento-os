@@ -4,11 +4,14 @@ Telefonda ve bilgisayarda çalışan, çevrimdışı açılabilen kişisel kayı
 
 ## Kurulum
 
-1. `index.html`, `manifest.json`, `sw.js` ve `icon.png` dosyalarını repoya yükle.
+1. `index.html`, `manifest.json`, `sw.js`, `icon.png`, `bg-neural.jpg` ve `icons/` klasörünü repoya yükle.
 2. `Settings -> Pages -> Branch: main -> Save` ile yayınla. Hetzner'da Nginx ya da Caddy ile statik klasör olarak da sunabilirsin; `https://` şart.
 3. Android Chrome'da linki aç, `⋮` menüsünden **Uygulamayı yükle** de.
 
 ## Güncelleme
+
+Logo ya da ikon değiştiyse telefondaki ana ekran ikonu kendiliğinden yenilenmeyebilir. Yenilenmezse önce **JSON Yedek İndir**, sonra uygulamayı kaldırıp yeniden yükle. Kayıtlar silinmiş görünürse **JSON Yedek Yükle** ile geri al.
+
 
 1. Önce menüden **JSON Yedek İndir**.
 2. Yeni dosyaları repoya yükle.
