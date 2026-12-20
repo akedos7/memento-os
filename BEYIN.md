@@ -9,11 +9,14 @@ Düzeyler:
 
 | İlke | Beyinde | Memento'da | Düzey |
 |---|---|---|---|
+| Kanıt biriktirme (sürüklenme-yayılma) | Bütün ipuçları aynı anda toplanır, en çok kanıt toplayan kazanır | Kelime kuralları, alışkanlık, çalışma belleği ve dilbilgisi ipuçları birlikte oy verir; üstünlük güveni verir | Benzetme |
 | Hebb öğrenmesi ("birlikte ateşlenen birlikte bağlanır") | Sinaps güçlenir | Taşı ve onay, kelime → klasör bağını güçlendirir | Benzetme |
 | Hata ile öğrenme (Rescorla-Wagner) | Beklenmeyen sonuç daha çok öğretir | Beklenen onay az, emin olunan yanlış tahminin düzeltilmesi çok öğretir | Model (sadeleştirilmiş) |
 | Unutma eğrisi (Ebbinghaus) | Anı zamanla üstel söner | Bağ 7 günde yarıya iner | Model |
 | Aralıklı tekrar | Farklı günlerde tekrar kalıcılaştırır | Her farklı günde tekrar yarı ömrü ikiye katlar | Benzetme |
 | Uykuda pekiştirme ve budama | Uyku güçlü izleri pekiştirir, zayıfları budar | "Günü kapat": zayıf bağ silinir, 3 günde tekrarlanan kalıcı olur | Benzetme |
+| Sinaptik denge (Tononi ve Cirelli) | Uykuda bütün sinapslar orantılı küçülür | Uykuda kısa süreli bağlar %15 küçülür; kalıcılar korunur | Benzetme |
+| Yeniden pekiştirme | Hatırlanan anı bir süre değişime açıktır | Açıldıktan sonraki 10 dakikada yapılan düzeltme 1,3 kat güçlü öğrenilir | Benzetme |
 | Sistem pekiştirmesi (hipokampüs → korteks) | Tekrarlanan deneyim genel bilgiye dönüşür | Kalıcı ve güçlü bir ad, uykuda "öğreneyim mi?" önerisine dönüşür | Benzetme |
 | İki hafıza sistemi | Bildirimsel bilgi ve alışkanlık ayrı | "Öğretilenler" ve "Alışkanlık bağları" ayrı, bilgi önce gelir | Benzetme |
 | Anı izi ve erişilebilirlik (ACT-R) | Sık ve yakın hatırlanan daha kolay gelir | Her kayıt için A = ln(Σ t^-0,5); aramada sıralama | Model |
@@ -26,7 +29,7 @@ Düzeyler:
 | Yayılan aktivasyon ve ilişkilendirme | Bir kavram komşularını uyarır | Birlikte açılan notlar bağlanır; ortak nadir kelime bağ kurar | Benzetme |
 | Yanal ketleme | Rakip temsiller birbirini bastırır | En güçlü klasör ikinciden 2 kat önde değilse karar vermez | Benzetme |
 | Kalıp algılama | Düzenlilikleri fark etme | Haftalık "Fark ettiklerim" | Benzetme |
-| Tahmin eden beyin | Sürekli bir sonrakini tahmin eder | Yok: yazarken canlı tahmin henüz yok | Yok |
+| Tahmin eden beyin | Sürekli bir sonrakini tahmin eder | Yazarken canlı tahmin; kayıttan sonra tek dokunuşla "Değiştir" | Benzetme |
 | Dikkat ve hedef | Hedefe göre neyin önemli olduğunu seçer | Yok: Ben.md hedefleri uygulamaya geri gelmiyor | Yok |
 | Dil anlama | Anlamı anlar | Kelime kökü kuralları; anlam için Claude kasada çalışır | Yok (uygulamada) |
 
@@ -36,6 +39,6 @@ Düzeyler:
 
 ## Sırada
 
-1. **Tahmin:** yazarken kaydın nereye gideceğini canlı göstermek; yanlışsa daha göndermeden düzeltmek (tahmin hatası en güçlü öğrenme anı).
+1. **Yayılan aktivasyon:** birlikte geçen kelimeler birbirini çağırsın ("mama" ile "Leyla").
 2. **Hedef ve dikkat:** Ben.md'deki hedefler uygulamaya dönsün; hedefe değen kayıtlar daha güçlü kodlansın, haftalık kalıplar hedefe göre seçilsin.
 3. **Anlam:** isteğe bağlı olarak Claude ile anlamsal benzerlik (eşitleme sunucusu kurulunca).

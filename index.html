@@ -1659,7 +1659,7 @@
      - "Günü kapat" bir uyku gibi çalışır: çok zayıflamış bağlar silinir, en az 3 farklı günde
        tekrarlanmış güçlü bağlar uzun süreli belleğe geçer (yarı ömür 180 gün).
      Bu bir benzetmedir: gerçek nöron değil, sayılarla tutulan ağırlıklardır. */
-  const SYN = { correct: 1, accept: 0.25, depress: 0.5, recall: 1.2, margin: 2, prune: 0.05, ltDays: 3, ltHalf: 180, baseHalf: 7, maxW: 5 };
+  const SYN = { correct: 1, accept: 0.25, depress: 0.5, recall: 1.2, margin: 2, prune: 0.05, ltDays: 3, ltHalf: 180, baseHalf: 7, maxW: 5, sleepScale: 0.85, reconsolidate: 1.3 };
   function synStrength(syn, now = Date.now()) {
     const half = syn.lt ? SYN.ltHalf : SYN.baseHalf * 2 ** Math.min((syn.days || 1) - 1, 4);
     return syn.w * 0.5 ** ((now - syn.last) / (half * 864e5));
@@ -1690,7 +1690,9 @@
   function learnFromMove(item, from, to) {
     if (from === to) return;
     /* Şaşırma: beyin yanlış yere ne kadar eminse düzeltme o kadar güçlü iz bırakır. Duygusal kayıt da daha güçlü öğrenilir. */
-    const gain = (1 + 0.5 * predictConfidence(item, from)) * (1 + 0.5 * (item.mem?.e || 0));
+    /* Yeniden pekiştirme: az önce hatırlanıp açılan anı değişime açıktır, o sıradaki düzeltme daha güçlü kaydedilir. */
+    const labile = item.mem?.r?.length && Date.now() - item.mem.r[item.mem.r.length - 1] < 10 * 60e3 ? SYN.reconsolidate : 1;
+    const gain = (1 + 0.5 * predictConfidence(item, from)) * (1 + 0.5 * (item.mem?.e || 0)) * labile;
     learnRoute(item, to, SYN.correct * gain);
     learnRoute(item, from, -SYN.depress * gain);
     item.learned = true;
@@ -1744,7 +1746,8 @@
       for (const [k, syn] of Object.entries(map)) {
         const w = synStrength(syn, now);
         if (w < SYN.prune) { delete map[k]; pruned++; continue; }
-        syn.w = w; syn.last = now;
+        /* Sinaptik denge: uykuda bütün kısa süreli bağlar aynı oranda küçülür; hiçbir bağ sınırsız büyümez. */
+        syn.w = syn.lt ? w : w * SYN.sleepScale; syn.last = now;
         if (!syn.lt && (syn.days || 0) >= SYN.ltDays && w >= 1) { syn.lt = true; promoted++; }
       }
     });
@@ -1929,6 +1932,7 @@
     }
 
     updateCaptureUI();
+    livePredict();
   }
 
   function handleCaptureKey(e) {
@@ -2005,138 +2009,108 @@
       };
     }
 
-    /* Öğrenilmiş alışkanlık, kelime kurallarından önce gelir: düzeltmeler kuralları geçersiz kılar. */
-    const habit = recallRoute(raw);
-    if (habit) {
-      return {
-        hub: habit.hub,
-        folder: habit.folder,
-        tag: folderTag(habit.hub, habit.folder),
-        status: habit.statuses ? habit.statuses[0] : '',
-        amount,
-        timeSlot,
-        habit
-      };
-    }
-
-    if (hasWord(t, ['şınav', 'squat', 'row', 'plank', 'antrenman', 'spor', 'set', 'tekrar', 'idman', 'koşu', 'yürüyüş', 'kas', 'omuz', 'göğüs', 'sırt', 'bacak'])) {
-      return { hub: 'beden', folder: 'workout', tag: '#spor', amount, timeSlot };
-    }
-    if (hasWord(t, ['yemek', 'kahvaltı', 'öğle', 'akşam yemeği', 'yumurta', 'tavuk', 'pilav', 'makarna', 'kalori', 'protein', 'kcal', 'su iç', 'öğün', 'beslenme', 'pizza', 'burger', 'kebap'])) {
-      return { hub: 'beden', folder: 'nutrition', tag: '#beslenme', amount, timeSlot };
-    }
-    if (hasWord(t, ['kilo', 'tartı', 'kg', 'ölçüm'])) {
-      return { hub: 'beden', folder: 'weight', tag: '#ölçüm', amount, timeSlot };
-    }
-    if (hasWord(t, ['uyku', 'uyudu', 'uyandı', 'yorgun', 'enerji', 'dinlendi'])) {
-      return { hub: 'beden', folder: 'sleep', tag: '#uyku', amount, timeSlot };
-    }
-
-    if (hasWord(t, ['kedi', 'mama', 'kum', 'tırmalama', 'veteriner'])) {
-      return {
-        hub: 'envanter',
-        folder: 'home',
-        tag: '#kedi',
-        status: hasWord(t, ['bitti', 'azaldı', 'alınacak', 'eksik']) ? 'Kritik' : 'Yeterli',
-        amount,
-        timeSlot
-      };
-    }
-    if (hasWord(t, ['tişört', 'pantolon', 'gömlek', 'ceket', 'mont', 'ayakkabı', 'kombin', 'kıyafet', 'gardırop', 'çorap', 'sweat'])) {
-      return {
-        hub: 'envanter',
-        folder: 'wardrobe',
-        tag: '#gardırop',
-        status: hasWord(t, ['kirli', 'yıkanacak']) ? 'Kirli' : 'Temiz',
-        amount,
-        timeSlot
-      };
-    }
-    if (hasWord(t, ['mikrofon', 'evo', 'rode', 'kulaklık', 'monitör', 'stüdyo', 'beat', 'fl studio', 'kayıt', 'gitar', 'midi', 'ses kartı'])) {
-      return {
-        hub: 'envanter',
-        folder: 'studio',
-        tag: '#stüdyo',
-        status: hasWord(t, ['bozuk', 'bakım', 'arıza']) ? 'Bakım / Yenile' : 'Aktif',
-        amount,
-        timeSlot
-      };
-    }
-    if (hasWord(t, ['abonelik', 'internet', 'turksat', 'türknet', 'superonline', 'telefon', 'bilgisayar', 'netflix', 'spotify', 'youtube', 'icloud', 'hetzner', 'hat', 'hatt', 'turkcell', 'xiaomi'])) {
-      return {
-        hub: 'envanter',
-        folder: 'tech',
-        tag: '#abonelik',
-        status: hasWord(t, ['iptal', 'bitti', 'yenile']) ? 'Yenilenecek' : 'Aktif',
-        amount,
-        timeSlot
-      };
-    }
-    if (hasWord(t, ['mutfak', 'market', 'bulaşık', 'sebze', 'meyve', 'kahve', 'çay', 'süt', 'peynir', 'zeytin', 'deterjan'])) {
-      return {
-        hub: 'envanter',
-        folder: 'kitchen',
-        tag: '#mutfak',
-        status: hasWord(t, ['bitti', 'azaldı', 'eksik', 'alınacak']) ? 'Kritik' : 'Yeterli',
-        amount,
-        timeSlot
-      };
-    }
-    if (hasWord(t, ['garanti', 'fatura', 'evrak', 'sözleşme', 'kimlik', 'pasaport'])) {
-      return { hub: 'envanter', folder: 'docs', tag: '#evrak', status: 'Geçerli', amount, timeSlot };
-    }
-
-    if (hasWord(t, ['bist', 'hisse', 'borsa', 'portföy', 'lejyoner', 'trade', 'kripto', 'dolar', 'altın', 'viop'])) {
-      return { hub: 'finans', folder: 'market', tag: '#piyasa', amount, timeSlot };
-    }
-    if (hasWord(t, ['borç', 'alacak', 'taksit', 'kredi kartı'])) {
-      return { hub: 'finans', folder: 'debts', tag: '#borç', amount, timeSlot };
-    }
-    if (amount !== null || hasWord(t, ['para', 'maaş', 'ödeme', 'harcama', 'fiyat'])) {
-      return { hub: 'finans', folder: 'cashflow', tag: '#finans', amount, timeSlot };
-    }
-
-    if (hasWord(t, ['fren', 'dürtü', 'vazgeç', '24 saat', 'sabret'])) {
-      return { hub: 'odak', folder: 'brake', tag: '#fren', cooldownUntil: Date.now() + 24 * 3600 * 1000, amount, timeSlot };
-    }
-    if (hasWord(t, ['odak', 'çalıştı', 'kodladı', 'bitirdi', 'proje', 'eliar', 'iş'])) {
-      return { hub: 'odak', folder: 'projects', tag: '#odak', progress: 20, amount, timeSlot };
-    }
-
-    if (hasWord(t, ['seyahat', 'otobüs', 'bilet', 'otel', 'tatil', 'kastamonu', 'çorlu', 'istanbul', 'mekan', 'restoran'])) {
-      return { hub: 'akis', folder: 'travel', tag: '#seyahat', amount, timeSlot };
-    }
-    if (timeSlot || hasWord(t, ['yarın', 'bugün', 'pazartesi', 'salı', 'çarşamba', 'perşembe', 'cuma', 'cumartesi', 'pazar', 'randevu', 'toplantı', 'saat'])) {
-      return { hub: 'akis', folder: 'daily', tag: '#plan', amount, timeSlot };
-    }
-
-    if (hasWord(t, ['kitap', 'film', 'dizi', 'oyun', 'valorant', 'rdr2', 'satranç', 'müzik', 'albüm'])) {
-      return { hub: 'hafiza', folder: 'media', tag: '#medya', amount, timeSlot };
-    }
-    if (hasWord(t, ['psikoloji', 'hissetti', 'fark etti', 'duygu', 'kaygı', 'stres', 'karakter', 'davranış'])) {
-      return { hub: 'hafiza', folder: 'psych', tag: '#içgörü', amount, timeSlot };
-    }
-    if (hasWord(t, ['arkadaş', 'sevgili', 'annem', 'babam', 'konuştu', 'buluştu', 'tanıştı', 'ekip'])) {
-      return { hub: 'hafiza', folder: 'people', tag: '#insanlar', amount, timeSlot };
-    }
-
-    if (hasWord(t, ['fikir', 'acaba', 'yapsam mı', 'tasarım', 'konsept'])) {
-      return { hub: 'talamus', folder: 'ideas', tag: '#fikir', amount, timeSlot };
-    }
-    if (hasWord(t, ['karar', 'seçenek', 'artı', 'eksi', 'hangisi'])) {
-      return { hub: 'talamus', folder: 'decision', tag: '#karar', amount, timeSlot };
-    }
-    if (hasWord(t, ['kargo', 'sipariş', 'bekliyorum', 'gelecek'])) {
-      return { hub: 'talamus', folder: 'waiting', tag: '#beklenen', amount, timeSlot };
-    }
-
-    const primed = wmContext();
-    if (primed) return { hub: primed.hub, folder: primed.folder, tag: folderTag(primed.hub, primed.folder), status: primed.statuses ? primed.statuses[0] : '', amount, timeSlot, primed: true };
-
-    return { hub: 'talamus', folder: 'inbox', tag: '#gelen', amount, timeSlot };
+    const ev = gatherEvidence(raw, amount, timeSlot);
+    const top = ev.ranked[0];
+    if (!top) return { hub: 'talamus', folder: 'inbox', tag: '#gelen', amount, timeSlot, evidence: ev };
+    const rule = top.rule;
+    const f = HUBS.find(h => h.id === top.hub)?.folders.find(x => x.id === top.folder);
+    const out = {
+      hub: top.hub,
+      folder: top.folder,
+      tag: rule?.tag || folderTag(top.hub, top.folder),
+      status: rule?.status ? rule.status(t) : (f?.statuses && !rule ? f.statuses[0] : ''),
+      amount,
+      timeSlot,
+      evidence: ev,
+      unsure: ev.confidence < 0.5
+    };
+    if (rule?.extra) Object.assign(out, rule.extra());
+    const habit = top.sources.find(x => x.kind === 'habit');
+    if (habit) out.habit = habit.habit;
+    if (top.sources.every(x => x.kind === 'primed')) out.primed = true;
+    return out;
   }
 
-  function showWhisper(htmlText) {
+  /* ==================== KANIT BİRİKTİRME ====================
+     Beyin seçenekleri sırayla denemez: bütün ipuçları aynı anda oy verir, en çok kanıt toplayan kazanır
+     (sürüklenme-yayılma modeli). Kelime kuralları, öğrenilmiş alışkanlıklar, çalışma belleği ve dilbilgisi
+     ipuçları aynı terazide tartılır. Kazananın ikinciye üstünlüğü güveni verir. */
+  const has = (t, w) => hasWord(t, w);
+  const KEYWORD_RULES = [
+    { hub: 'beden', folder: 'workout', tag: '#spor', words: ['şınav', 'squat', 'row', 'plank', 'antrenman', 'spor', 'set', 'tekrar', 'idman', 'koşu', 'yürüyüş', 'kas', 'omuz', 'göğüs', 'sırt', 'bacak', 'salon', 'fitness'] },
+    { hub: 'beden', folder: 'nutrition', tag: '#beslenme', words: ['yemek', 'kahvaltı', 'öğle', 'akşam yemeği', 'yumurta', 'tavuk', 'pilav', 'makarna', 'kalori', 'protein', 'kcal', 'su iç', 'öğün', 'beslenme', 'pizza', 'burger', 'kebap'] },
+    { hub: 'beden', folder: 'weight', tag: '#ölçüm', words: ['kilo', 'tartı', 'kg', 'ölçüm'] },
+    { hub: 'beden', folder: 'sleep', tag: '#uyku', words: ['uyku', 'uyudu', 'uyudum', 'uyandı', 'uyandım', 'yattım', 'dinlendi'] },
+    { hub: 'envanter', folder: 'home', tag: '#kedi', words: ['kedi', 'mama', 'kum', 'tırmalama', 'veteriner'], status: t => has(t, ['bitti', 'azaldı', 'alınacak', 'eksik']) ? 'Kritik' : 'Yeterli' },
+    { hub: 'envanter', folder: 'wardrobe', tag: '#gardırop', words: ['tişört', 'pantolon', 'gömlek', 'ceket', 'mont', 'ayakkabı', 'kombin', 'kıyafet', 'gardırop', 'çorap', 'sweat'], status: t => has(t, ['kirli', 'yıkanacak']) ? 'Kirli' : 'Temiz' },
+    { hub: 'envanter', folder: 'studio', tag: '#stüdyo', words: ['mikrofon', 'evo', 'rode', 'kulaklık', 'monitör', 'stüdyo', 'beat', 'fl studio', 'kayıt', 'gitar', 'midi', 'ses kartı'], status: t => has(t, ['bozuk', 'bakım', 'arıza']) ? 'Bakım / Yenile' : 'Aktif' },
+    { hub: 'envanter', folder: 'tech', tag: '#abonelik', words: ['abonelik', 'internet', 'turksat', 'türknet', 'superonline', 'telefon', 'bilgisayar', 'netflix', 'spotify', 'youtube', 'icloud', 'hetzner', 'hat', 'hatt', 'turkcell', 'xiaomi'], status: t => has(t, ['iptal', 'bitti', 'yenile']) ? 'Yenilenecek' : 'Aktif' },
+    { hub: 'envanter', folder: 'kitchen', tag: '#mutfak', words: ['mutfak', 'market', 'bulaşık', 'sebze', 'meyve', 'kahve', 'çay', 'süt', 'peynir', 'zeytin', 'deterjan', 'ekmek'], status: t => has(t, ['bitti', 'azaldı', 'eksik', 'alınacak']) ? 'Kritik' : 'Yeterli' },
+    { hub: 'envanter', folder: 'docs', tag: '#evrak', words: ['garanti', 'evrak', 'sözleşme', 'kimlik', 'pasaport', 'ehliyet', 'ruhsat'], status: () => 'Geçerli' },
+    { hub: 'finans', folder: 'market', tag: '#piyasa', words: ['bist', 'hisse', 'borsa', 'portföy', 'lejyoner', 'trade', 'kripto', 'dolar', 'altın', 'viop'] },
+    { hub: 'finans', folder: 'debts', tag: '#borç', words: ['borç', 'alacak', 'taksit', 'kredi kartı'], w: 1.5 },
+    { hub: 'finans', folder: 'cashflow', tag: '#finans', words: ['para', 'maaş', 'ödeme', 'ödedim', 'harcama', 'harcadım', 'fiyat', 'fatura', 'faturası', 'kira'] },
+    { hub: 'odak', folder: 'brake', tag: '#fren', words: ['fren', 'dürtü', 'vazgeç', '24 saat', 'sabret'], extra: () => ({ cooldownUntil: Date.now() + 24 * 3600 * 1000 }) },
+    { hub: 'odak', folder: 'projects', tag: '#odak', words: ['odak', 'çalıştı', 'kodladı', 'proje', 'projesi', 'eliar', 'iş', 'sunum', 'rapor', 'teslim', 'deadline', 'toplantıya hazırlan'], extra: () => ({ progress: 20 }) },
+    { hub: 'akis', folder: 'travel', tag: '#seyahat', words: ['seyahat', 'otobüs', 'bilet', 'otel', 'tatil', 'kastamonu', 'çorlu', 'istanbul', 'mekan', 'restoran', 'uçak'] },
+    { hub: 'akis', folder: 'daily', tag: '#plan', words: ['yarın', 'bugün', 'pazartesi', 'salı', 'çarşamba', 'perşembe', 'cuma', 'cumartesi', 'pazar', 'randevu', 'toplantı', 'saat'], w: 0.8 },
+    { hub: 'hafiza', folder: 'media', tag: '#medya', words: ['kitap', 'kitabı', 'kitabını', 'film', 'dizi', 'oyun', 'valorant', 'rdr2', 'satranç', 'müzik', 'albüm', 'izledik', 'izledim', 'okudum'] },
+    { hub: 'hafiza', folder: 'psych', tag: '#içgörü', words: ['psikoloji', 'hissetti', 'hissettim', 'hissediyorum', 'fark etti', 'fark ettim', 'duygu', 'kaygı', 'kaygılı', 'stres', 'karakter', 'davranış', 'kendimi', 'moral'], w: 1.2 },
+    { hub: 'hafiza', folder: 'people', tag: '#insanlar', words: ['arkadaş', 'sevgili', 'annem', 'babam', 'kardeşim', 'abim', 'ablam', 'konuştu', 'konuştum', 'buluştu', 'buluştuk', 'tanıştı', 'tanıştım', 'ekip', 'doğum günü'], w: 1.5 },
+    { hub: 'hafiza', folder: 'zettel', tag: '#bilgi', words: ['öğrendim', 'okudum ki', 'araştırma', 'makale', 'bilgi', 'alıntı', 'demek ki'] },
+    { hub: 'talamus', folder: 'ideas', tag: '#fikir', words: ['fikir', 'fikri', 'fikrim', 'acaba', 'yapsam mı', 'tasarım', 'konsept', 'aklıma', 'aklımda'], w: 1.3 },
+    { hub: 'talamus', folder: 'decision', tag: '#karar', words: ['karar', 'seçenek', 'artı', 'eksi', 'hangisi'] },
+    { hub: 'talamus', folder: 'waiting', tag: '#beklenen', words: ['kargo', 'sipariş', 'bekliyorum', 'gelecek'] }
+  ];
+  const PEOPLE_CUE = /(?:^|\s)[A-ZÇĞİÖŞÜ][a-zçğıöşü]{2,}(?:'?(?:y?l[ae]|n[ıiuü]n|[ae]|y[ae]|d[ae]n|[ıiuü]))?\s+(?:ile|ve)\s|(?:^|\s)[A-ZÇĞİÖŞÜ][a-zçğıöşü]{2,}'?y?l[ae]\s/;
+  const SPEND_VERBS = ['aldım', 'ödedim', 'harcadım', 'verdim', 'yattı', 'geldi', 'kazandım', 'sattım'];
+  function gatherEvidence(raw, amount = parseAmount(raw), timeSlot = parseTime(raw)) {
+    const t = raw;
+    const votes = new Map();
+    const add = (hub, folder, w, src, rule) => {
+      const k = `${hub}/${folder}`;
+      const v = votes.get(k) || { hub, folder, score: 0, sources: [], rule: null };
+      v.score += w; v.sources.push(src);
+      if (rule && !v.rule) v.rule = rule;
+      votes.set(k, v);
+    };
+    KEYWORD_RULES.forEach(r => {
+      const hits = r.words.filter(w => hasTerm(t, w));
+      if (hits.length) add(r.hub, r.folder, (r.w || 1) * Math.min(2, 1 + (hits.length - 1) * 0.5), { kind: 'kelime', words: hits }, r);
+    });
+    // Dilbilgisi ipuçları
+    if (PEOPLE_CUE.test(raw)) add('hafiza', 'people', 1.2, { kind: 'kişi' }, KEYWORD_RULES.find(r => r.folder === 'people'));
+    if (amount !== null) add('finans', 'cashflow', has(t, SPEND_VERBS) ? 1.6 : 1.1, { kind: 'tutar' }, KEYWORD_RULES.find(r => r.folder === 'cashflow'));
+    if (timeSlot) add('akis', 'daily', 1, { kind: 'saat' }, KEYWORD_RULES.find(r => r.folder === 'daily'));
+    // Alışkanlık (öğrenilmiş bağlar): düzeltmeler kelime kurallarından ağır basar.
+    const habit = recallRoute(raw);
+    if (habit) add(habit.hub, habit.folder, 1 + habit.score, { kind: 'habit', habit });
+    // Çalışma belleği (hazırlama): az önceki bağlam küçük bir ön eğilim verir.
+    const primed = wmContext();
+    if (primed) add(primed.hub, primed.folder, 0.6, { kind: 'primed' });
+    const ranked = [...votes.values()].sort((a, b) => b.score - a.score);
+    if (ranked.length && ranked[0].sources.every(x => x.kind === 'primed') && ranked.length > 1) ranked.shift();
+    const a = ranked[0]?.score || 0, b = ranked[1]?.score || 0;
+    return { ranked, confidence: a ? Math.min(1, (a - b) / a + (a >= 2 ? 0.2 : 0)) : 0 };
+  }
+
+  /* Canlı tahmin: yazarken nereye gideceğini gösterir. */
+  let predictTimer = null;
+  function livePredict() {
+    clearTimeout(predictTimer);
+    predictTimer = setTimeout(() => {
+      const el = document.getElementById('captureInput');
+      const text = (committedPrefix + (el ? el.value : '')).trim();
+      if (text.split(/\s+/).length < 2) return;
+      const r = classifyInput(text);
+      const h = HUBS.find(x => x.id === r.hub), f = h?.folders.find(x => x.id === r.folder);
+      const sure = r.folder === 'inbox' ? 'henüz bilmiyorum' : r.unsure ? 'emin değilim' : 'tahmin';
+      showWhisper(`${sure}: <span>${esc(h?.name || '')} · ${esc(f?.name || '')}</span>`);
+    }, 250);
+  }
+
+
+  function showWhisper(htmlText, ms = 3400) {
     whisperHtml = htmlText;
     const wEl = document.getElementById('whisperStatus');
     if (wEl) {
@@ -2148,7 +2122,7 @@
       whisperHtml = '';
       const w2 = document.getElementById('whisperStatus');
       if (w2) w2.style.opacity = '0';
-    }, 3400);
+    }, ms);
   }
 
   function showDraft() {
@@ -2207,7 +2181,8 @@
     const links = findRelatedNotes(newItem);
     const learnedTag = route.learnedMatch ? ` (${esc(route.learnedMatch)})` : route.habit ? ` (alışkanlık: ${esc(route.habit.stems.slice(0, 3).join(', '))})` : route.primed ? ' (az önceki bağlamdan)' : '';
     const linkText = links.length > 0 ? ` · <span>${links.length} notla bağlandı</span>` : '';
-    showWhisper(`↳ <span>${hubObj.name}</span> · ${folderObj.name}${learnedTag}${linkText}`);
+    const unsure = route.unsure || route.folder === 'inbox' ? ' · emin değilim' : '';
+    showWhisper(`↳ <span>${hubObj.name}</span> · ${folderObj.name}${learnedTag}${linkText}${unsure} <button class="btn btn-xs" style="margin-left:6px;" onclick="openRoute(${newItem.id})">Değiştir</button>`, 6000);
   }
 
   /* ==================== LAUNCHER CAROUSEL + PULL-TO-REFRESH PHYSICS ==================== */
