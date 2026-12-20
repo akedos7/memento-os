@@ -124,6 +124,9 @@ def main(root):
                         warn(rel, f"tasi[{k}]: {mid} ham notlarda yok")
                     elif raw_level[mid] in ("S3", "S4"):
                         err(rel, f"tasi[{k}]: {mid} {raw_level[mid]}, öneriye girmemeli")
+                for k, s in enumerate(data.get("hedefler") or []):
+                    if not isinstance(s, dict) or not str(s.get("ad", "")).strip():
+                        err(rel, f"hedefler[{k}]: ad gerekli")
                 for k, s in enumerate(data.get("ogren") or []):
                     if not isinstance(s, dict) or not s.get("ad") or not s.get("alan") or not s.get("klasor"):
                         err(rel, f"ogren[{k}]: ad, alan ve klasor gerekli")

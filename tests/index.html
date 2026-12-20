@@ -329,6 +329,29 @@ function run(w) {
     return (r.movedCount === 1 && w.eval('state.items[0].folder') === 'home') || r;
   }));
 
+  // Hedef ve dikkat
+  const goalState = extra => `{ items: [{ id: ${Date.now() - 20 * 864e5}, hub: 'akis', folder: 'goals', title: '68 kiloya çıkmak' }${extra || ''}] }`;
+  check('Hedefe değen kayıt fark edilir ve daha güçlü kodlanır', () => withState(goalState(), () => {
+    const it = { id: Date.now(), hub: 'beden', folder: 'weight', title: 'bugün kilo 57', mem: { r: [], e: 0 } };
+    const r = w.attend(it);
+    const other = w.attend({ id: Date.now() + 1, hub: 'talamus', folder: 'inbox', title: 'kitap okudum', mem: { r: [], e: 0 } });
+    return (r && it.goal && it.mem.e > 0 && other === null) || [r, it, other];
+  }));
+  check('Hedef, çağrışım yoluyla da fark edilir', () => withState(goalState(), () => {
+    w.learnCooccurrence('kilo için protein'); w.learnCooccurrence('kilo protein tozu');
+    const r = w.goalRelevance('protein tozu bitti');
+    return (r && r.rel >= 0.5) || r;
+  }));
+  check('Haftalık: dokunulmayan hedef ihmal olarak görünür', () => withState(goalState(), () => {
+    const r = w.insights();
+    return r.some(x => x.key.startsWith('hedef-') && x.text.includes('gündür')) || r;
+  }));
+  check('Claude hedef önerisi uygulanınca Hedefler klasörüne girer', () => withState('{ items: [] }', () => {
+    w.takeSuggestions({ tur: 'memento-oneriler', hedefler: [{ ad: 'Midas uygulamasını yayınlamak', neden: 'Ben.md' }] });
+    w.applyAllSuggestions(); w.closeSuggest();
+    return w.eval("state.items.some(i => i.folder === 'goals' && i.title === 'Midas uygulamasını yayınlamak')");
+  }));
+
   check('weekKey pazartesiyi verir', () => w.weekKey(new Date(2026, 11, 27)) === '2026-12-21' || w.weekKey(new Date(2026, 11, 27)));
 }
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'memento-os-v16';
+const CACHE_NAME = 'memento-os-v17';
 const ASSETS = [
   './',
   './index.html',

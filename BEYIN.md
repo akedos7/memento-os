@@ -33,7 +33,7 @@ Düzeyler:
 | Yanal ketleme | Rakip temsiller birbirini bastırır | En güçlü klasör ikinciden 2 kat önde değilse karar vermez | Benzetme |
 | Kalıp algılama | Düzenlilikleri fark etme | Haftalık "Fark ettiklerim" | Benzetme |
 | Tahmin eden beyin | Sürekli bir sonrakini tahmin eder | Yazarken canlı tahmin; kayıttan sonra tek dokunuşla "Değiştir" | Benzetme |
-| Dikkat ve hedef | Hedefe göre neyin önemli olduğunu seçer | Yok: Ben.md hedefleri uygulamaya geri gelmiyor | Yok |
+| Dikkat ve hedef (yukarıdan aşağı dikkat) | Prefrontal korteks hedefe göre neyin önemli olduğunu seçer, dikkat edilen daha güçlü kodlanır | Akış › Hedefler'deki hedeflere değen kayıt (kelime ya da çağrışımla) daha güçlü kodlanır, solan anılarda öne çıkar; haftalık ihmal edilen hedefi söyler; Claude Ben.md'den hedef önerebilir | Benzetme |
 | Dil anlama | Anlamı anlar | Kelime kökü kuralları; anlam için Claude kasada çalışır | Yok (uygulamada) |
 
 ## Birebir taklit neden mümkün değil
@@ -42,5 +42,4 @@ Düzeyler:
 
 ## Sırada
 
-1. **Hedef ve dikkat:** Ben.md'deki hedefler uygulamaya dönsün; hedefe değen kayıtlar daha güçlü kodlansın, haftalık kalıplar hedefe göre seçilsin.
-2. **Anlam:** isteğe bağlı olarak Claude ile anlamsal benzerlik (eşitleme sunucusu kurulunca).
+1. **Anlam:** isteğe bağlı olarak Claude ile anlamsal benzerlik (eşitleme sunucusu kurulunca).
