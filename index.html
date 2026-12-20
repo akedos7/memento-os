@@ -3784,6 +3784,54 @@
     save(); renderSingleHub('beden');
     showInfo(`Uyku kaydedildi: ${Math.floor(sleepMinutes(entry) / 60)} sa ${sleepMinutes(entry) % 60} dk.`);
   }
+  /* Dalga (ayrı Android uyku uygulaması) sabah özetini üç yoldan yollar: ?uyku=<base64url JSON> bağlantısı,
+     paylaşılan metindeki "memento-uyku:<base64url>" satırı ya da {"tur":"memento-uyku"} dosyası (JSON Yükle).
+     Biçim Dalga reposunda core/.../Memento.kt içinde. Gelen her değer sınırlanır; aynı günün kaydı güncellenir. */
+  function decodeSleepB64(b64) {
+    try {
+      const t = String(b64).replace(/-/g, '+').replace(/_/g, '/');
+      const bin = atob(t + '='.repeat((4 - t.length % 4) % 4));
+      return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
+    } catch { return null; }
+  }
+  function cleanSleepEntry(g) {
+    if (!g || typeof g !== 'object') return null;
+    const okDate = /^\d{4}-\d{2}-\d{2}$/.test(g.date), okT = t => /^\d{2}:\d{2}$/.test(t) && toMin(t) < 1440;
+    if (!okDate || !okT(g.bed) || !okT(g.wake)) return null;
+    const n = (v, lo, hi) => { const x = Math.round(Number(v)); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : null; };
+    const e = { date: g.date, bed: g.bed, wake: g.wake, q: n(g.q, 1, 5) || 3, wakes: n(g.wakes, 0, 99) || 0, note: String(g.note || '').slice(0, 300), source: 'Dalga' };
+    const extra = { score: n(g.skor, 0, 100), asleepMin: n(g.uykuDk, 0, 1440), latencyMin: n(g.dalmaDk, 0, 1440), deep: n(g.derin, 0, 100), light: n(g.hafif, 0, 100), awake: n(g.uyanik, 0, 100), snoreMin: n(g.horlamaDk, 0, 1440), talk: n(g.konusma, 0, 9999) };
+    Object.entries(extra).forEach(([k, v]) => { if (v !== null) e[k] = v; });
+    if (['iyi', 'normal', 'kötü'].includes(g.ruh)) e.mood = g.ruh;
+    if (Array.isArray(g.etiketler)) e.tags = g.etiketler.filter(t => typeof t === 'string').map(t => t.slice(0, 30)).slice(0, 20);
+    if (typeof g.evre === 'string') e.phases = g.evre.replace(/[^UHD]/g, '').slice(0, 300);
+    return e;
+  }
+  function takeSleepPayload(d) {
+    if (!d || d.tur !== 'memento-uyku' || !Array.isArray(d.gece)) { showError('Bu uyku verisi okunamadı.'); return 0; }
+    const entries = d.gece.map(cleanSleepEntry).filter(Boolean);
+    if (!entries.length) { showError('Uyku verisinde geçerli gece yok.'); return 0; }
+    entries.forEach(e => { state.sleepLog = state.sleepLog.filter(s => s.date !== e.date); state.sleepLog.push(e); });
+    state.sleepLog.sort((a, b) => a.date.localeCompare(b.date));
+    save();
+    if (entries.length === 1) {
+      const e = entries[0];
+      showInfo(`Dalga'dan uyku alındı: ${Math.floor((e.asleepMin ?? sleepMinutes(e)) / 60)} sa ${(e.asleepMin ?? sleepMinutes(e)) % 60} dk${e.score != null ? `, skor ${e.score}` : ''}.`, 'Gör', openSleep);
+    } else showInfo(`Dalga'dan ${entries.length} gece alındı.`);
+    renderAll();
+    return entries.length;
+  }
+  function openSleep() {
+    hubActiveFolders.beden = 'sleep';
+    renderSingleHub('beden');
+    goToScreen(HUBS.findIndex(h => h.id === 'beden') + 1);
+  }
+  function sleepPhaseStrip(ph) {
+    if (!ph) return '';
+    const col = { U: '#f6c177', H: '#5fa8f5', D: '#5b4fd9' };
+    return `<div style="display:flex; height:8px; border-radius:4px; overflow:hidden; margin-top:6px;">${[...ph].map(c => `<span style="flex:1; background:${col[c]};"></span>`).join('')}</div>
+      <div style="display:flex; gap:10px; font-size:10.5px; color:var(--muted); margin-top:3px;"><span>■ <span style="color:${col.D}">derin</span></span><span>■ <span style="color:${col.H}">hafif</span></span><span>■ <span style="color:${col.U}">uyanık</span></span></div>`;
+  }
   function alarmICS(date, title) {
     const stamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
     const dt = `${localISO(date).replace(/-/g, '')}T${hm(date).replace(':', '')}00`;
@@ -3817,6 +3865,15 @@
           <div class="week-stat"><b>${avgMin ? fmtH(avgMin) : '–'}</b><span>7 gün ort.</span></div>
           <div class="week-stat"><b>${avgQ || '–'}${avgQ ? '/5' : ''}</b><span>Kalite ort.</span></div>
         </div>
+        ${last?.source === 'Dalga' ? `<div class="week-sec"><h4>Son gece · Dalga</h4>
+          <div class="week-stats">
+            <div class="week-stat"><b>${last.score ?? '–'}</b><span>Skor</span></div>
+            <div class="week-stat"><b>${last.asleepMin != null ? fmtH(last.asleepMin) : '–'}</b><span>Uyku</span></div>
+            <div class="week-stat"><b>${last.deep != null ? '%' + last.deep : '–'}</b><span>Derin</span></div>
+          </div>
+          <div style="font-size:11px; color:var(--muted); margin-top:4px;">Dalma ${last.latencyMin ?? '–'} dk · ${last.wakes} uyanış${last.snoreMin ? ` · ${last.snoreMin} dk horlama` : ''}${last.mood ? ` · uyanış ${esc(last.mood)}` : ''}${last.tags?.length ? ` · ${esc(last.tags.join(', '))}` : ''}</div>
+          ${sleepPhaseStrip(last.phases)}
+        </div>` : ''}
         ${log.length ? miniBars(hours, last14.map((d, k) => k % 2 ? '' : shortDate(d).split(' ')[0]), { max: 10, goal: 8 }) : ''}
         ${beds.length > 1 ? `<div style="font-size:11px; color:var(--muted); margin-top:6px;">Yatış saatin bu hafta ortalama ±${spread} dk oynuyor${spread > 45 ? '; düzenli yatış uyku kalitesini en çok etkileyen şeylerden biri' : ', düzenli'}.</div>` : ''}
         <div class="week-sec"><h4>Bu sabahı kaydet</h4>
@@ -3838,7 +3895,7 @@
           <div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:5px;">
             ${bedFor.map(s => `<span class="chip">${hm(s.t)} · ${s.n} döngü</span>`).join('')}
           </div>
-          <div style="font-size:11.5px; color:var(--muted); margin-top:8px;">Saat düğmesine dokununca alarmlı takvim kaydı iner; telefonunun takvimi o saatte bildirim verir. Tarayıcı uygulaması gece boyunca sesini ya da hareketini dinleyemez ve kendi başına alarm çalamaz; REM ölçen akıllı alarm için Sleep as Android gibi bir uygulama gerekir.</div>
+          <div style="font-size:11.5px; color:var(--muted); margin-top:8px;">Saat düğmesine dokununca alarmlı takvim kaydı iner; telefonunun takvimi o saatte bildirim verir. Tarayıcı uygulaması gece boyunca sesini ya da hareketini dinleyemez ve kendi başına alarm çalamaz. Gece takibi ve akıllı alarm için Dalga uygulamasını kullan; sabah özetini "Memento'ya gönder" ile buraya yollar.</div>
         </div>
       </div>`;
   }
@@ -4113,8 +4170,11 @@
     history.replaceState(null, '', location.pathname);
     if (p.has('z')) { openZ(); return; }
     if (p.has('ara')) { openSearch(); return; }
+    if (p.has('uyku')) { takeSleepPayload(decodeSleepB64(p.get('uyku'))); return; }
     const text = [p.get('title'), p.get('text'), p.get('url')].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
     if (!text) return;
+    const shared = text.match(/memento-uyku:([A-Za-z0-9_-]+)/);
+    if (shared) { takeSleepPayload(decodeSleepB64(shared[1])); return; }
     committedPrefix += text + ' ';
     updateCaptureUI();
     showDraft();
@@ -4184,7 +4244,7 @@
         <div class="week-stat"><b>${z.raw.length}</b><span>Ham</span></div>
       </div>
       <div class="week-sec"><h4>Beden</h4>
-        ${row('Uyku (dün gece)', z.sleep ? `${fmtH(sleepMinutes(z.sleep))} · ${'★'.repeat(z.sleep.q)}` : '<span style="color:var(--muted);">kaydedilmedi</span>')}
+        ${row('Uyku (dün gece)', z.sleep ? `${fmtH(z.sleep.asleepMin ?? sleepMinutes(z.sleep))} · ${'★'.repeat(z.sleep.q)}${z.sleep.score != null ? ` · skor ${z.sleep.score}` : ''}` : '<span style="color:var(--muted);">kaydedilmedi</span>')}
         ${row('Spor', z.workout.length ? esc(z.workout.map(w => w.move).join(', ')) : '<span style="color:var(--muted);">yok</span>')}
         ${row('Beslenme', `${z.food.kcal} kcal · ${z.food.protein} g protein · ${z.food.water} ml su`)}
         ${z.weight ? row('Kilo', `${z.weight.kg} kg`) : ''}
@@ -4220,10 +4280,10 @@
     const sec = (title, arr) => `\n## ${title} (${arr.length})\n${arr.map(i => `- ${noteLink(i)}`).join('\n') || '- Yok'}\n`;
     const fmtH = m => `${Math.floor(m / 60)} sa ${m % 60} dk`;
     return `---\ntur: gun-sonu\ntarih: ${iso}\ngizlilik: S3\n${e.mood ? `ruh_hali: ${e.mood}\n` : ''}odak_dk: ${z.focus}\n` +
-      (z.sleep ? `uyku_dk: ${sleepMinutes(z.sleep)}\nuyku_kalite: ${z.sleep.q}\n` : '') + (z.weight ? `kilo: ${z.weight.kg}\n` : '') +
+      (z.sleep ? `uyku_dk: ${z.sleep.asleepMin ?? sleepMinutes(z.sleep)}\nuyku_kalite: ${z.sleep.q}\n` + (z.sleep.score != null ? `uyku_skor: ${z.sleep.score}\n` : '') : '') + (z.weight ? `kilo: ${z.weight.kg}\n` : '') +
       `kcal: ${z.food.kcal}\nprotein: ${z.food.protein}\n---\n\n# Gün sonu ${iso}\n` +
       `\n- Yeni kayıt: ${z.added.length}\n- Tamamlanan: ${z.done.length}\n- Giriş: ${fmtAmount(z.income)} ₺\n- Çıkış: ${fmtAmount(Math.abs(z.expense))} ₺\n- Odak: ${z.focus} dk\n` +
-      `- Uyku: ${z.sleep ? `${fmtH(sleepMinutes(z.sleep))}, kalite ${z.sleep.q}/5 (${z.sleep.bed}–${z.sleep.wake})` : 'kaydedilmedi'}\n` +
+      `- Uyku: ${z.sleep ? `${fmtH(z.sleep.asleepMin ?? sleepMinutes(z.sleep))}, kalite ${z.sleep.q}/5 (${z.sleep.bed}–${z.sleep.wake})${z.sleep.score != null ? `, Dalga skoru ${z.sleep.score}, derin %${z.sleep.deep ?? '–'}` : ''}` : 'kaydedilmedi'}\n` +
       `- Spor: ${z.workout.length ? z.workout.map(w => `${w.move} ${w.sets} ${w.weight}`).join(', ') : 'yok'}\n` +
       `- Beslenme: ${z.food.kcal} kcal, ${z.food.protein} g protein, ${z.food.water} ml su\n` +
       (z.byHub.length ? `- Alanlar: ${z.byHub.map(x => `${x.name} ${x.n}`).join(', ')}\n` : '') +
@@ -4418,6 +4478,7 @@
       let d = null;
       try { d = JSON.parse(ev.target.result); } catch {}
       if (d && d.tur === 'memento-oneriler') { takeSuggestions(d); return; }
+      if (d && d.tur === 'memento-uyku') { takeSleepPayload(d); return; }
       if (!d || !Array.isArray(d.items)) { showError('Bu dosya geçerli bir Memento yedeği değil.'); return; }
       if (!confirm(`Yedekteki ${d.items.length} kayıt, şu anki ${state.items.length} kaydın yerine geçecek. Devam edilsin mi?`)) return;
       await imagesReady;

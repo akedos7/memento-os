@@ -66,6 +66,16 @@ Süre bitince ses, titreşim ve (izin verdiysen) bildirim gelir. Sayaç çalış
 - **Kilo:** her ölçüm tarihiyle saklanır, hedef çizgisiyle grafik çizilir.
 - **Uyku:** sabah yatış ve kalkış saatini, kaliteyi kaydet. 14 gecelik grafik, ortalama ve yatış düzeni görünür. **Döngü hesaplayıcı** 90 dakikalık döngülere göre kalkış ya da yatış saati önerir; saate dokununca alarmlı takvim kaydı iner. Tarayıcı uygulaması gece boyunca sesini dinleyemez, REM ölçemez ve kendi başına alarm çalamaz; bunun için Sleep as Android gibi bir uygulama gerekir.
 
+## Dalga ile uyku
+
+Gece takibi ve akıllı alarm ayrı Android uygulaması **Dalga**'da (github.com/akedos7/dalga). Sabah özet ekranında "Memento'ya gönder"e basınca Memento `?uyku=…` bağlantısıyla açılır ve o günün uyku kaydını kendisi yazar (aynı günün eski kaydı güncellenir). Üç yol da çalışır:
+
+- **Bağlantı:** Dalga › Ayarlar › Memento adresi, Memento'yu açtığın adres olmalı (GitHub Pages ya da kendi sunucun).
+- **Paylaş:** Dalga'da Paylaş › Memento. Metindeki `memento-uyku:` satırı tanınır.
+- **Dosya:** Dalga › Ayarlar › "Tüm geceleri dışa aktar", sonra Memento'da menü › JSON Yükle. Eski geceleri toplu almak için.
+
+Uyku aracında son gecenin skoru, derin uyku payı, horlama ve evre şeridi görünür; Z raporuna ve Obsidian notuna skor da yazılır.
+
 ## Gün sonu (Z raporu)
 
 Menüden **Gün Sonu (Z Raporu)**: bugünün kayıtları, tamamlananlar, para, odak, uyku, spor, beslenme ve yarının planı. Günün nasıl geçtiğini 1–5 arası işaretle, kısa bir not yaz, **Günü kapat** de. Kapatılan günler Obsidian kasası çıktısında `01-Ham/_gunluk/` altına girer. Akşam 21'den sonra uygulamayı açınca bir kez sorar.
