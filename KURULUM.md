@@ -104,6 +104,8 @@ Art arda aynı konuda yazarken (15 dakika içinde) kuralların yerleştiremediğ
 
 Yazarken kutunun altında kaydın nereye gideceği görünür ("tahmin", "emin değilim" ya da "henüz bilmiyorum"). Kaydettikten sonra çıkan **Değiştir** düğmesiyle tek dokunuşla doğru yere taşıyabilirsin; bu, Memento'nun en çok öğrendiği an.
 
+Aynı kayıtta birlikte geçen kelimeler birbirine bağlanır. Sonra bu kelimelerden biri tek başına geçse de diğerini akla getirir: "Leyla pupa ile oynadı" yazdıysan, "pupa kayboldu" Leyla'nın yerine gider ve altta "çağrışım: Leyla" yazar. Çok yerde geçen kelimeler az şey çağırır.
+
 Hangi beyin ilkesini ne kadar kullandığımız [BEYIN.md](BEYIN.md) dosyasında.
 
 **Haftalık Gözden Geçirme** altında **Fark ettiklerim** bölümü son 4 haftanın kalıplarını yazar: hangi gün daha çok harcadığın, az uyuduğun günlerde odak ve ruh halinin nasıl değiştiği, odak saatlerin, frenden vazgeçtiklerin, sıklaşan konular. Veri azsa susar. Bunlar gözlemdir, neden-sonuç değil.
