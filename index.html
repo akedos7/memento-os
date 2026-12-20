@@ -979,6 +979,7 @@
     zReports: {},
     synapses: {},
     assoc: {},
+    cooc: {},
     suggestions: [],
     brainSleptAt: 0,
     budget: 0,
@@ -1002,7 +1003,7 @@
     out.bio = { ...base.bio, ...(out.bio || {}) };
     out.outfit = { ...base.outfit, ...(out.outfit || {}) };
     ['workoutLog', 'weightLog', 'sleepLog', 'suggestions', 'declinedNames'].forEach(k => { if (!Array.isArray(out[k])) out[k] = []; });
-    ['dayLog', 'zReports', 'synapses', 'assoc'].forEach(k => { if (!out[k] || typeof out[k] !== 'object' || Array.isArray(out[k])) out[k] = {}; });
+    ['dayLog', 'zReports', 'synapses', 'assoc', 'cooc'].forEach(k => { if (!out[k] || typeof out[k] !== 'object' || Array.isArray(out[k])) out[k] = {}; });
     out.meals.forEach((m, k) => { if (!m.id) m.id = k + 1; });
     if (!out.fontId) out.fontId = 'jakarta';
     const seen = new Set();
@@ -1742,7 +1743,7 @@
   function consolidate(now = Date.now(), force = false) {
     if (!force && now - (state.brainSleptAt || 0) < 20 * 3600 * 1000) return null;
     let pruned = 0, promoted = 0;
-    [state.synapses, state.assoc].forEach(map => {
+    [state.synapses, state.assoc, state.cooc].forEach(map => {
       for (const [k, syn] of Object.entries(map)) {
         const w = synStrength(syn, now);
         if (w < SYN.prune) { delete map[k]; pruned++; continue; }
@@ -1772,6 +1773,63 @@
     }).filter(x => x.w >= 0.15).sort((a, b) => b.w - a.w).slice(0, limit);
   }
   function forgetSynapse(k) { delete state.synapses[k]; save(); openDrawer(); }
+
+  /* ==================== YAYILAN AKTİVASYON (Collins ve Loftus) ====================
+     Aynı kayıtta birlikte geçen kelimeler birbirine bağlanır (Hebb). Bir kelime yazılınca aktivasyon
+     komşularına yayılır; komşu ne kadar güçlü bağlıysa o kadar uyarılır. Çok bağlantısı olan kelime
+     aktivasyonunu bölüştürür (ACT-R yelpaze etkisi): "bugün" gibi her yerde geçen kelime az şey çağırır.
+     Bağlar diğer sinapslar gibi unutulur, uykuda küçülür ve budanır. */
+  const SPREAD = { learn: 0.4, maxStems: 8, min: 0.3, decay: 0.8, minVote: 0.2 };
+  function coocKey(a, b) { return a < b ? `${a}|${b}` : `${b}|${a}`; }
+  function learnCooccurrence(text) {
+    const stems = brainStems(text).slice(0, SPREAD.maxStems);
+    for (let i = 0; i < stems.length; i++) for (let j = i + 1; j < stems.length; j++) synTouch(state.cooc, coocKey(stems[i], stems[j]), SPREAD.learn);
+  }
+  function neighbors(stem, now = Date.now()) {
+    const out = [];
+    for (const [k, syn] of Object.entries(state.cooc)) {
+      const [a, b] = k.split('|');
+      if (a !== stem && b !== stem) continue;
+      const w = synStrength(syn, now);
+      if (w >= 0.05) out.push({ n: a === stem ? b : a, w });
+    }
+    return out;
+  }
+  /* Girdideki kelimelerden bir adım yayılım: komşu → aktivasyon. */
+  function spread(stems, now = Date.now()) {
+    const act = new Map();
+    stems.forEach(s => {
+      const nb = neighbors(s, now);
+      const fan = Math.max(1, nb.reduce((t, x) => t + x.w, 0));
+      nb.forEach(({ n, w }) => {
+        if (stems.includes(n) || w < SPREAD.min) return;
+        act.set(n, (act.get(n) || 0) + SPREAD.decay * w / fan);
+      });
+    });
+    return act;
+  }
+  function spreadEvidence(raw, now = Date.now()) {
+    const act = spread(brainStems(raw), now);
+    const out = [];
+    act.forEach((a, n) => {
+      for (const [k, syn] of Object.entries(state.synapses)) {
+        const [s, to] = k.split('>');
+        if (s !== n) continue;
+        const w = a * synStrength(syn, now);
+        if (w >= SPREAD.minVote) { const [hub, folder] = to.split('/'); out.push({ hub, folder, w, via: n }); }
+      }
+      state.learnedEntities.forEach(e => {
+        if (brainStems(e.display)[0] !== n) return;
+        const w = a * 2;
+        if (w >= SPREAD.minVote) out.push({ hub: e.hub, folder: e.folder, w, via: e.display });
+      });
+    });
+    return out;
+  }
+  function coocList(limit = 12, now = Date.now()) {
+    return Object.entries(state.cooc).map(([k, syn]) => { const [a, b] = k.split('|'); return { a, b, w: synStrength(syn, now) }; })
+      .filter(x => x.w >= 0.3).sort((x, y) => y.w - x.w).slice(0, limit);
+  }
 
   /* ==================== BEYİN 2: ANI İZİ, ÇALIŞMA BELLEĞİ, DUYGU, ŞEMA ==================== */
 
@@ -2027,6 +2085,8 @@
     if (rule?.extra) Object.assign(out, rule.extra());
     const habit = top.sources.find(x => x.kind === 'habit');
     if (habit) out.habit = habit.habit;
+    const assoc = top.sources.find(x => x.kind === 'çağrışım');
+    if (assoc && !top.sources.some(x => x.kind === 'kelime')) out.via = assoc.via;
     if (top.sources.every(x => x.kind === 'primed')) out.primed = true;
     return out;
   }
@@ -2083,6 +2143,8 @@
     if (amount !== null) add('finans', 'cashflow', has(t, SPEND_VERBS) ? 1.6 : 1.1, { kind: 'tutar' }, KEYWORD_RULES.find(r => r.folder === 'cashflow'));
     if (timeSlot) add('akis', 'daily', 1, { kind: 'saat' }, KEYWORD_RULES.find(r => r.folder === 'daily'));
     // Alışkanlık (öğrenilmiş bağlar): düzeltmeler kelime kurallarından ağır basar.
+    // Yayılan aktivasyon: yazılan kelimelerin çağrıştırdıkları da (alışkanlıkları ve öğretilenleriyle) oy verir.
+    spreadEvidence(raw).forEach(x => add(x.hub, x.folder, x.w, { kind: 'çağrışım', via: x.via }));
     const habit = recallRoute(raw);
     if (habit) add(habit.hub, habit.folder, 1 + habit.score, { kind: 'habit', habit });
     // Çalışma belleği (hazırlama): az önceki bağlam küçük bir ön eğilim verir.
@@ -2169,6 +2231,7 @@
 
     state.items.unshift(newItem);
     wmPush(`${newItem.hub}/${newItem.folder}`);
+    learnCooccurrence(fullText);
     const saved = save();
     renderAll();
     if (!saved) return;
@@ -2179,7 +2242,7 @@
     }
 
     const links = findRelatedNotes(newItem);
-    const learnedTag = route.learnedMatch ? ` (${esc(route.learnedMatch)})` : route.habit ? ` (alışkanlık: ${esc(route.habit.stems.slice(0, 3).join(', '))})` : route.primed ? ' (az önceki bağlamdan)' : '';
+    const learnedTag = route.learnedMatch ? ` (${esc(route.learnedMatch)})` : route.habit ? ` (alışkanlık: ${esc(route.habit.stems.slice(0, 3).join(', '))})` : route.primed ? ' (az önceki bağlamdan)' : route.via ? ` (çağrışım: ${esc(route.via)})` : '';
     const linkText = links.length > 0 ? ` · <span>${links.length} notla bağlandı</span>` : '';
     const unsure = route.unsure || route.folder === 'inbox' ? ' · emin değilim' : '';
     showWhisper(`↳ <span>${hubObj.name}</span> · ${folderObj.name}${learnedTag}${linkText}${unsure} <button class="btn btn-xs" style="margin-left:6px;" onclick="openRoute(${newItem.id})">Değiştir</button>`, 6000);
@@ -2400,7 +2463,7 @@
     const total = Object.keys(state.synapses).length;
     const lt = Object.values(state.synapses).filter(x => x.lt).length;
     document.getElementById('drawerBrainList').innerHTML = syns.length ? `
-      <div style="font-size:11.5px; color:var(--muted); padding:0 4px 4px;">${total} bağ · ${lt} uzun süreli. Taşıdıkça güçlenir, kullanılmayınca zayıflar.</div>
+      <div style="font-size:11.5px; color:var(--muted); padding:0 4px 4px;">${total} bağ · ${lt} uzun süreli · ${coocList(999).length} çağrışım. Taşıdıkça güçlenir, kullanılmayınca zayıflar.</div>
       ${syns.map(x => `
         <div class="learned-chip">
           <span><strong style="color:var(--accent);">${esc(x.s)}</strong> → ${esc(x.name)}${x.lt ? ' · <span title="Uzun süreli bellek">kalıcı</span>' : ''}</span>
@@ -3029,6 +3092,7 @@
       `\nBu dosyayı Memento her aktarımda yeniden yazar. Kasa kuralları: AGENTS.md, "Ben.md" ve "Belirsiz kayıtlar".\n` +
       `\n## Öğretilenler (açık tanımlar)\n${state.learnedEntities.map(e => `- ${e.display} → ${folderLabel(e.hub, e.folder)}`).join('\n') || '- Yok'}\n` +
       `\n## Alışkanlık bağları (en güçlü ${syns.length})\n${syns.map(x => `- ${x.s} → ${folderLabel(x.hub, x.folder)} · güç ${num(x.w)}${x.lt ? ' · kalıcı' : ''}`).join('\n') || '- Yok'}\n` +
+      `\n## Çağrışımlar (birlikte geçen kelimeler)\n${coocList(20).map(x => `- ${x.a} ↔ ${x.b} · güç ${num(x.w)}`).join('\n') || '- Yok'}\n` +
       `\n## Kalıplar (gözlem)\n${insights().map(x => `- ${x.text}`).join('\n') || '- Henüz yeterli veri yok'}\n` +
       `\n## Belirsiz kayıtlar (${unsure.length})\nKurallar bunları yerleştiremedi. S3 ve üstü burada yok.\n${unsure.map(i => `- memento_id: ${i.id} · ${JSON.stringify(i.title)}`).join('\n') || '- Yok'}\n` +
       `\n## Geçerli alan ve klasörler\n| alan | klasor | ad |\n|---|---|---|\n${HUBS.flatMap(h => h.folders.map(f => `| ${h.id} | ${f.id} | ${h.name} · ${f.name} |`)).join('\n')}\n`;

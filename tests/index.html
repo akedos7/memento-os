@@ -289,6 +289,27 @@ function run(w) {
     return (Math.abs(s['a>talamus/ideas'].w - 1.7) < 1e-6 && s['b>talamus/ideas'].w === 2) || s;
   }));
 
+  // Yayılan aktivasyon
+  check('Birlikte geçen kelime öğretileni çağırır: "pupa" yazınca Leyla\'nın yeri', () => withState(`{ items: [],
+      learnedEntities: [{ key: 'leyla', display: 'Leyla', hub: 'envanter', folder: 'home', tag: '#kedi' }] }`, () => {
+    const before = w.classifyInput('pupa kayboldu').folder;
+    w.learnCooccurrence('Leyla pupa ile oynadı'); w.learnCooccurrence('Leyla pupa peşinde');
+    const r = w.classifyInput('pupa kayboldu');
+    return (before === 'inbox' && r.folder === 'home' && r.via === 'Leyla') || [before, r.folder, r.via];
+  }));
+  check('Yelpaze etkisi: çok bağlantılı kelime aktivasyonunu bölüştürür', () => withState('{ items: [] }', () => {
+    w.learnCooccurrence('zorba kiwi'); w.learnCooccurrence('zorba kiwi');
+    const solo = w.spread(['zorba']).get('kiwi');
+    ['elma', 'armut', 'nane', 'limon'].forEach(x => { w.learnCooccurrence('zorba ' + x); w.learnCooccurrence('zorba ' + x); });
+    const fanned = w.spread(['zorba']).get('kiwi');
+    return (solo > fanned && fanned > 0) || [solo, fanned];
+  }));
+  check('Kelime kuralı varken çağrışım tek başına kazanmaz', () => withState(`{ items: [],
+      learnedEntities: [{ key: 'leyla', display: 'Leyla', hub: 'envanter', folder: 'home', tag: '#kedi' }] }`, () => {
+    w.learnCooccurrence('Leyla kahve'); w.learnCooccurrence('Leyla kahve');
+    return w.classifyInput('kahve aldım 120 TL').folder === 'cashflow' || w.classifyInput('kahve aldım 120 TL');
+  }));
+
   check('weekKey pazartesiyi verir', () => w.weekKey(new Date(2026, 11, 27)) === '2026-12-21' || w.weekKey(new Date(2026, 11, 27)));
 }
 

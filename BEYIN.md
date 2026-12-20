@@ -26,7 +26,9 @@ Düzeyler:
 | Duygusal önem (amigdala) | Duygulu olay daha güçlü kodlanır | Duygu kelimesi, ünlem, uç ruh hali: daha güçlü iz ve öğrenme | Benzetme |
 | Çalışma belleği (~4 öğe) | Az önceki bağlam aklında tutulur | Son 15 dakikadaki 4 kayıt; belirsiz kayıt o bağlama gider | Benzetme |
 | Hazırlama (priming) | Az önceki uyaran yorumu yönlendirir | Çalışma belleğiyle aynı mekanizma | Benzetme |
-| Yayılan aktivasyon ve ilişkilendirme | Bir kavram komşularını uyarır | Birlikte açılan notlar bağlanır; ortak nadir kelime bağ kurar | Benzetme |
+| Yayılan aktivasyon (Collins ve Loftus) | Bir kavram komşularını uyarır | Aynı kayıtta geçen kelimeler bağlanır; yazılan kelime komşularını uyarır, komşunun alışkanlığı ve öğretileni oy verir | Benzetme |
+| Yelpaze etkisi (ACT-R) | Çok bağlantılı kavram her komşusunu daha az uyarır | Aktivasyon, kelimenin bütün bağlarına bölüştürülür | Model (sadeleştirilmiş) |
+| İlişkilendirme | Birlikte hatırlanan anılar bağlanır | Birlikte açılan notlar bağlanır; ortak nadir kelime bağ kurar | Benzetme |
 | Yanal ketleme | Rakip temsiller birbirini bastırır | En güçlü klasör ikinciden 2 kat önde değilse karar vermez | Benzetme |
 | Kalıp algılama | Düzenlilikleri fark etme | Haftalık "Fark ettiklerim" | Benzetme |
 | Tahmin eden beyin | Sürekli bir sonrakini tahmin eder | Yazarken canlı tahmin; kayıttan sonra tek dokunuşla "Değiştir" | Benzetme |
@@ -39,6 +41,6 @@ Düzeyler:
 
 ## Sırada
 
-1. **Yayılan aktivasyon:** birlikte geçen kelimeler birbirini çağırsın ("mama" ile "Leyla").
+1. **Şemaya hızlı öğrenme:** bilinen bir şemaya uyan yeni ad tek seferde öğrenilsin.
 2. **Hedef ve dikkat:** Ben.md'deki hedefler uygulamaya dönsün; hedefe değen kayıtlar daha güçlü kodlansın, haftalık kalıplar hedefe göre seçilsin.
 3. **Anlam:** isteğe bağlı olarak Claude ile anlamsal benzerlik (eşitleme sunucusu kurulunca).
