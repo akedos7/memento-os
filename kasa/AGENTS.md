@@ -49,6 +49,9 @@ Amaç: Memento kullanıcıyı tanısın. `02-Bilgi/Ben.md` yoksa `Sablonlar/Ben.
   ],
   "ogren": [
     { "ad": "Leyla", "alan": "hafiza", "klasor": "people", "neden": "5 notta arkadaş olarak geçiyor" }
+  ],
+  "hedefler": [
+    { "ad": "68 kiloya çıkmak", "neden": "Ben.md Hedefler: kullanıcı 3 notta yazdı" }
   ]
 }
 ```
@@ -56,6 +59,7 @@ Amaç: Memento kullanıcıyı tanısın. `02-Bilgi/Ben.md` yoksa `Sablonlar/Ben.
 - `alan` ve `klasor` için yalnızca Hafiza.md sonundaki tablodaki kimlikleri kullan.
 - `tasi`: yalnızca "Belirsiz kayıtlar" listesindeki kayıtlar. Emin değilsen ekleme; boş liste de olur.
 - `ogren`: notlarda en az iki kez geçen, ne olduğu açık olan adlar (kişi, hayvan, proje, cihaz). Hafiza.md'de zaten öğretilmişse ekleme.
+- `hedefler`: yalnızca kullanıcının kendi sözüyle koyduğu ve `Ben.md` Hedefler bölümünde kaynağıyla duran hedefler. Hafiza.md'nin "Hedefler" listesinde zaten varsa ekleme. Memento hedefe değen kayıtları daha güçlü hatırlar.
 - `neden` kısa olsun. S3 ve S4 notların içeriğini buraya yazma.
 - Bitince kullanıcıya, dosyayı Memento'da menüden "JSON Yükle" ile açabileceğini söyle. Memento her öneriyi tek tek onaylatır.
 

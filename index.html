@@ -1891,11 +1891,56 @@
   /* Solan anılar: birkaç günden eski, aktivasyonu düşmüş ama tamamen kaybolmamış kişisel kayıtlar.
      Uyku sırasındaki yeniden oynatmanın (replay) benzetmesi: unutulmadan önce bir kez önüne gelir. */
   const REPLAY_FOLDERS = ['hafiza/people', 'hafiza/psych', 'hafiza/media', 'talamus/ideas', 'talamus/decision', 'odak/projects'];
+  /* ==================== HEDEF VE DİKKAT (yukarıdan aşağı dikkat) ====================
+     Prefrontal korteks hedefe göre neyin önemli olduğunu seçer; dikkat edilen bilgi daha güçlü kodlanır.
+     Hedefler: Akış › Hedefler klasöründeki tamamlanmamış kayıtlar (Claude, Ben.md'den hedef önerebilir).
+     Bir kaydın hedefe değmesi = kelimelerinin (ve çağrıştırdıklarının) hedefin kelimeleriyle örtüşmesi. */
+  const stemMatch = (a, b) => a === b || (a.length >= 4 && b.length >= 4 && (a.startsWith(b.slice(0, 4)) && b.startsWith(a.slice(0, 4))));
+  function activeGoals() {
+    return state.items.filter(i => i.hub === 'akis' && i.folder === 'goals' && !i.done)
+      .map(g => ({ g, stems: brainStems(`${g.title} ${g.note || ''}`) })).filter(x => x.stems.length);
+  }
+  function goalRelevance(text, goals = activeGoals()) {
+    const stems = brainStems(text);
+    if (!stems.length || !goals.length) return null;
+    const act = spread(stems);
+    let best = null;
+    goals.forEach(({ g, stems: gs }) => {
+      let score = 0;
+      gs.forEach(x => {
+        if (stems.some(s => stemMatch(s, x))) score += 1;
+        else for (const [n, a] of act) if (stemMatch(n, x)) { score += Math.min(0.5, a); break; }
+      });
+      const rel = Math.min(1, score / Math.min(gs.length, 2));
+      if (rel >= 0.5 && (!best || rel > best.rel)) best = { goal: g, rel };
+    });
+    return best;
+  }
+  /* Hedefe değen kayıt daha güçlü kodlanır: anı izine dikkat payı eklenir. */
+  function attend(item) {
+    if (item.hub === 'akis' && item.folder === 'goals') return null;
+    const r = goalRelevance(`${item.title} ${item.note || ''}`);
+    if (!r) return null;
+    const m = memOf(item);
+    item.goal = r.goal.id;
+    m.e = Math.min(1, (m.e || 0) + 0.3 * r.rel);
+    return r;
+  }
+  function goalProgress(now = Date.now(), days = 7) {
+    const since = now - days * 864e5;
+    return activeGoals().map(({ g }) => {
+      const touched = state.items.filter(i => i.goal === g.id);
+      const recent = touched.filter(i => i.id >= since);
+      const last = touched.length ? Math.max(...touched.map(i => i.id)) : g.id;
+      return { g, week: recent.length, total: touched.length, idleDays: Math.floor((now - last) / 864e5) };
+    });
+  }
+
   function fadingMemories(now = Date.now(), n = 3) {
     return state.items.filter(i => !i.done && !i.mem?.let && REPLAY_FOLDERS.includes(`${i.hub}/${i.folder}`) && now - i.id >= 3 * 864e5 && itemLevel(i) !== 'S4')
       .map(i => ({ i, a: itemActivation(i, now) }))
       .filter(x => x.a < -0.3)
-      .sort((x, y) => (y.i.mem?.e || 0) - (x.i.mem?.e || 0) || y.a - x.a)
+      .sort((x, y) => (!!y.i.goal - !!x.i.goal) || (y.i.mem?.e || 0) - (x.i.mem?.e || 0) || y.a - x.a)
       .slice(0, n).map(x => x.i);
   }
   function replayAnswer(id, keep) {
@@ -2135,7 +2180,7 @@
     { hub: 'odak', folder: 'brake', tag: '#fren', words: ['fren', 'dürtü', 'vazgeç', '24 saat', 'sabret'], extra: () => ({ cooldownUntil: Date.now() + 24 * 3600 * 1000 }) },
     { hub: 'odak', folder: 'projects', tag: '#odak', words: ['odak', 'çalıştı', 'kodladı', 'proje', 'projesi', 'eliar', 'iş', 'sunum', 'rapor', 'teslim', 'deadline', 'toplantıya hazırlan'], extra: () => ({ progress: 20 }) },
     { hub: 'akis', folder: 'travel', tag: '#seyahat', words: ['seyahat', 'otobüs', 'bilet', 'otel', 'tatil', 'kastamonu', 'çorlu', 'istanbul', 'mekan', 'restoran', 'uçak'] },
-    { hub: 'akis', folder: 'daily', tag: '#plan', words: ['yarın', 'bugün', 'pazartesi', 'salı', 'çarşamba', 'perşembe', 'cuma', 'cumartesi', 'pazar', 'randevu', 'toplantı', 'saat'], w: 0.8 },
+    { hub: 'akis', folder: 'daily', tag: '#plan', words: ['yarın', 'bugün', 'pazartesi', 'salı', 'çarşamba', 'perşembe', 'cuma', 'cumartesi', 'pazar', 'randevu', 'toplantı', 'saat'], w: 0.5 },
     { hub: 'hafiza', folder: 'media', tag: '#medya', words: ['kitap', 'kitabı', 'kitabını', 'film', 'dizi', 'oyun', 'valorant', 'rdr2', 'satranç', 'müzik', 'albüm', 'izledik', 'izledim', 'okudum'] },
     { hub: 'hafiza', folder: 'psych', tag: '#içgörü', words: ['psikoloji', 'hissetti', 'hissettim', 'hissediyorum', 'fark etti', 'fark ettim', 'duygu', 'kaygı', 'kaygılı', 'stres', 'karakter', 'davranış', 'kendimi', 'moral'], w: 1.2 },
     { hub: 'hafiza', folder: 'people', tag: '#insanlar', words: ['arkadaş', 'sevgili', 'annem', 'babam', 'kardeşim', 'abim', 'ablam', 'konuştu', 'konuştum', 'buluştu', 'buluştuk', 'tanıştı', 'tanıştım', 'ekip', 'doğum günü'], w: 1.5 },
@@ -2252,6 +2297,7 @@
     };
 
     state.items.unshift(newItem);
+    const attended = attend(newItem);
     wmPush(`${newItem.hub}/${newItem.folder}`);
     learnCooccurrence(fullText);
     const saved = save();
@@ -2268,7 +2314,8 @@
     const learnedTag = route.learnedMatch ? ` (${esc(route.learnedMatch)})` : route.habit ? ` (alışkanlık: ${esc(route.habit.stems.slice(0, 3).join(', '))})` : route.primed ? ' (az önceki bağlamdan)' : route.via ? ` (çağrışım: ${esc(route.via)})` : '';
     const linkText = links.length > 0 ? ` · <span>${links.length} notla bağlandı</span>` : '';
     const unsure = route.unsure || route.folder === 'inbox' ? ' · emin değilim' : '';
-    showWhisper(`↳ <span>${hubObj.name}</span> · ${folderObj.name}${learnedTag}${linkText}${unsure} <button class="btn btn-xs" style="margin-left:6px;" onclick="openRoute(${newItem.id})">Değiştir</button>`, 6000);
+    const goalText = attended ? ` · <span>hedefe değiyor: ${esc(attended.goal.title.slice(0, 40))}</span>` : '';
+    showWhisper(`↳ <span>${hubObj.name}</span> · ${folderObj.name}${learnedTag}${linkText}${goalText}${unsure} <button class="btn btn-xs" style="margin-left:6px;" onclick="openRoute(${newItem.id})">Değiştir</button>`, 6000);
   }
 
   /* ==================== LAUNCHER CAROUSEL + PULL-TO-REFRESH PHYSICS ==================== */
@@ -2844,6 +2891,7 @@
                   <div class="meta-strip">
                     ${renderStatusBadge(effStatus(it))}
                     ${brakeChip}
+                    ${it.goal && state.items.some(g => g.id === it.goal) ? `<span class="chip chip-ok" title="${esc(state.items.find(g => g.id === it.goal).title)}">◎ hedef</span>` : ''}
                     ${it.tag ? `<span class="chip chip-gold" onclick="tagFilter=this.textContent;renderSingleHub('${hub.id}');">${esc(it.tag)}</span>` : ''}
                     ${related.length > 0 ? `<span class="chip chip-gold" onclick="toggleRelated(${it.id})">↔ ${related.length} bağlantı</span>` : ''}
                     <button class="chip ${it.processed ? 'chip-ok' : 'chip-raw'}" style="background:transparent; cursor:pointer;" onclick="toggleProcessed(${it.id})" title="Ham: henüz kasada işlenmedi">${it.processed ? '✓ İşlendi' : 'Ham'}</button>
@@ -3080,6 +3128,13 @@
       out.push({ key: 'fren', text: `Frene takılan ${braked.length} alışverişin ${skipped.length} tanesinden vazgeçtin${saved ? ` (${fmtAmount(saved)} ₺)` : ''}.` });
     }
 
+    // 7. Hedefler: bu hafta hangisine dokunuldu, hangisi ihmal edildi
+    goalProgress(now).forEach(x => {
+      const name = x.g.title.length > 40 ? x.g.title.slice(0, 40) + '…' : x.g.title;
+      if (x.week) out.push({ key: 'hedef-' + x.g.id, text: `"${name}" hedefine bu hafta ${x.week} kayıt değdi.` });
+      else if (x.idleDays >= 14) out.push({ key: 'hedef-' + x.g.id, text: `"${name}" hedefine ${x.idleDays} gündür hiçbir kayıt değmedi.` });
+    });
+
     // 6. Son iki haftada sıklaşan konu
     const mid = now - 14 * 864e5;
     const words = new Map();
@@ -3117,6 +3172,7 @@
       `\n## Alışkanlık bağları (en güçlü ${syns.length})\n${syns.map(x => `- ${x.s} → ${folderLabel(x.hub, x.folder)} · güç ${num(x.w)}${x.lt ? ' · kalıcı' : ''}`).join('\n') || '- Yok'}\n` +
       `\n## Çağrışımlar (birlikte geçen kelimeler)\n${coocList(20).map(x => `- ${x.a} ↔ ${x.b} · güç ${num(x.w)}`).join('\n') || '- Yok'}\n` +
       `\n## Kalıplar (gözlem)\n${insights().map(x => `- ${x.text}`).join('\n') || '- Henüz yeterli veri yok'}\n` +
+      `\n## Hedefler (Akış › Hedefler)\n${goalProgress().map(x => `- ${x.g.title} · bu hafta ${x.week} kayıt · toplam ${x.total}${x.idleDays >= 14 ? ` · ${x.idleDays} gündür dokunulmadı` : ''}`).join('\n') || '- Yok'}\n` +
       `\n## Belirsiz kayıtlar (${unsure.length})\nKurallar bunları yerleştiremedi. S3 ve üstü burada yok.\n${unsure.map(i => `- memento_id: ${i.id} · ${JSON.stringify(i.title)}`).join('\n') || '- Yok'}\n` +
       `\n## Geçerli alan ve klasörler\n| alan | klasor | ad |\n|---|---|---|\n${HUBS.flatMap(h => h.folders.map(f => `| ${h.id} | ${f.id} | ${h.name} · ${f.name} |`)).join('\n')}\n`;
   }
@@ -3137,7 +3193,11 @@
       const to = resolveFolder(s.alan, s.klasor);
       if (name.length >= 2 && to && !state.learnedEntities.some(e => fold(e.key) === fold(name))) out.push({ kind: 'ogren', name, ...to, why: String(s.neden || '').slice(0, 200) });
     });
-    const key = s => s.kind === 'tasi' ? `t${s.id}` : `o${fold(s.name)}`;
+    (Array.isArray(d.hedefler) ? d.hedefler : []).forEach(s => {
+      const name = String(s.ad || '').trim().slice(0, 120);
+      if (name.length >= 3 && !activeGoals().some(x => fold(x.g.title) === fold(name))) out.push({ kind: 'hedef', name, hub: 'akis', folder: 'goals', why: String(s.neden || '').slice(0, 200) });
+    });
+    const key = s => s.kind === 'tasi' ? `t${s.id}` : s.kind === 'hedef' ? `h${fold(s.name)}` : `o${fold(s.name)}`;
     const have = new Set(state.suggestions.map(key));
     state.suggestions.push(...out.filter(s => !have.has(key(s))));
     save();
@@ -3158,6 +3218,9 @@
         if (!it.tag || it.tag === '#gelen') it.tag = folderTag(s.hub, s.folder);
         renderSingleHub(old); renderSingleHub(s.hub);
       }
+    } else if (take && s.kind === 'hedef') {
+      state.items.unshift({ id: newId(), hub: 'akis', folder: 'goals', title: s.name, note: s.why || '', tag: '#hedef', status: '', timeSlot: '', amount: null, progress: 0, image: '', done: false, cooldownUntil: null, createdAt: nowStr(), mem: { r: [], e: 0 } });
+      renderSingleHub('akis');
     } else if (take && s.kind === 'ogren') {
       const st = HUBS.find(h => h.id === s.hub)?.folders.find(f => f.id === s.folder)?.statuses?.[0] || '';
       upsertLearnedEntity(s.name, s.hub, s.folder, folderTag(s.hub, s.folder), st);
@@ -3175,7 +3238,7 @@
       <div style="font-size:11.5px; color:var(--muted);">Kasayı işlerken Claude'un önerdikleri ve uykuda pekişenler. Uyguladığın her öneri, Taşı ile düzeltmiş gibi öğrenilir.</div>
       ${state.suggestions.map((s, k) => {
         const it = s.kind === 'tasi' ? state.items.find(i => i.id === s.id) : null;
-        const head = s.kind === 'tasi' ? `${esc(it?.title || '(silinmiş kayıt)')}` : `Öğren: <strong style="color:var(--accent);">${esc(s.name)}</strong>`;
+        const head = s.kind === 'tasi' ? `${esc(it?.title || '(silinmiş kayıt)')}` : s.kind === 'hedef' ? `Hedef ekle: <strong style="color:var(--accent);">${esc(s.name)}</strong>` : `Öğren: <strong style="color:var(--accent);">${esc(s.name)}</strong>`;
         const from = it ? `${esc(folderLabel(it.hub, it.folder))} → ` : '';
         return `<div class="week-sec" style="margin-top:10px;">
           <div class="week-row" style="flex-direction:column; align-items:flex-start; gap:3px;">

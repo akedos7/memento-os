@@ -108,6 +108,8 @@ Bildiği bir şeye bağlanan yeni bilgiyi tek seferde öğrenir: Leyla'yı öğr
 
 Aynı kayıtta birlikte geçen kelimeler birbirine bağlanır. Sonra bu kelimelerden biri tek başına geçse de diğerini akla getirir: "Leyla pupa ile oynadı" yazdıysan, "pupa kayboldu" Leyla'nın yerine gider ve altta "çağrışım: Leyla" yazar. Çok yerde geçen kelimeler az şey çağırır.
 
+Hedeflerini **Akış › Hedefler** klasörüne yaz (Claude da Ben.md'den hedef önerebilir). Bir hedefe değen kayıt "hedefe değiyor" diye işaretlenir, ◎ hedef etiketi alır ve daha güçlü hatırlanır. Haftalık gözden geçirmede hangi hedefe kaç kayıt değdiğini ve 14 gündür dokunmadığın hedefi görürsün.
+
 Hangi beyin ilkesini ne kadar kullandığımız [BEYIN.md](BEYIN.md) dosyasında.
 
 **Haftalık Gözden Geçirme** altında **Fark ettiklerim** bölümü son 4 haftanın kalıplarını yazar: hangi gün daha çok harcadığın, az uyuduğun günlerde odak ve ruh halinin nasıl değiştiği, odak saatlerin, frenden vazgeçtiklerin, sıklaşan konular. Veri azsa susar. Bunlar gözlemdir, neden-sonuç değil.
