@@ -10,6 +10,8 @@ Bu kasa Memento OS kayıtlarını kalıcı bilgiye çevirir. Türkçe yaz. Son k
 | `02-Bilgi/` | Konu başına kalıcı not | Yaz |
 | `03-Kararlar/` | Karar günlüğü, `Sablonlar/Karar.md` ile | Yaz |
 | `04-Haftalik/` | Haftalık gözden geçirme, `Sablonlar/Haftalik.md` ile | Yaz |
+| `02-Bilgi/Ben.md` | Kullanıcının profili, `Sablonlar/Ben.md` ile | Yaz |
+| `02-Bilgi/_oneriler.json` | Memento'ya geri gidecek öneriler | Yaz (her işlemede yeniden) |
 | `Sablonlar/` | Şablonlar | Yalnızca oku |
 
 `02`, `03` ve `04` yoksa oluştur.
@@ -20,7 +22,42 @@ Bu kasa Memento OS kayıtlarını kalıcı bilgiye çevirir. Türkçe yaz. Son k
 2. Yeni ham notları konuya göre grupla. Uygun bilgi notu varsa onu güncelle, yoksa ve en az iki ham not aynı konudaysa yenisini aç.
 3. Her bilginin yanına kaynak ham notun `memento_id` değerini yaz. Ham notun dosya yolu değişebilir, `memento_id` değişmez.
 4. `Karar Matrisi` klasöründen gelenler için karar kaydı aç. Seçenekleri ve sonucu uydurma, bilinmeyeni boş bırak.
-5. İşlenen `memento_id` değerlerini listeye ekle ve neyi değiştirdiğini kısaca bildir. Kullanıcıya, bunları Memento'da "İşlendi" olarak işaretleyebileceğini hatırlat.
+5. `Ben.md` ve `_oneriler.json` dosyalarını aşağıdaki kurallarla güncelle.
+6. İşlenen `memento_id` değerlerini listeye ekle ve neyi değiştirdiğini kısaca bildir. Kullanıcıya, bunları Memento'da "İşlendi" olarak işaretleyebileceğini hatırlat.
+
+## Ben.md (profil)
+
+Amaç: Memento kullanıcıyı tanısın. `02-Bilgi/Ben.md` yoksa `Sablonlar/Ben.md` ile aç; varsa yeniden yazma, güncelle.
+
+- Bölümler: İnsanlar, Hedefler, Alışkanlıklar ve ritim, Tercihler ve değerler, Sık geçen konular, Kalıplar, Değişenler.
+- Her madde tek satır, sonunda kaynak: `(memento_id: 1734700000000)` ya da `(Hafiza.md, 2026-12-20)`. Kaynaksız bilgi yazma.
+- Yalnızca notlarda açıkça geçeni yaz. Çıkarım yaparsan `(tahmin)` ekle. Tanı koyma, kişiliği yargılama.
+- Bilgi değiştiyse eskisini silme: `Değişenler` altına tarihiyle taşı. Kullanıcı yanlış dediği maddeyi silebilir; bir daha ekleme.
+- `01-Ham/_beyin/Hafiza.md` içindeki öğretilenler, güçlü bağlar ve kalıplar da kaynaktır.
+- Gizlilik: `Ben.md` en az S3'tür. S3 notlardan yalnızca başlık düzeyinde bilgi al; S4 hiç girmez.
+
+## Belirsiz kayıtlar ve `_oneriler.json`
+
+`01-Ham/_beyin/Hafiza.md` içindeki "Belirsiz kayıtlar" listesi, Memento'nun kurallarının yerleştiremediği kayıtlardır. Her işlemede `02-Bilgi/_oneriler.json` dosyasını baştan yaz:
+
+```json
+{
+  "tur": "memento-oneriler",
+  "tarih": "2026-12-20",
+  "tasi": [
+    { "memento_id": 1734700000000, "alan": "hafiza", "klasor": "people", "neden": "Leyla'dan söz ediyor, Ben.md'de arkadaş" }
+  ],
+  "ogren": [
+    { "ad": "Leyla", "alan": "hafiza", "klasor": "people", "neden": "5 notta arkadaş olarak geçiyor" }
+  ]
+}
+```
+
+- `alan` ve `klasor` için yalnızca Hafiza.md sonundaki tablodaki kimlikleri kullan.
+- `tasi`: yalnızca "Belirsiz kayıtlar" listesindeki kayıtlar. Emin değilsen ekleme; boş liste de olur.
+- `ogren`: notlarda en az iki kez geçen, ne olduğu açık olan adlar (kişi, hayvan, proje, cihaz). Hafiza.md'de zaten öğretilmişse ekleme.
+- `neden` kısa olsun. S3 ve S4 notların içeriğini buraya yazma.
+- Bitince kullanıcıya, dosyayı Memento'da menüden "JSON Yükle" ile açabileceğini söyle. Memento her öneriyi tek tek onaylatır.
 
 ## "Haftalık" denince
 

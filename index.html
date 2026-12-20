@@ -470,6 +470,8 @@
       max-height: 150px;
       overflow-y: auto;
     }
+    .syn-bar { display: inline-block; width: 38px; height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
+    .syn-bar i { display: block; height: 100%; background: var(--accent); }
     .learned-chip {
       display: flex;
       justify-content: space-between;
@@ -786,6 +788,9 @@
     <div class="drawer-section-lbl">Öğrenilen Bağlamlar</div>
     <div class="learned-list" id="drawerLearnedList"></div>
 
+    <div class="drawer-section-lbl">Alışkanlık Bağları</div>
+    <div class="learned-list" id="drawerBrainList"></div>
+
     <div class="drawer-section-lbl">Yazı Tipi (Oval)</div>
     <div class="font-pills" id="fontPicker"></div>
   </div>
@@ -798,7 +803,8 @@
     <button class="drawer-item" onclick="exportObsidianVault(); closeDrawer();">Obsidian Tek Dosya (.md)</button>
     <button class="drawer-item" onclick="exportICS(); closeDrawer();">Takvim (.ics) Dışa Aktar</button>
     <button class="drawer-item" onclick="exportJSON(); closeDrawer();">JSON Yedek İndir</button>
-    <button class="drawer-item" onclick="document.getElementById('jsonFile').click(); closeDrawer();">JSON Yedek Yükle</button>
+    <button class="drawer-item" id="suggestBtn" style="display:none; color:var(--accent);" onclick="closeDrawer(); openSuggest();"></button>
+    <button class="drawer-item" onclick="document.getElementById('jsonFile').click(); closeDrawer();">JSON Yükle (yedek ya da Claude önerileri)</button>
     <button class="drawer-item" style="color:var(--accent);" onclick="closeDrawer(); forceAppUpdate();">↻ Uygulamayı Güncelle</button>
     <input type="file" id="jsonFile" accept=".json" style="display:none" onchange="importJSON(event)" />
   </div>
@@ -824,6 +830,11 @@
 <!-- Z REPORT MODAL -->
 <div class="modal-bg" id="zModal" onclick="if (event.target === this) closeZ()">
   <div class="modal-card week-card" id="zBody"></div>
+</div>
+
+<!-- CLAUDE SUGGESTIONS MODAL -->
+<div class="modal-bg" id="suggestModal" onclick="if (event.target === this) closeSuggest()">
+  <div class="modal-card week-card" id="suggestBody"></div>
 </div>
 
 <!-- ROUTE MODAL -->
@@ -960,6 +971,10 @@
     sleepLog: [],
     dayLog: {},
     zReports: {},
+    synapses: {},
+    assoc: {},
+    suggestions: [],
+    brainSleptAt: 0,
     budget: 0,
     lastBackupAt: 0
   };
@@ -980,8 +995,8 @@
     ['items', 'learnedEntities', 'workouts', 'meals'].forEach(k => { if (!Array.isArray(out[k])) out[k] = base[k]; });
     out.bio = { ...base.bio, ...(out.bio || {}) };
     out.outfit = { ...base.outfit, ...(out.outfit || {}) };
-    ['workoutLog', 'weightLog', 'sleepLog'].forEach(k => { if (!Array.isArray(out[k])) out[k] = []; });
-    ['dayLog', 'zReports'].forEach(k => { if (!out[k] || typeof out[k] !== 'object' || Array.isArray(out[k])) out[k] = {}; });
+    ['workoutLog', 'weightLog', 'sleepLog', 'suggestions'].forEach(k => { if (!Array.isArray(out[k])) out[k] = []; });
+    ['dayLog', 'zReports', 'synapses', 'assoc'].forEach(k => { if (!out[k] || typeof out[k] !== 'object' || Array.isArray(out[k])) out[k] = {}; });
     out.meals.forEach((m, k) => { if (!m.id) m.id = k + 1; });
     if (!out.fontId) out.fontId = 'jakarta';
     const seen = new Set();
@@ -1616,8 +1631,127 @@
       if (group.length > limit) return;
       group.forEach(o => { if (o.id !== targetItem.id) score.set(o, (score.get(o) || 0) + 1 / group.length); });
     });
+    /* Birlikte açılan notlar arasındaki bağ, kelime benzerliğinin üstüne eklenir (ilişkilendirme). */
+    Object.entries(state.assoc).forEach(([k, a]) => {
+      const [x, y] = k.split('-').map(Number);
+      const other = x === targetItem.id ? y : y === targetItem.id ? x : null;
+      if (other === null) return;
+      const o = state.items.find(i => i.id === other);
+      const s = synStrength(a);
+      if (o && s >= 0.1) score.set(o, (score.get(o) || 0) + s);
+    });
     return [...score].sort((a, b) => b[1] - a[1]).slice(0, 8).map(x => x[0]);
   }
+
+  /* ==================== BEYİN: SİNAPSLAR, UNUTMA, PEKİŞTİRME ====================
+     Açık öğretme ("Leyla benim kedim") learnedEntities'e gider: bu bilgi hafızasıdır.
+     Sinapslar alışkanlık hafızasıdır: bir kelime ile bir klasör arasındaki bağ.
+     - Taşı ile düzeltme bağı güçlendirir (+1), eski klasörle bağı zayıflatır (-0,5).
+     - Taşınmadan tamamlanan ya da işlenen kayıt, bulunduğu klasörle bağı biraz güçlendirir (+0,25).
+     - Her bağ zamanla unutulur. Yarı ömür 7 gündür, farklı günlerde her tekrar onu ikiye katlar
+       (aralıklı tekrar). Aynı gün içindeki tekrar yarı etki yapar.
+     - "Günü kapat" bir uyku gibi çalışır: çok zayıflamış bağlar silinir, en az 3 farklı günde
+       tekrarlanmış güçlü bağlar uzun süreli belleğe geçer (yarı ömür 180 gün).
+     Bu bir benzetmedir: gerçek nöron değil, sayılarla tutulan ağırlıklardır. */
+  const SYN = { correct: 1, accept: 0.25, depress: 0.5, recall: 1.2, margin: 2, prune: 0.05, ltDays: 3, ltHalf: 180, baseHalf: 7, maxW: 5 };
+  function synStrength(syn, now = Date.now()) {
+    const half = syn.lt ? SYN.ltHalf : SYN.baseHalf * 2 ** Math.min((syn.days || 1) - 1, 4);
+    return syn.w * 0.5 ** ((now - syn.last) / (half * 864e5));
+  }
+  function synTouch(map, key, delta, now = Date.now()) {
+    const syn = map[key] || { w: 0, n: 0, days: 0, last: now, lt: false };
+    const today = localISO(new Date(now));
+    const sameDay = syn.day === today;
+    const w = Math.min(SYN.maxW, Math.max(0, synStrength(syn, now) + (delta > 0 && sameDay ? delta / 2 : delta)));
+    if (w <= 0 && !syn.lt) { delete map[key]; return; }
+    if (delta > 0) { syn.n++; if (!sameDay) syn.days++; syn.day = today; }
+    syn.w = w; syn.last = now;
+    map[key] = syn;
+  }
+  /* Fiiller (yaptı, gidiyorum, alacağım) her alanda geçer, bağ kurmaz; yalnızca adlar ve konular öğrenilir. */
+  const VERB_END = /(?:[ıiuü]?yor(?:um|sun|uz|sunuz|lar)?|[ae]c[ae][kğ](?:ım|im|ız|iz)?|m[ıiuü]ş(?:[ıiuü]m)?|m[ae]k|m[ae]l[ıi])$/;
+  const COMMON_VERB = new Set(['yaptı', 'yaptım', 'aldı', 'aldım', 'gitti', 'gittim', 'geldi', 'geldim', 'dedi', 'dedim', 'oldu', 'oldum', 'etti', 'ettim',
+    'verdi', 'verdim', 'gördü', 'gördüm', 'aradı', 'aradım', 'yedi', 'yedim', 'içti', 'içtim', 'bitti', 'bitirdim', 'başladı', 'başladım', 'konuştu', 'konuştuk',
+    'konuştum', 'buluştuk', 'buluştu', 'çıktı', 'çıktım', 'kaldı', 'kaldım', 'yapıldı', 'alındı', 'geçti', 'düşündüm', 'sordu', 'sordum', 'söyledi', 'söyledim', 'baktım']);
+  function brainStems(text) {
+    return [...new Set(String(text).toLocaleLowerCase('tr-TR').replace(/[^a-zçğıöşü0-9\s]/g, ' ').split(/\s+/)
+      .filter(w => w.length >= 3 && !VERB_END.test(w) && !COMMON_VERB.has(w)).flatMap(w => extractStems(w)))];
+  }
+  function learnRoute(item, to, delta) {
+    brainStems(`${item.title} ${item.note || ''}`).forEach(s => synTouch(state.synapses, `${s}>${to}`, delta));
+  }
+  /* Düzeltme: kullanıcı kaydı başka klasöre taşıdı. */
+  function learnFromMove(item, from, to) {
+    if (from === to) return;
+    learnRoute(item, to, SYN.correct);
+    learnRoute(item, from, -SYN.depress);
+    item.learned = true;
+  }
+  /* Onay: kayıt taşınmadan tamamlandı ya da işlendi. Kayıt başına bir kez. */
+  function learnFromAccept(item) {
+    if (item.learned || (item.hub === 'talamus' && item.folder === 'inbox')) return;
+    learnRoute(item, `${item.hub}/${item.folder}`, SYN.accept);
+    item.learned = true;
+  }
+  /* Hatırlama: kelimelerin klasörlere oyu. En güçlü klasör hem eşiği geçmeli hem ikinciden belirgin önde olmalı. */
+  function recallRoute(raw) {
+    const stems = brainStems(raw);
+    if (!stems.length) return null;
+    const votes = new Map();
+    const now = Date.now();
+    for (const [k, syn] of Object.entries(state.synapses)) {
+      const [s, to] = k.split('>');
+      if (!stems.includes(s)) continue;
+      const w = synStrength(syn, now);
+      const v = votes.get(to) || { score: 0, stems: [] };
+      v.score += w; if (w >= 0.3) v.stems.push(s);
+      votes.set(to, v);
+    }
+    const ranked = [...votes].sort((a, b) => b[1].score - a[1].score);
+    if (!ranked.length || ranked[0][1].score < SYN.recall) return null;
+    if (ranked[1] && ranked[0][1].score < ranked[1][1].score * SYN.margin) return null;
+    const [hub, folder] = ranked[0][0].split('/');
+    const f = HUBS.find(h => h.id === hub)?.folders.find(x => x.id === folder);
+    if (!f) return null;
+    return { hub, folder, score: ranked[0][1].score, stems: ranked[0][1].stems, statuses: f.statuses };
+  }
+  function folderTag(hub, folder) {
+    const counts = new Map();
+    state.items.forEach(i => { if (i.hub === hub && i.folder === folder && i.tag) counts.set(i.tag, (counts.get(i.tag) || 0) + 1); });
+    return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] || '#öğrenilen';
+  }
+  /* Uyku: budama ve uzun süreli belleğe geçiş. Günde en çok bir kez çalışır. */
+  function consolidate(now = Date.now(), force = false) {
+    if (!force && now - (state.brainSleptAt || 0) < 20 * 3600 * 1000) return null;
+    let pruned = 0, promoted = 0;
+    [state.synapses, state.assoc].forEach(map => {
+      for (const [k, syn] of Object.entries(map)) {
+        const w = synStrength(syn, now);
+        if (w < SYN.prune) { delete map[k]; pruned++; continue; }
+        syn.w = w; syn.last = now;
+        if (!syn.lt && (syn.days || 0) >= SYN.ltDays && w >= 1) { syn.lt = true; promoted++; }
+      }
+    });
+    state.brainSleptAt = now;
+    return { pruned, promoted };
+  }
+  /* İlişkilendirme: bir notun bağlantısından diğerine geçmek iki notu birbirine bağlar. */
+  function coActivate(a, b) {
+    if (!a || !b || a === b) return;
+    synTouch(state.assoc, `${Math.min(a, b)}-${Math.max(a, b)}`, 0.5);
+    save();
+  }
+  function openRelated(from, to) { coActivate(from, to); jumpToItem(to); }
+  function brainList(limit = 12) {
+    const now = Date.now();
+    return Object.entries(state.synapses).map(([k, syn]) => {
+      const [s, to] = k.split('>');
+      const [hub, folder] = to.split('/');
+      const h = HUBS.find(x => x.id === hub);
+      return { k, s, to, hub, folder, name: h?.folders.find(x => x.id === folder)?.name || folder, w: synStrength(syn, now), lt: !!syn.lt, n: syn.n, days: syn.days };
+    }).filter(x => x.w >= 0.15).sort((a, b) => b.w - a.w).slice(0, limit);
+  }
+  function forgetSynapse(k) { delete state.synapses[k]; save(); openDrawer(); }
 
   /* ==================== GHOST VAPORIZATION & IDLE DOTS ==================== */
   function spawnGhostWord(wordText) {
@@ -1739,6 +1873,20 @@
         cooldownUntil: Date.now() + 24 * 3600 * 1000,
         amount,
         timeSlot
+      };
+    }
+
+    /* Öğrenilmiş alışkanlık, kelime kurallarından önce gelir: düzeltmeler kuralları geçersiz kılar. */
+    const habit = recallRoute(raw);
+    if (habit) {
+      return {
+        hub: habit.hub,
+        folder: habit.folder,
+        tag: folderTag(habit.hub, habit.folder),
+        status: habit.statuses ? habit.statuses[0] : '',
+        amount,
+        timeSlot,
+        habit
       };
     }
 
@@ -1923,7 +2071,7 @@
     }
 
     const links = findRelatedNotes(newItem);
-    const learnedTag = route.learnedMatch ? ` (${esc(route.learnedMatch)})` : '';
+    const learnedTag = route.learnedMatch ? ` (${esc(route.learnedMatch)})` : route.habit ? ` (alışkanlık: ${esc(route.habit.stems.slice(0, 3).join(', '))})` : '';
     const linkText = links.length > 0 ? ` · <span>${links.length} notla bağlandı</span>` : '';
     showWhisper(`↳ <span>${hubObj.name}</span> · ${folderObj.name}${learnedTag}${linkText}`);
   }
@@ -2135,6 +2283,24 @@
         `;
       }).join('');
     }
+
+    const sBtn = document.getElementById('suggestBtn');
+    sBtn.style.display = state.suggestions.length ? '' : 'none';
+    sBtn.textContent = `Claude önerileri (${state.suggestions.length})`;
+    const syns = brainList();
+    const total = Object.keys(state.synapses).length;
+    const lt = Object.values(state.synapses).filter(x => x.lt).length;
+    document.getElementById('drawerBrainList').innerHTML = syns.length ? `
+      <div style="font-size:10.5px; color:var(--muted); padding:0 4px 4px;">${total} bağ · ${lt} uzun süreli. Taşıdıkça güçlenir, kullanılmayınca zayıflar.</div>
+      ${syns.map(x => `
+        <div class="learned-chip">
+          <span><strong style="color:var(--accent);">${esc(x.s)}</strong> → ${esc(x.name)}${x.lt ? ' · <span title="Uzun süreli bellek">kalıcı</span>' : ''}</span>
+          <span style="display:flex; align-items:center; gap:6px;">
+            <span class="syn-bar"><i style="width:${Math.min(100, x.w / SYN.maxW * 100)}%"></i></span>
+            <button class="btn btn-xs" onclick="forgetSynapse('${esc(x.k).replace(/'/g, '&#39;')}')">✕</button>
+          </span>
+        </div>`).join('')}`
+      : `<div style="font-size:11px; color:var(--muted); padding:4px 4px;">Henüz alışkanlık yok. Bir kaydı Taşı ile doğru yere koyduğunda öğrenir.</div>`;
 
     document.getElementById('fontPicker').innerHTML = FONTS.map(f => `
       <button class="font-chip ${state.fontId === f.id ? 'active' : ''}" style="font-family:${f.css};" onclick="applyFont('${f.id}'); openDrawer();">
@@ -2491,7 +2657,7 @@
                   </div>
                   ${related.length > 0 ? `
                     <div id="rel-${it.id}" class="related-box">
-                      ${related.slice(0, 4).map(r => `<div>↳ [[${esc(r.title)}]]</div>`).join('')}
+                      ${related.slice(0, 4).map(r => `<div style="cursor:pointer;" onclick="openRelated(${it.id}, ${r.id})">↳ [[${esc(r.title)}]]</div>`).join('')}
                     </div>
                   ` : ''}
                   <div class="item-actions">
@@ -2585,6 +2751,7 @@
     if (!it) return;
     it.processed = !it.processed;
     it.processedAt = it.processed ? Date.now() : null;
+    if (it.processed) learnFromAccept(it);
     save();
     renderSingleHub(it.hub);
     if (document.getElementById('weekModal').classList.contains('open')) renderWeekly();
@@ -2647,6 +2814,7 @@
         <div class="week-stat"><b>${w.decisions.length}</b><span>Açık karar</span></div>
       </div>
       ${w.byHub.length ? `<div style="font-size:11.5px; color:var(--muted); margin-top:6px;">${w.byHub.map(x => `${esc(x.name)}: ${x.n}`).join(' · ')}</div>` : ''}
+      ${(() => { const ins = insights(); return ins.length ? `<div class="week-sec"><h4>Fark ettiklerim</h4>${ins.map(x => `<div class="week-row"><span class="t">${esc(x.text)}</span></div>`).join('')}<div style="font-size:10.5px; color:var(--muted); margin-top:4px;">Gözlemdir, neden-sonuç değil.</div></div>` : ''; })()}
       ${sec('İşlenmemiş ham kayıtlar', w.raw, i => row(i, `<button class="btn btn-xs" onclick="toggleProcessed(${i.id})">İşlendi</button>`))}
       ${sec('Tamamlananlar', w.done)}
       ${sec('Açık kararlar', w.decisions)}
@@ -2661,6 +2829,173 @@
         <button class="btn btn-accent" onclick="closeWeekly()">Tamam</button>
       </div>`;
   }
+  /* ==================== KALIPLAR: VERİDEN FARK EDİLENLER ====================
+     Son 4 haftanın kayıtlarına bakar. Yeterli veri ve belirgin fark yoksa susar.
+     Bunlar gözlemdir, neden-sonuç değildir; tavsiye üretmez. */
+  const WEEKDAY_NAMES = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+  const num = (n, d = 1) => Number(n).toLocaleString('tr-TR', { maximumFractionDigits: d });
+  function insights(now = Date.now()) {
+    const out = [];
+    const since = now - 28 * 864e5;
+    const inWin = ts => ts >= since && ts <= now;
+    const avg = a => a.reduce((t, x) => t + x, 0) / (a.length || 1);
+    const days = [];
+    for (let k = 0; k < 28; k++) days.push(localISO(new Date(now - k * 864e5)));
+
+    // 1. Haftanın günlerine göre harcama
+    const spend = state.items.filter(i => i.hub === 'finans' && i.folder === 'cashflow' && i.amount < 0 && inWin(i.id));
+    const spanDays = spend.length ? (now - Math.min(...spend.map(i => i.id))) / 864e5 : 0;
+    if (spend.length >= 8 && spanDays >= 14) {
+      const total = spend.reduce((t, i) => t - i.amount, 0);
+      const byWd = Array.from({ length: 7 }, () => ({ sum: 0, dates: new Set() }));
+      spend.forEach(i => { const d = new Date(i.id); byWd[d.getDay()].sum -= i.amount; byWd[d.getDay()].dates.add(localISO(d)); });
+      const covered = days.slice(0, Math.min(28, Math.ceil(spanDays) + 1));
+      const perDay = total / covered.length;
+      const wdCount = wd => covered.filter(iso => isoToDate(iso).getDay() === wd).length || 1;
+      const ranked = byWd.map((x, wd) => ({ wd, ratio: (x.sum / wdCount(wd)) / perDay, n: x.dates.size })).filter(x => x.n >= 2).sort((a, b) => b.ratio - a.ratio);
+      if (ranked[0] && ranked[0].ratio >= 1.5) out.push({ key: 'harcama-gun', text: `${WEEKDAY_NAMES[ranked[0].wd]} günleri harcaman, günlük ortalamanın ${num(ranked[0].ratio)} katı.` });
+    }
+
+    // 2. ve 3. Uyku ile odak, uyku ile ruh hali
+    const nights = state.sleepLog.filter(s => days.includes(s.date)).map(s => ({ date: s.date, min: sleepMinutes(s) }));
+    const split = (pairs, minDiff, fmt, label) => {
+      const short = pairs.filter(p => p.min < 420).map(p => p.v), long = pairs.filter(p => p.min >= 420).map(p => p.v);
+      if (pairs.length < 6 || short.length < 2 || long.length < 2) return;
+      const a = avg(short), b = avg(long);
+      if (Math.abs(a - b) < minDiff(a, b)) return;
+      out.push({ key: label, text: `7 saatten az uyuduğun günlerde ${fmt(a)}, diğer günlerde ${fmt(b)} (${short.length + long.length} gece).` });
+    };
+    split(nights.map(n => ({ ...n, v: focusMinutesOn(n.date) })), (a, b) => Math.max(10, 0.2 * Math.max(a, b)), x => `odak süren ortalama ${Math.round(x)} dk`, 'uyku-odak');
+    split(nights.filter(n => state.zReports[n.date]?.mood).map(n => ({ ...n, v: state.zReports[n.date].mood })), () => 0.5, x => `günün ortalama ${num(x)}/5`, 'uyku-ruh');
+
+    // 4. Odak saatleri
+    const sessions = state.items.filter(i => i.hub === 'odak' && i.folder === 'timer' && inWin(i.doneAt || i.id));
+    if (sessions.length >= 5) {
+      const parts = [['sabah (05–12)', 5, 12], ['öğleden sonra (12–17)', 12, 17], ['akşam (17–22)', 17, 22], ['gece (22–05)', 22, 29]];
+      const counts = parts.map(([name, a, b]) => ({ name, n: sessions.filter(i => { let h = new Date(i.doneAt || i.id).getHours(); if (h < 5) h += 24; return h >= a && h < b; }).length }));
+      const top = counts.sort((x, y) => y.n - x.n)[0];
+      if (top.n / sessions.length >= 0.5) out.push({ key: 'odak-saat', text: `Odak seanslarının %${Math.round(top.n / sessions.length * 100)} kadarı ${top.name} saatlerinde.` });
+    }
+
+    // 5. Dürtü freni sonuçları
+    const braked = state.items.filter(i => i.folder === 'brake' && i.brakeResult && inWin(i.doneAt || i.id));
+    if (braked.length >= 3) {
+      const skipped = braked.filter(i => i.brakeResult === 'vazgecti');
+      const saved = skipped.reduce((t, i) => t + Math.abs(i.amount || 0), 0);
+      out.push({ key: 'fren', text: `Frene takılan ${braked.length} alışverişin ${skipped.length} tanesinden vazgeçtin${saved ? ` (${fmtAmount(saved)} ₺)` : ''}.` });
+    }
+
+    // 6. Son iki haftada sıklaşan konu
+    const mid = now - 14 * 864e5;
+    const words = new Map();
+    state.items.filter(i => inWin(i.id)).forEach(i => {
+      const recent = i.id >= mid;
+      const seen = new Set();
+      `${i.title} ${i.note || ''}`.toLocaleLowerCase('tr-TR').replace(/[^a-zçğıöşü0-9\s]/g, ' ').split(/\s+/).forEach(w => {
+        const st = extractStems(w)[0];
+        if (!st || seen.has(st)) return;
+        seen.add(st);
+        const e = words.get(st) || { now: 0, before: 0, word: w };
+        e[recent ? 'now' : 'before']++;
+        words.set(st, e);
+      });
+    });
+    [...words.values()].filter(e => e.now >= 4 && e.now >= 2 * (e.before + 1)).sort((a, b) => b.now - a.now).slice(0, 2)
+      .forEach(e => out.push({ key: 'konu-' + e.word, text: `Son iki haftada sık geçiyor: "${e.word}" (${e.now} kayıt).` }));
+    return out;
+  }
+
+  /* ==================== HAFIZA ÇIKTISI VE CLAUDE ÖNERİLERİ ====================
+     Kasada Claude Code, 01-Ham/_beyin/Hafiza.md dosyasını okur, 02-Bilgi/Ben.md profilini günceller
+     ve kuralların yerleştiremediği kayıtlar için 02-Bilgi/_oneriler.json yazar. Bu dosya Memento'ya
+     "JSON Yükle" ile alınır; onaylanan her öneri bir düzeltme gibi öğrenilir. Sunucu gerekmez. */
+  function folderLabel(hub, folder) {
+    const h = HUBS.find(x => x.id === hub);
+    return `${h?.name || hub} · ${h?.folders.find(x => x.id === folder)?.name || folder}`;
+  }
+  function memoryMarkdown() {
+    const unsure = state.items.filter(i => !i.done && i.hub === 'talamus' && i.folder === 'inbox' && LEVEL_KEYS.indexOf(itemLevel(i)) <= 2);
+    const syns = brainList(30);
+    return `---\ntur: hafiza\ntarih: ${localISO()}\ngizlilik: S3\n---\n\n# Memento hafızası (${localISO()})\n` +
+      `\nBu dosyayı Memento her aktarımda yeniden yazar. Kasa kuralları: AGENTS.md, "Ben.md" ve "Belirsiz kayıtlar".\n` +
+      `\n## Öğretilenler (açık tanımlar)\n${state.learnedEntities.map(e => `- ${e.display} → ${folderLabel(e.hub, e.folder)}`).join('\n') || '- Yok'}\n` +
+      `\n## Alışkanlık bağları (en güçlü ${syns.length})\n${syns.map(x => `- ${x.s} → ${folderLabel(x.hub, x.folder)} · güç ${num(x.w)}${x.lt ? ' · kalıcı' : ''}`).join('\n') || '- Yok'}\n` +
+      `\n## Kalıplar (gözlem)\n${insights().map(x => `- ${x.text}`).join('\n') || '- Henüz yeterli veri yok'}\n` +
+      `\n## Belirsiz kayıtlar (${unsure.length})\nKurallar bunları yerleştiremedi. S3 ve üstü burada yok.\n${unsure.map(i => `- memento_id: ${i.id} · ${JSON.stringify(i.title)}`).join('\n') || '- Yok'}\n` +
+      `\n## Geçerli alan ve klasörler\n| alan | klasor | ad |\n|---|---|---|\n${HUBS.flatMap(h => h.folders.map(f => `| ${h.id} | ${f.id} | ${h.name} · ${f.name} |`)).join('\n')}\n`;
+  }
+  function resolveFolder(alan, klasor) {
+    const h = HUBS.find(x => x.id === alan || fold(x.name) === fold(String(alan || '')));
+    const f = h?.folders.find(x => x.id === klasor || fold(x.name) === fold(String(klasor || '')));
+    return h && f ? { hub: h.id, folder: f.id } : null;
+  }
+  function takeSuggestions(d) {
+    const out = [];
+    (Array.isArray(d.tasi) ? d.tasi : []).forEach(s => {
+      const it = state.items.find(i => i.id === Number(s.memento_id));
+      const to = resolveFolder(s.alan, s.klasor);
+      if (it && to && (it.hub !== to.hub || it.folder !== to.folder)) out.push({ kind: 'tasi', id: it.id, ...to, why: String(s.neden || '').slice(0, 200) });
+    });
+    (Array.isArray(d.ogren) ? d.ogren : []).forEach(s => {
+      const name = String(s.ad || '').trim().slice(0, 40);
+      const to = resolveFolder(s.alan, s.klasor);
+      if (name.length >= 2 && to && !state.learnedEntities.some(e => fold(e.key) === fold(name))) out.push({ kind: 'ogren', name, ...to, why: String(s.neden || '').slice(0, 200) });
+    });
+    const key = s => s.kind === 'tasi' ? `t${s.id}` : `o${fold(s.name)}`;
+    const have = new Set(state.suggestions.map(key));
+    state.suggestions.push(...out.filter(s => !have.has(key(s))));
+    save();
+    if (!state.suggestions.length) { showInfo('Dosyada uygulanacak yeni öneri yok.'); return; }
+    openSuggest();
+  }
+  function applySuggestion(k, take) {
+    const s = state.suggestions[k];
+    if (!s) return;
+    state.suggestions.splice(k, 1);
+    if (take && s.kind === 'tasi') {
+      const it = state.items.find(i => i.id === s.id);
+      if (it) {
+        const old = it.hub;
+        learnFromMove(it, `${it.hub}/${it.folder}`, `${s.hub}/${s.folder}`);
+        it.hub = s.hub; it.folder = s.folder;
+        if (!it.tag || it.tag === '#gelen') it.tag = folderTag(s.hub, s.folder);
+        renderSingleHub(old); renderSingleHub(s.hub);
+      }
+    } else if (take && s.kind === 'ogren') {
+      const st = HUBS.find(h => h.id === s.hub)?.folders.find(f => f.id === s.folder)?.statuses?.[0] || '';
+      upsertLearnedEntity(s.name, s.hub, s.folder, folderTag(s.hub, s.folder), st);
+      renderAll();
+    }
+    save();
+    if (state.suggestions.length) renderSuggest(); else { closeSuggest(); showInfo('Öneriler bitti.'); }
+  }
+  function applyAllSuggestions() { while (state.suggestions.length) applySuggestion(0, true); }
+  function openSuggest() { renderSuggest(); document.getElementById('suggestModal').classList.add('open'); }
+  function closeSuggest() { document.getElementById('suggestModal').classList.remove('open'); }
+  function renderSuggest() {
+    document.getElementById('suggestBody').innerHTML = `
+      <div class="card-head"><span>Claude önerileri</span><button class="btn btn-xs" onclick="closeSuggest()">✕</button></div>
+      <div style="font-size:11.5px; color:var(--muted);">Kasayı işlerken Claude'un önerdikleri. Uyguladığın her öneri, Taşı ile düzeltmiş gibi öğrenilir.</div>
+      ${state.suggestions.map((s, k) => {
+        const it = s.kind === 'tasi' ? state.items.find(i => i.id === s.id) : null;
+        const head = s.kind === 'tasi' ? `${esc(it?.title || '(silinmiş kayıt)')}` : `Öğren: <strong style="color:var(--accent);">${esc(s.name)}</strong>`;
+        const from = it ? `${esc(folderLabel(it.hub, it.folder))} → ` : '';
+        return `<div class="week-sec" style="margin-top:10px;">
+          <div class="week-row" style="flex-direction:column; align-items:flex-start; gap:3px;">
+            <span class="t">${head}</span>
+            <span style="font-size:11px; color:var(--muted);">${from}${esc(folderLabel(s.hub, s.folder))}${s.why ? ` · ${esc(s.why)}` : ''}</span>
+            <span style="display:flex; gap:6px; margin-top:3px;">
+              <button class="btn btn-xs btn-accent" onclick="applySuggestion(${k}, true)">Uygula</button>
+              <button class="btn btn-xs" onclick="applySuggestion(${k}, false)">Geç</button>
+            </span>
+          </div></div>`;
+      }).join('')}
+      <div class="row-flex" style="justify-content:flex-end; margin-top:12px;">
+        <button class="btn" onclick="closeSuggest()">Sonra</button>
+        <button class="btn btn-accent" onclick="applyAllSuggestions()">Hepsini uygula</button>
+      </div>`;
+  }
+
   function downloadWeekly() {
     const open = state.items.filter(i => itemLevel(i) !== 'S4');
     download(weeklyReview(open), 'text/markdown;charset=utf-8', `memento-haftalik-${localISO()}.md`);
@@ -2728,7 +3063,7 @@
     renderSingleHub(hubId);
   }
 
-  function toggleDone(id) { const it = state.items.find(i => i.id === id); if (it) { it.done = !it.done; it.doneAt = it.done ? Date.now() : null; save(); renderSingleHub(it.hub); } }
+  function toggleDone(id) { const it = state.items.find(i => i.id === id); if (it) { it.done = !it.done; it.doneAt = it.done ? Date.now() : null; if (it.done) learnFromAccept(it); save(); renderSingleHub(it.hub); } }
   function delItem(id) { const it = state.items.find(i => i.id === id); const h = it?.hub; state.items = state.items.filter(i => i.id !== id); if (it?.image || it?.hasImg) dropImage(id); save(); if (h) renderSingleHub(h); }
   function stepProg(id, d) { const it = state.items.find(i => i.id === id); if (it) { it.progress = Math.max(0, Math.min(100, (it.progress || 0) + d)); save(); renderSingleHub(it.hub); } }
   function cycleStatus(id) {
@@ -2818,6 +3153,7 @@
 
     if (it) {
       const oldHub = it.hub;
+      learnFromMove(it, `${it.hub}/${it.folder}`, `${targetHub}/${targetFolder}`);
       it.hub = targetHub;
       it.folder = targetFolder;
 
@@ -3529,9 +3865,11 @@
     const e = zEntry();
     e.closedAt = Date.now();
     e.md = zMarkdown(zDate);
+    const sleep = consolidate(Date.now(), true);
     save();
     closeZ();
-    showInfo('Gün kapatıldı. İyi geceler.');
+    const parts = [sleep.promoted && `${sleep.promoted} bağ uzun süreli belleğe geçti`, sleep.pruned && `${sleep.pruned} zayıf bağ unutuldu`].filter(Boolean);
+    showInfo(`Gün kapatıldı.${parts.length ? ' ' + parts.join(', ') + '.' : ''} İyi geceler.`);
   }
   function zMarkdown(iso) {
     const z = zData(iso);
@@ -3644,6 +3982,7 @@
       files.push({ name: `01-Ham/${safeName(h?.name || it.hub)}/${safeName(f?.name || it.folder)}/${noteName(it)}.md`, data: md });
     });
     files.push({ name: `01-Ham/_haftalik/${localISO()}.md`, data: weeklyReview(open) });
+    files.push({ name: '01-Ham/_beyin/Hafiza.md', data: memoryMarkdown() });
     Object.entries(state.zReports).forEach(([iso, z]) => {
       if (z.closedAt) files.push({ name: `01-Ham/_gunluk/${iso}.md`, data: iso === localISO() ? zMarkdown(iso) : (z.md || zMarkdown(iso)) });
     });
@@ -3663,6 +4002,7 @@
       sec('Beklenenler', w.waiting) +
       sec('Açık kararlar', w.decisions) +
       sec('Aktif projeler', w.projects) +
+      `\n## Kalıplar (gözlem, neden-sonuç değil)\n${insights().map(x => `- ${x.text}`).join('\n') || '- Henüz yeterli veri yok'}\n` +
       `\n## Gelecek hafta, en çok üç öncelik\n${plan || '- '}\n`;
   }
 
@@ -3735,6 +4075,7 @@
     r.onload = async ev => {
       let d = null;
       try { d = JSON.parse(ev.target.result); } catch {}
+      if (d && d.tur === 'memento-oneriler') { takeSuggestions(d); return; }
       if (!d || !Array.isArray(d.items)) { showError('Bu dosya geçerli bir Memento yedeği değil.'); return; }
       if (!confirm(`Yedekteki ${d.items.length} kayıt, şu anki ${state.items.length} kaydın yerine geçecek. Devam edilsin mi?`)) return;
       await imagesReady;
@@ -3853,7 +4194,7 @@
   renderAll();
   showDraft();
   const imagesReady = loadImages();
-  loadStateFromIdb().then(() => { takeSharedText(); backupReminder(); eveningNudge(); });
+  loadStateFromIdb().then(() => { if (consolidate()) save(); takeSharedText(); backupReminder(); eveningNudge(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) eveningNudge(); });
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
 </script>
