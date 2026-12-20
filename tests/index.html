@@ -273,6 +273,22 @@ function run(w) {
       { id: ${Date.now() - 60 * 864e5}, hub: 'talamus', folder: 'inbox', title: 'kamp hatırlanan', mem: { r: [${Date.now() - 864e5}, ${Date.now() - 2 * 864e5}], e: 0 } }] }`,
     () => w.searchItems('kamp')[0].title === 'kamp hatırlanan' || w.searchItems('kamp').map(i => i.title)));
 
+  // Kanıt biriktirme: sıralı kurallar yerine bütün ipuçları oy verir
+  [['Deniz ile kahve içtik', 'people'], ['annemle telefonda konuştum', 'people'], ['kahve aldım 120 TL', 'cashflow'], ['uygulama fikri: sesli günlük', 'ideas'],
+   ['Dune kitabını bitirdim', 'media'], ['elektrik faturası 900 TL', 'cashflow'], ['bugün kendimi çok yorgun hissettim', 'psych'], ['sunum hazırlamam lazım', 'projects'],
+   ['babamla maç izledik', 'people'], ['kargom yolda', 'waiting']].forEach(([t, want]) =>
+    check(`"${t}" → ${want}`, () => withState('{ items: [] }', () => w.classifyInput(t).folder === want || w.classifyInput(t).folder)));
+  check('Güven: rakipsiz kanıt emin, başa baş kanıt emin değil', () => withState('{ items: [] }', () => {
+    const a = w.classifyInput('squat ve plank yaptım'), b = w.classifyInput('kedi kulaklık');
+    return (!a.unsure && b.unsure) || [a.evidence.confidence, b.evidence.confidence];
+  }));
+  check('Uyku sinaptik dengesi: kısa süreli bağ küçülür, kalıcı bağ küçülmez', () => withState(`{ synapses: {
+      'a>talamus/ideas': { w: 2, n: 1, days: 1, last: ${Date.now()}, lt: false }, 'b>talamus/ideas': { w: 2, n: 5, days: 5, last: ${Date.now()}, lt: true } } }`, () => {
+    w.consolidate(Date.now(), true);
+    const s = w.eval('state.synapses');
+    return (Math.abs(s['a>talamus/ideas'].w - 1.7) < 1e-6 && s['b>talamus/ideas'].w === 2) || s;
+  }));
+
   check('weekKey pazartesiyi verir', () => w.weekKey(new Date(2026, 11, 27)) === '2026-12-21' || w.weekKey(new Date(2026, 11, 27)));
 }
 

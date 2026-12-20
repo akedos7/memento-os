@@ -102,6 +102,8 @@ Her kaydın bir anı izi var: açtıkça (aramadan ya da bağlantıdan) tazeleni
 
 Art arda aynı konuda yazarken (15 dakika içinde) kuralların yerleştiremediği kayıt da o bağlama gider. **Günü kapat** sonrasında kalıcılaşmış bir ad için "öğreneyim mi?" önerisi gelebilir; onaylamazsan bir daha sormaz.
 
+Yazarken kutunun altında kaydın nereye gideceği görünür ("tahmin", "emin değilim" ya da "henüz bilmiyorum"). Kaydettikten sonra çıkan **Değiştir** düğmesiyle tek dokunuşla doğru yere taşıyabilirsin; bu, Memento'nun en çok öğrendiği an.
+
 Hangi beyin ilkesini ne kadar kullandığımız [BEYIN.md](BEYIN.md) dosyasında.
 
 **Haftalık Gözden Geçirme** altında **Fark ettiklerim** bölümü son 4 haftanın kalıplarını yazar: hangi gün daha çok harcadığın, az uyuduğun günlerde odak ve ruh halinin nasıl değiştiği, odak saatlerin, frenden vazgeçtiklerin, sıklaşan konular. Veri azsa susar. Bunlar gözlemdir, neden-sonuç değil.
