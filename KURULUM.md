@@ -45,6 +45,41 @@ S4 şifreleme değildir: kayıt tarayıcıda, JSON yedeğinde ve takvim çıktı
 
 Her kayıt **Ham** başlar. Kasada kalıcı nota çevirdiğinde kaydın altındaki **Ham** düğmesine dokun, **İşlendi** olur. Obsidian çıktısında `islendi: true` yazar ve Claude Code o notu yeniden işlemez.
 
+## Para
+
+Yazdığın tutar artık varsayılan olarak **gider** sayılır: `kira 15.000 TL`, `market 450 TL`. Gelir için `maaş`, `prim`, `yattı`, `geldi`, `kazandım`, `iade` gibi bir sözcük ya da `+500 TL` yaz. Elle eklerken Gelir/Gider seçilir. Eski kayıtlarda yanlış gelir yazılanlar ilk açılışta bir kez düzeltilir.
+
+Gelir & Gider klasöründe bu ayın özeti, kategoriler ve istersen aylık bütçe görünür. Borç / Alacak klasörü açık borcu ve alacağı toplar.
+
+## Hatırlatmalar
+
+Uygulama telefona kendi alarmını kuramaz; hatırlatmalar **Takvim (.ics)** çıktısı üzerinden gelir. Çıktıyı telefonun takvimine aktarınca şunlar alarmlı girer: saatli planlar (15 dk önce), abonelik yenilemeleri (1 gün önce), evrak bitişleri (1 hafta önce), doğum günleri ve dürtü freni bitişleri. Abonelik, evrak ve insan kayıtlarının altına tarih yazabilirsin.
+
+## Odak sayacı
+
+Süre bitince ses, titreşim ve (izin verdiysen) bildirim gelir. Sayaç çalışırken ekran açık kalır; ekranı kilitlersen Android sayfayı uyutur ve uyarı gecikebilir. Kartın altında bugünkü ve haftalık odak süresi ile seri görünür.
+
+## Beden
+
+- **Spor:** yaptığın hareketleri işaretle, **Antrenmanı kaydet** de. Geçmiş, haftalık sıklık ve kişisel rekorlar tutulur.
+- **Beslenme:** plan öğünlerinden yediklerini işaretle, plan dışını ayrıca ekle. Her gün sıfırdan başlar, son 7 gün grafikte.
+- **Kilo:** her ölçüm tarihiyle saklanır, hedef çizgisiyle grafik çizilir.
+- **Uyku:** sabah yatış ve kalkış saatini, kaliteyi kaydet. 14 gecelik grafik, ortalama ve yatış düzeni görünür. **Döngü hesaplayıcı** 90 dakikalık döngülere göre kalkış ya da yatış saati önerir; saate dokununca alarmlı takvim kaydı iner. Tarayıcı uygulaması gece boyunca sesini dinleyemez, REM ölçemez ve kendi başına alarm çalamaz; bunun için Sleep as Android gibi bir uygulama gerekir.
+
+## Gün sonu (Z raporu)
+
+Menüden **Gün Sonu (Z Raporu)**: bugünün kayıtları, tamamlananlar, para, odak, uyku, spor, beslenme ve yarının planı. Günün nasıl geçtiğini 1–5 arası işaretle, kısa bir not yaz, **Günü kapat** de. Kapatılan günler Obsidian kasası çıktısında `01-Ham/_gunluk/` altına girer. Akşam 21'den sonra uygulamayı açınca bir kez sorar.
+
+## Arama, paylaş, ses
+
+- Her alanın üstündeki **⌕** ya da menüdeki **Ara** tüm kayıtlarda arar.
+- Android'de başka bir uygulamadan **Paylaş → MEMENTO** dersen metin yakalama ekranına taslak olarak gelir. (Paylaş menüsünde görünmesi için uygulamayı bir kez kaldırıp yeniden yüklemek gerekebilir.)
+- Yakalama ekranındaki **●** düğmesiyle sesle yazabilirsin (Chrome).
+
+## Yedek ve depolama
+
+Kayıtlar artık tarayıcının büyük veritabanına (IndexedDB) da yazılır; 5 MB'lık hızlı depolama dolsa da kayıt kaybolmaz. Yine de kayıtlar yalnızca bu tarayıcıda durur: 7 günden uzun süre yedek almazsan uygulama hatırlatır.
+
 ## Haftalık gözden geçirme
 
 Menüden **Haftalık Gözden Geçirme**: son 7 günün kayıtları, giriş-çıkış, tamamlananlar, açık kararlar, bekleyenler ve işlenmemiş ham kayıtlar. Altına gelecek haftanın en çok üç önceliğini yaz; özetle birlikte `.md` olarak inebilir ve Obsidian kasası çıktısına da girer.

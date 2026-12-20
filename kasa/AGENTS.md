@@ -6,7 +6,7 @@ Bu kasa Memento OS kayıtlarını kalıcı bilgiye çevirir. Türkçe yaz. Son k
 
 | Klasör | İçerik | Yetki |
 |---|---|---|
-| `01-Ham/` | Memento çıktısı, her aktarımda yenilenir | Yalnızca oku |
+| `01-Ham/` | Memento çıktısı, her aktarımda yenilenir (`_haftalik/`, `_gunluk/` dahil) | Yalnızca oku |
 | `02-Bilgi/` | Konu başına kalıcı not | Yaz |
 | `03-Kararlar/` | Karar günlüğü, `Sablonlar/Karar.md` ile | Yaz |
 | `04-Haftalik/` | Haftalık gözden geçirme, `Sablonlar/Haftalik.md` ile | Yaz |
@@ -25,6 +25,10 @@ Bu kasa Memento OS kayıtlarını kalıcı bilgiye çevirir. Türkçe yaz. Son k
 ## "Haftalık" denince
 
 `01-Ham/_haftalik/` içindeki en yeni özeti kullan, `04-Haftalik/` altına yaz. Gelecek hafta için en çok üç öncelik öner ve bunların öneri olduğunu belirt.
+
+## "Gün sonu" denince
+
+`01-Ham/_gunluk/` içindeki gün sonu (Z) raporlarını oku. Bunlar Memento'da "Günü kapat" denince oluşur: uyku, spor, beslenme, odak, para ve günün notu. Haftalık özet yazarken o haftanın gün sonu raporlarından uyku ve odak ortalamasını, ruh hali eğilimini kısaca ekle. Sağlık verisinden tavsiye çıkarma, yalnızca gözlemi yaz.
 
 ## Gizlilik
 

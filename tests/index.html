@@ -77,6 +77,60 @@ function run(w) {
     const d = w.weekData(items, now);
     return (d.recent.length === 2 && d.raw.length === 1 && d.income === 300 && d.expense === -100 && d.decisions.length === 1) || d;
   });
+  // Gelir / gider işareti
+  check('"kira 15.000 TL" gider', () => w.parseAmount('kira 15.000 TL') === -15000 || w.parseAmount('kira 15.000 TL'));
+  check('"market 450 TL" gider', () => w.parseAmount('market 450 TL') === -450 || w.parseAmount('market 450 TL'));
+  check('"maaş 40.000 TL yattı" gelir', () => w.parseAmount('maaş 40.000 TL yattı') === 40000 || w.parseAmount('maaş 40.000 TL yattı'));
+  check('"+500 TL" gelir', () => w.parseAmount('+500 TL') === 500 || w.parseAmount('+500 TL'));
+  check('Eski kayıtların işareti düzelir, elle girilen dokunulmaz', () => {
+    w.eval('window.__saved = state');
+    w.eval(`state = normalizeState({ schema: 7, items: [
+      { id: 1, hub: 'finans', folder: 'cashflow', title: 'market 450 TL', amount: 450 },
+      { id: 2, hub: 'finans', folder: 'cashflow', title: 'maaş 30.000 TL', amount: 30000 },
+      { id: 3, hub: 'finans', folder: 'cashflow', title: 'Elle girilen', amount: 200 }
+    ] }); migrate();`);
+    const a = w.eval('state.items.map(i => i.amount).join()');
+    w.eval('state = window.__saved');
+    return a === '-450,30000,200' || a;
+  });
+
+  // Uyku
+  check('Uyku süresi gece yarısını aşar: 23:30 → 07:00 = 450 dk', () => w.sleepMinutes({ bed: '23:30', wake: '07:00' }) === 450 || w.sleepMinutes({ bed: '23:30', wake: '07:00' }));
+  check('Döngü önerisi: 23:00 yatış → 6 döngü 08:14', () => {
+    const r = w.wakeSuggestions(new Date(2026, 11, 20, 23, 0));
+    const t = r[0].t;
+    return (r[0].n === 6 && t.getHours() === 8 && t.getMinutes() === 14) || r.map(x => x.t.toString());
+  });
+
+  // Tarihli kayıtlar
+  check('Aylık abonelik tarihi geçince sonraki aya kayar', () => {
+    const d = w.nextDue({ folder: 'tech', dueDate: '2020-01-15', period: 'ay' });
+    return (d >= new Date(new Date().setHours(0, 0, 0, 0)) && d.getDate() === 15) || String(d);
+  });
+  check('Evrak 10 gün kala "Yaklaşıyor"', () => {
+    const iso = w.localISO(w.plusDays(new Date(), 10));
+    return w.effStatus({ folder: 'docs', dueDate: iso, status: '' }) === 'Yaklaşıyor' || w.effStatus({ folder: 'docs', dueDate: iso });
+  });
+  check('Kategori: "elektrik faturası 900 TL" → Fatura', () => w.catOf({ title: 'elektrik faturası 900 TL', amount: -900 }) === 'Fatura' || w.catOf({ title: 'elektrik faturası 900 TL', amount: -900 }));
+
+  // Takvim alarmı
+  check('Takvim çıktısında saatli olaya 15 dk önce alarm', () => {
+    w.eval('window.__saved = state');
+    w.eval(`state = normalizeState({ items: [{ id: ${base}, hub: 'akis', folder: 'daily', title: 'yarın 14:30 dişçi', timeSlot: '' }] });`);
+    const t = w.buildICS().text;
+    w.eval('state = window.__saved');
+    return (t.includes('BEGIN:VALARM') && t.includes('TRIGGER:-PT15M')) || t;
+  });
+
+  // Arama
+  check('Arama Türkçe harf ve büyük harf duyarsız', () => {
+    w.eval('window.__saved = state');
+    w.eval(`state = normalizeState({ items: [{ id: 1, hub: 'talamus', folder: 'inbox', title: 'İstanbul gezisi' }, { id: 2, hub: 'talamus', folder: 'inbox', title: 'kitap' }] });`);
+    const n = w.searchItems('istanbul').length;
+    w.eval('state = window.__saved');
+    return n === 1 || n;
+  });
+
   check('weekKey pazartesiyi verir', () => w.weekKey(new Date(2026, 11, 27)) === '2026-12-21' || w.weekKey(new Date(2026, 11, 27)));
 }
 
