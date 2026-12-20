@@ -272,17 +272,31 @@
       pointer-events: none;
       transition: all 0.2s ease;
     }
+    .capture-actions {
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 44px;
+    }
+    .capture-actions .send-minimal {
+      position: absolute;
+      left: calc(50% + 34px);
+      top: 50%;
+      transform: translateY(-50%);
+    }
     .mic-btn {
       background: transparent;
       border: 1px solid var(--border);
       color: var(--muted);
-      width: 30px; height: 30px;
+      width: 44px; height: 44px;
       border-radius: 99px;
-      font-size: 11px;
+      font-size: 13px;
       cursor: pointer;
     }
+    .mic-btn:hover { border-color: var(--accent); color: var(--accent); }
     .mic-btn.rec { color: #cf6b6b; border-color: #cf6b6b; animation: micPulse 1.1s ease-in-out infinite; }
-    @keyframes micPulse { 50% { box-shadow: 0 0 0 6px rgba(207, 107, 107, 0.15); } }
+    @keyframes micPulse { 50% { box-shadow: 0 0 0 8px rgba(207, 107, 107, 0.15); } }
     .send-minimal.visible {
       opacity: 1;
       pointer-events: auto;
@@ -2168,8 +2182,8 @@
             ></textarea>
           </div>
           <div class="capture-sub" ontouchstart="event.stopPropagation()" onclick="event.stopPropagation()">
-            <div style="display:flex; gap:8px; align-items:center;">
-              ${SpeechRec ? `<button id="micBtn" class="mic-btn" onclick="toggleVoice(event)" aria-label="Sesle yaz" title="Sesle yaz">●</button>` : ''}
+            <div class="capture-actions">
+              ${SpeechRec ? `<button id="micBtn" class="mic-btn${voiceWanted ? ' rec' : ''}" onclick="toggleVoice(event)" aria-label="${voiceWanted ? 'Kaydı bitir' : 'Sesle yaz'}" title="${voiceWanted ? 'Kaydı bitir' : 'Sesle yaz'}">●</button>` : ''}
               <button id="sendMinimalBtn" class="send-minimal" onclick="submitCapture()">↵</button>
             </div>
             <div id="whisperStatus" class="whisper-status" style="opacity:${whisperHtml ? '1' : '0'};">${whisperHtml}</div>
@@ -3318,24 +3332,101 @@
   }
 
   /* ==================== SESLE YAZ ==================== */
+  /* Düğmeye basınca dinlemeye başlar, tekrar basana kadar durmaz: tarayıcı sessizlikte
+     kendisi kapatırsa yeniden başlatılır. Cihaz destekliyorsa ses cihazda işlenir. */
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const VOICE_LANG = 'tr-TR';
+  const VOICE_ERRORS = {
+    'not-allowed': 'Mikrofon izni verilmedi. Tarayıcı ayarlarından izin verebilirsin.',
+    'service-not-allowed': 'Bu tarayıcıda sesle yazma kapalı.',
+    'audio-capture': 'Mikrofon bulunamadı.',
+    'network': 'Sesle yazma için internet gerekiyor (bu cihazda çevrimdışı tanıma yok).',
+    'language-not-supported': 'Bu tarayıcı Türkçe ses tanımayı desteklemiyor.'
+  };
   let recognizer = null;
-  function toggleVoice(e) {
-    e?.stopPropagation();
+  let voiceWanted = false;
+  let voiceLocal = null; // null: bakılmadı, true: cihazda, false: tarayıcının sunucusunda
+  let voiceRestarts = 0;
+
+  function setMicState(on) {
     const btn = document.getElementById('micBtn');
-    if (recognizer) { recognizer.stop(); return; }
-    recognizer = new SpeechRec();
-    recognizer.lang = 'tr-TR';
-    recognizer.interimResults = false;
-    recognizer.maxAlternatives = 1;
-    recognizer.onresult = ev => {
-      const text = Array.from(ev.results).map(r => r[0].transcript).join(' ').trim();
-      if (text) { committedPrefix += text + ' '; updateCaptureUI(); showDraft(); }
+    if (!btn) return;
+    btn.classList.toggle('rec', on);
+    const label = on ? 'Kaydı bitir' : 'Sesle yaz';
+    btn.title = label;
+    btn.setAttribute('aria-label', label);
+  }
+
+  async function checkLocalVoice() {
+    if (voiceLocal !== null) return voiceLocal;
+    voiceLocal = false;
+    if (typeof SpeechRec.available !== 'function') return voiceLocal;
+    try {
+      const opts = { langs: [VOICE_LANG], processLocally: true };
+      const st = await SpeechRec.available(opts);
+      if (st === 'available') voiceLocal = true;
+      else if ((st === 'downloadable' || st === 'downloading') && typeof SpeechRec.install === 'function') {
+        // Paket arka planda iner; bu kayıt tarayıcının sunucusuyla yapılır, sonrakiler cihazda.
+        SpeechRec.install(opts).then(ok => { if (ok) voiceLocal = true; }).catch(() => {});
+        voiceLocal = null;
+        return false;
+      }
+    } catch {}
+    return voiceLocal;
+  }
+
+  function startRecognizer(local) {
+    const r = new SpeechRec();
+    r.lang = VOICE_LANG;
+    r.continuous = true;
+    r.interimResults = true;
+    r.maxAlternatives = 1;
+    if (local && 'processLocally' in r) r.processLocally = true;
+    r.onresult = ev => {
+      voiceRestarts = 0;
+      let finalText = '', interim = '';
+      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        const res = ev.results[i];
+        if (res.isFinal) finalText += res[0].transcript + ' ';
+        else interim += res[0].transcript;
+      }
+      finalText = finalText.replace(/\s+/g, ' ').trim();
+      if (finalText) { committedPrefix += finalText + ' '; updateCaptureUI(); }
+      const shown = (committedPrefix + interim).trim();
+      if (shown) showWhisper(`● Dinliyorum: <span>${esc(shown)}</span>`);
     };
-    recognizer.onerror = ev => { if (ev.error === 'not-allowed') showError('Mikrofon izni verilmedi.'); };
-    recognizer.onend = () => { recognizer = null; btn?.classList.remove('rec'); };
-    btn?.classList.add('rec');
-    try { recognizer.start(); } catch (err) { recognizer = null; btn?.classList.remove('rec'); }
+    r.onerror = ev => {
+      if (ev.error === 'no-speech' || ev.error === 'aborted') return; // onend yeniden başlatır
+      if (ev.error === 'service-not-allowed' && r.processLocally) { voiceLocal = false; return; }
+      voiceWanted = false;
+      const msg = VOICE_ERRORS[ev.error];
+      showError(msg || 'Sesle yazma durdu: ' + ev.error);
+    };
+    r.onend = () => {
+      if (recognizer !== r) return;
+      recognizer = null;
+      if (voiceWanted && voiceRestarts++ < 50) { startRecognizer(voiceLocal === true); return; }
+      voiceWanted = false;
+      setMicState(false);
+      showDraft();
+    };
+    recognizer = r;
+    try { r.start(); } catch (err) { recognizer = null; voiceWanted = false; setMicState(false); }
+  }
+
+  async function toggleVoice(e) {
+    e?.stopPropagation();
+    if (voiceWanted) {
+      voiceWanted = false;
+      if (recognizer) recognizer.stop(); else setMicState(false);
+      return;
+    }
+    voiceWanted = true;
+    voiceRestarts = 0;
+    setMicState(true);
+    showWhisper('● Dinliyorum… bitirmek için tekrar bas.');
+    const local = await checkLocalVoice();
+    if (voiceWanted) startRecognizer(local);
   }
 
   /* ==================== PAYLAŞ MENÜSÜNDEN GELEN ==================== */
