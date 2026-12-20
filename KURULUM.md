@@ -74,7 +74,12 @@ Menüden **Gün Sonu (Z Raporu)**: bugünün kayıtları, tamamlananlar, para, o
 
 - Her alanın üstündeki **⌕** ya da menüdeki **Ara** tüm kayıtlarda arar.
 - Android'de başka bir uygulamadan **Paylaş → MEMENTO** dersen metin yakalama ekranına taslak olarak gelir. (Paylaş menüsünde görünmesi için uygulamayı bir kez kaldırıp yeniden yüklemek gerekebilir.)
-- Yakalama ekranındaki **●** düğmesiyle sesle yazabilirsin (Chrome).
+- Yakalama ekranının altındaki **●** düğmesiyle sesle yazabilirsin (Chrome). Bir basış başlatır, sen bitirene kadar dinler. Konuşurken şu komutları cümlenin sonunda söyleyebilirsin:
+  - **"bunu sil"**: aynı cümlede söylediysen o cümleyi, tek başına söylediysen bir önceki cümleyi siler.
+  - **"hepsini sil"** / **"temizle"**: taslağı boşaltır.
+  - **"geri al"**: son silmeyi geri getirir.
+  - **"kaydet"** / **"gönder"**: taslağı kayıt olarak gönderir, dinlemeye devam eder.
+  - **"bitir"** / **"kaydı bitir"**: dinlemeyi durdurur.
 
 ## Yedek ve depolama
 
