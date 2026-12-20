@@ -1,24 +1,47 @@
-# MOMENTO OS v3.0 — PWA Kurulum Rehberi
+# MEMENTO OS — Kurulum ve Kullanım
 
-Bu paket **%100 sıfır sahte veriyle** (tertemiz) gelir ve hem **bilgisayarda** hem **telefonda** tam ekran **mobil uygulama (PWA)** olarak çalışır.
+Telefonda ve bilgisayarda çalışan, çevrimdışı açılabilen kişisel kayıt uygulaması (PWA). Hesap ve sunucu yok: kayıtların yalnızca kullandığın tarayıcıda durur, cihazlar arasında kendiliğinden eşitlenmez.
 
-## 1. En Kolay Yöntem (GitHub Pages veya Hetzner Üzerinden Telefona Uygulama Gibi Kurma)
-PWA'ların telefonda "Ana Ekrana Ekle / Uygulamayı Yükle" seçeneğini aktif etmesi için dosyaların `https://` (veya PC'de `localhost`) üzerinden açılması gerekir:
+## Kurulum
 
-1. **GitHub Pages (Ücretsiz & 2 Dakika):**
-   - GitHub'da `momento-os` adında gizli veya açık bir repo aç.
-   - Bu klasördeki 4 dosyayı (`index.html`, `manifest.json`, `sw.js`, `icon.svg`) içine yükle.
-   - `Settings -> Pages -> Branch: main -> Save` de. Sana `https://kullaniciadin.github.io/momento-os/` linkini verecek.
-2. **Hetzner Sunucunda:**
-   - Mevcut sunucunda herhangi bir static klasöre (Nginx / Caddy veya `python3 -m http.server`) atıp domain/alt alan adıyla aç.
-3. **Telefona Yükleme (Android Chrome):**
-   - Linki Chrome'da aç -> Sağ üst üç nokta (`⋮`) -> **"Uygulamayı yükle" (Install app)** veya **"Ana ekrana ekle"**.
-   - Ana ekranına kendi ikonuyla gerçek bir uygulama olarak yerleşir, tarayıcı çubuğu kaybolur ve internet kesilse bile tüm verilerin cihazında çalışır.
+1. `index.html`, `manifest.json`, `sw.js` ve `icon.png` dosyalarını repoya yükle.
+2. `Settings -> Pages -> Branch: main -> Save` ile yayınla. Hetzner'da Nginx ya da Caddy ile statik klasör olarak da sunabilirsin; `https://` şart.
+3. Android Chrome'da linki aç, `⋮` menüsünden **Uygulamayı yükle** de.
 
-## 2. İçindeki 6 Ana Merkez (Klasör Altında Klasör)
-1. **Talamus (Giriş & Nabız):** 3 saniyelik hızlı düşünce/olay yakalama, gün içi hatırlatıcı nabız saatleri (12:45 / 18:15 / 22:30) ve gün sonunda **GODMOD + Obsidian (`00-Giris-Kapisi/gunluk-akis`)** için tek tıkla `.md` / kopyalama çıktısı.
-2. **Odak & Karar Freni:** Derin çalışma sayacı (dikkat dağıtan düşünceleri bozmadan Talamus'a park etme), 60 sn Amigdala Soğutucu (dürtü/öfke freni) ve Düşük Enerji / Sistem Kurtarma modu.
-3. **Akış & Takvim:** Yapılacaklar/Yapılanlar listesi, "Bak, Yaptım!" fotoğraflı kanıt yükleme, 13:00 Enerji Matrisi, haftalık ve aylık görünüm.
-4. **Beden & Sağlık:** Antrenman (Set/Tekrar/Ağırlık + Dinlenme sayacı), Beslenme & Makro sayacı ve Kilo takibi.
-5. **Envanter & Tüketim:** Market/Kiler stoğu ("Evde Var / Alınacak"), Dolap & Kombin stüdyosu (Giyme başı maliyet) ve Elektronik İstek Listesi / Abonelikler.
-6. **Hafıza & İnsanlar:** Tamamlanan işler ve kanıt zaman tüneli, Kişi & Güven Radarı (`07-Hafiza-ve-Insanlar`) ve Değişmez İlkeler.
+## Güncelleme
+
+1. Önce menüden **JSON Yedek İndir**.
+2. Yeni dosyaları repoya yükle.
+3. Uygulamada **Uygulamayı Güncelle** de ya da ekranı aşağı çek.
+
+## 7 alan
+
+Talamus & Zihin, Odak & Fren, Akış & Takvim, Beden & Spor, Envanter & Alan, Finans & Sistem, Hafıza & İnsanlar.
+
+## Yazım
+
+- **Tutar:** `1.500 TL`, `12.500,50 TL`, `₺2.000`, `12,5 bin TL`
+- **Tarih:** `yarın 14:30`, `cuma`, `haftaya salı`, `25 Aralık`, `12.01.2027`, `her pazartesi 10:00`
+- **Öğretme:** `Karamel benim kedim`, `Boncuk kedim`, `Midas bir uygulama`, `Evo mikrofondur`. Öğretme cümlesi not olarak da kaydedilir. Yanlış öğrenileni menüden silebilirsin.
+
+## Gizlilik seviyesi
+
+Her kaydın altında yazar, dokununca değişir.
+
+| Seviye | Anlamı | Kendiliğinden verilen |
+|---|---|---|
+| S0 | Açık | |
+| S1 | Kişisel | Diğer her şey |
+| S2 | Hassas | Beden & Spor |
+| S3 | Çok hassas | Finans, insanlar, psikoloji, evrak |
+| S4 | Obsidian çıktısına girmez | İçinde şifre, parola ya da IBAN geçenler |
+
+S4 şifreleme değildir: kayıt tarayıcıda, JSON yedeğinde ve takvim çıktısında düz metin olarak durur. Şifrelerini buraya yazma.
+
+## Obsidian
+
+1. `kasa/` klasörünün içindekileri Obsidian kasana kopyala (bir kez).
+2. Menüden **Obsidian Kasası (.zip)** indir.
+3. Kasadaki eski `01-Ham` klasörünü sil, zip'tekini yerine koy.
+
+`01-Ham` her seferinde yeniden üretilir, içine elle yazma. Kalıcı notların `02-Bilgi`, `03-Kararlar` ve `04-Haftalik` içinde durur.
