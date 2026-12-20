@@ -1591,6 +1591,28 @@
     );
   }
 
+  /* ==================== ŞEMAYA HIZLI ÖĞRENME (Tse ve ark. 2007) ====================
+     Var olan bir şemaya uyan yeni bilgi tek seferde kalıcılaşır. "Leyla'nın veterineri Dr. Ayşe" yazınca,
+     Leyla bilinen bir şemaysa Dr. Ayşe de tek seferde öğrenilir, Leyla'nın klasörüne ve ilişkisiyle bağlanır.
+     Leyla bilinmiyorsa hiçbir şey öğrenilmez: şema yoksa hızlı öğrenme de yok. */
+  const UP = 'A-ZÇĞİÖŞÜ', LO = 'a-zçğıöşü';
+  const SCHEMA_RX = new RegExp(`(?:^|\\s)([${UP}][${LO}]+(?:\\s[${UP}][${LO}]+)?)'?(?:n[ıiuü]n|[ıiuü]n)\\s+([${LO}]{3,})\\s+((?:(?:Dr|Av|Prof|Doç)\\.?\\s+)?[${UP}][${LO}]+(?:\\s[${UP}][${LO}]+)?)`, 'u');
+  function assimilateSchema(raw) {
+    const m = raw.match(SCHEMA_RX);
+    if (!m) return null;
+    const [, ownerRaw, role, titled] = m;
+    const name = titled.replace(/^(?:Dr|Av|Prof|Doç)\.?\s+/, '');
+    const owner = state.learnedEntities.find(e => fold(e.key) === fold(ownerRaw)) ||
+      state.learnedEntities.find(e => fold(e.key) === fold(ownerRaw.replace(/[ıiuü]$/, '')));
+    const first = fold(name.split(' ')[0]);
+    if (!owner || fold(name) === fold(owner.key) || NOT_ENTITY.has(first) || DAYS.includes(first) || MONTHS.includes(first)) return null;
+    const res = upsertLearnedEntity(name, owner.hub, owner.folder, owner.tag, owner.status || '');
+    if (!res) return null;
+    res.rule.rel = { of: owner.display, role };
+    save();
+    return { ...res, schema: owner.display, role };
+  }
+
   function deleteLearnedEntity(idx) {
     state.learnedEntities.splice(idx, 1);
     save();
@@ -2206,7 +2228,7 @@
     el.value = '';
     updateCaptureUI();
 
-    const taught = detectAndLearnContext(fullText);
+    const taught = assimilateSchema(fullText) || detectAndLearnContext(fullText);
     const route = classifyInput(fullText);
     const hubObj = HUBS.find(h => h.id === route.hub);
     const folderObj = hubObj.folders.find(f => f.id === route.folder);
@@ -2237,7 +2259,8 @@
     if (!saved) return;
     if (taught) {
       const movedNote = taught.movedCount > 0 ? ` · <span>${taught.movedCount} önceki kayıt taşındı</span>` : '';
-      showWhisper(`↳ Kaydedildi ve öğrenildi: <span>${esc(taught.rule.display)}</span> → ${hubObj.name} · ${folderObj.name}${movedNote}`);
+      const rel = taught.schema ? ` (${esc(taught.schema)} şemasına: ${esc(taught.role)})` : '';
+      showWhisper(`↳ Kaydedildi ve öğrenildi: <span>${esc(taught.rule.display)}</span>${rel} → ${hubObj.name} · ${folderObj.name}${movedNote}`);
       return;
     }
 
@@ -2449,7 +2472,7 @@
         const f = h?.folders.find(x => x.id === le.folder);
         return `
           <div class="learned-chip">
-            <span><strong style="color:var(--accent);">${esc(le.display)}</strong> → ${esc(f?.name || '')}</span>
+            <span><strong style="color:var(--accent);">${esc(le.display)}</strong> → ${esc(f?.name || '')}${le.rel ? ` <span style="color:var(--muted);">· ${esc(le.rel.of)}: ${esc(le.rel.role)}</span>` : ''}</span>
             <button class="btn btn-xs" onclick="deleteLearnedEntity(${idx})">✕</button>
           </div>
         `;
@@ -3090,7 +3113,7 @@
     const syns = brainList(30);
     return `---\ntur: hafiza\ntarih: ${localISO()}\ngizlilik: S3\n---\n\n# Memento hafızası (${localISO()})\n` +
       `\nBu dosyayı Memento her aktarımda yeniden yazar. Kasa kuralları: AGENTS.md, "Ben.md" ve "Belirsiz kayıtlar".\n` +
-      `\n## Öğretilenler (açık tanımlar)\n${state.learnedEntities.map(e => `- ${e.display} → ${folderLabel(e.hub, e.folder)}`).join('\n') || '- Yok'}\n` +
+      `\n## Öğretilenler (açık tanımlar)\n${state.learnedEntities.map(e => `- ${e.display} → ${folderLabel(e.hub, e.folder)}${e.rel ? ` (${e.rel.of}: ${e.rel.role})` : ''}`).join('\n') || '- Yok'}\n` +
       `\n## Alışkanlık bağları (en güçlü ${syns.length})\n${syns.map(x => `- ${x.s} → ${folderLabel(x.hub, x.folder)} · güç ${num(x.w)}${x.lt ? ' · kalıcı' : ''}`).join('\n') || '- Yok'}\n` +
       `\n## Çağrışımlar (birlikte geçen kelimeler)\n${coocList(20).map(x => `- ${x.a} ↔ ${x.b} · güç ${num(x.w)}`).join('\n') || '- Yok'}\n` +
       `\n## Kalıplar (gözlem)\n${insights().map(x => `- ${x.text}`).join('\n') || '- Henüz yeterli veri yok'}\n` +

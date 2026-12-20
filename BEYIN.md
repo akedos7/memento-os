@@ -17,6 +17,7 @@ Düzeyler:
 | Uykuda pekiştirme ve budama | Uyku güçlü izleri pekiştirir, zayıfları budar | "Günü kapat": zayıf bağ silinir, 3 günde tekrarlanan kalıcı olur | Benzetme |
 | Sinaptik denge (Tononi ve Cirelli) | Uykuda bütün sinapslar orantılı küçülür | Uykuda kısa süreli bağlar %15 küçülür; kalıcılar korunur | Benzetme |
 | Yeniden pekiştirme | Hatırlanan anı bir süre değişime açıktır | Açıldıktan sonraki 10 dakikada yapılan düzeltme 1,3 kat güçlü öğrenilir | Benzetme |
+| Şemaya hızlı öğrenme (Tse ve ark. 2007) | Var olan şemaya uyan bilgi tek seferde kalıcılaşır | "Leyla'nın veterineri Dr. Ayşe": Leyla biliniyorsa Ayşe tek seferde öğrenilir, Leyla'nın yerine ve ilişkisiyle bağlanır; şema yoksa öğrenilmez | Benzetme |
 | Sistem pekiştirmesi (hipokampüs → korteks) | Tekrarlanan deneyim genel bilgiye dönüşür | Kalıcı ve güçlü bir ad, uykuda "öğreneyim mi?" önerisine dönüşür | Benzetme |
 | İki hafıza sistemi | Bildirimsel bilgi ve alışkanlık ayrı | "Öğretilenler" ve "Alışkanlık bağları" ayrı, bilgi önce gelir | Benzetme |
 | Anı izi ve erişilebilirlik (ACT-R) | Sık ve yakın hatırlanan daha kolay gelir | Her kayıt için A = ln(Σ t^-0,5); aramada sıralama | Model |
@@ -41,6 +42,5 @@ Düzeyler:
 
 ## Sırada
 
-1. **Şemaya hızlı öğrenme:** bilinen bir şemaya uyan yeni ad tek seferde öğrenilsin.
-2. **Hedef ve dikkat:** Ben.md'deki hedefler uygulamaya dönsün; hedefe değen kayıtlar daha güçlü kodlansın, haftalık kalıplar hedefe göre seçilsin.
-3. **Anlam:** isteğe bağlı olarak Claude ile anlamsal benzerlik (eşitleme sunucusu kurulunca).
+1. **Hedef ve dikkat:** Ben.md'deki hedefler uygulamaya dönsün; hedefe değen kayıtlar daha güçlü kodlansın, haftalık kalıplar hedefe göre seçilsin.
+2. **Anlam:** isteğe bağlı olarak Claude ile anlamsal benzerlik (eşitleme sunucusu kurulunca).

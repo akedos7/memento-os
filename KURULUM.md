@@ -104,6 +104,8 @@ Art arda aynı konuda yazarken (15 dakika içinde) kuralların yerleştiremediğ
 
 Yazarken kutunun altında kaydın nereye gideceği görünür ("tahmin", "emin değilim" ya da "henüz bilmiyorum"). Kaydettikten sonra çıkan **Değiştir** düğmesiyle tek dokunuşla doğru yere taşıyabilirsin; bu, Memento'nun en çok öğrendiği an.
 
+Bildiği bir şeye bağlanan yeni bilgiyi tek seferde öğrenir: Leyla'yı öğrettiysen "Leyla'nın veterineri Dr. Ayşe" yazman yeter; Ayşe, Leyla'nın klasörüne ve "veterineri" ilişkisiyle girer, Ayşe'nin geçtiği eski kayıtlar da taşınır. Leyla'yı bilmiyorsa bir şey öğrenmez.
+
 Aynı kayıtta birlikte geçen kelimeler birbirine bağlanır. Sonra bu kelimelerden biri tek başına geçse de diğerini akla getirir: "Leyla pupa ile oynadı" yazdıysan, "pupa kayboldu" Leyla'nın yerine gider ve altta "çağrışım: Leyla" yazar. Çok yerde geçen kelimeler az şey çağırır.
 
 Hangi beyin ilkesini ne kadar kullandığımız [BEYIN.md](BEYIN.md) dosyasında.
