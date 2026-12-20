@@ -4,7 +4,7 @@ Telefonda ve bilgisayarda çalışan, çevrimdışı açılabilen kişisel kayı
 
 ## Kurulum
 
-1. `index.html`, `manifest.json`, `sw.js`, `icon.png`, `bg-neural.jpg` ve `icons/` klasörünü repoya yükle.
+1. `index.html`, `manifest.json`, `sw.js`, `icon.png`, `bg-neural.jpg`, `icons/` ve `fonts/` klasörlerini repoya yükle. Yazı tipleri repoda durduğu için uygulama internetsiz de aynı görünür.
 2. `Settings -> Pages -> Branch: main -> Save` ile yayınla. Hetzner'da Nginx ya da Caddy ile statik klasör olarak da sunabilirsin; `https://` şart.
 3. Android Chrome'da linki aç, `⋮` menüsünden **Uygulamayı yükle** de.
 
@@ -41,6 +41,14 @@ Her kaydın altında yazar, dokununca değişir.
 
 S4 şifreleme değildir: kayıt tarayıcıda, JSON yedeğinde ve takvim çıktısında düz metin olarak durur. Şifrelerini buraya yazma.
 
+## Ham / İşlendi
+
+Her kayıt **Ham** başlar. Kasada kalıcı nota çevirdiğinde kaydın altındaki **Ham** düğmesine dokun, **İşlendi** olur. Obsidian çıktısında `islendi: true` yazar ve Claude Code o notu yeniden işlemez.
+
+## Haftalık gözden geçirme
+
+Menüden **Haftalık Gözden Geçirme**: son 7 günün kayıtları, giriş-çıkış, tamamlananlar, açık kararlar, bekleyenler ve işlenmemiş ham kayıtlar. Altına gelecek haftanın en çok üç önceliğini yaz; özetle birlikte `.md` olarak inebilir ve Obsidian kasası çıktısına da girer.
+
 ## Obsidian
 
 1. `kasa/` klasörünün içindekileri Obsidian kasana kopyala (bir kez).
@@ -48,3 +56,9 @@ S4 şifreleme değildir: kayıt tarayıcıda, JSON yedeğinde ve takvim çıktı
 3. Kasadaki eski `01-Ham` klasörünü sil, zip'tekini yerine koy.
 
 `01-Ham` her seferinde yeniden üretilir, içine elle yazma. Kalıcı notların `02-Bilgi`, `03-Kararlar` ve `04-Haftalik` içinde durur.
+
+Kasayı kontrol etmek için kasa kökünde `python3 kontrol.py` çalıştır. Hiçbir dosyayı değiştirmez; S4 sızıntısını, eksik `memento_id`'yi, kaynağından düşük gizlilik seviyesi alan bilgi notlarını ve kırık bağlantıları listeler.
+
+## Testler
+
+Repo klasöründe `python3 -m http.server 8000` çalıştır, tarayıcıda `http://localhost:8000/tests/` aç. Aynı testler GitHub'da her PR'da kendiliğinden çalışır.

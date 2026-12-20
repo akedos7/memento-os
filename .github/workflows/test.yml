@@ -1,0 +1,31 @@
+name: Testler
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tarayıcı testleri
+        run: |
+          python3 -m http.server 8000 >/dev/null 2>&1 &
+          sleep 1
+          google-chrome --headless=new --no-sandbox --disable-gpu --virtual-time-budget=8000 \
+            --dump-dom http://localhost:8000/tests/index.html > result.html
+          grep -oE '<li class="(ok|fail)">[^<]*' result.html | sed 's/<li class="[a-z]*">//'
+          grep -q '<title>PASS' result.html
+
+      - name: Kasa kontrol script'i
+        run: |
+          python3 -m py_compile kasa/kontrol.py
+          mkdir -p /tmp/kasa/01-Ham/Alan/Klasor /tmp/kasa/Sablonlar
+          printf -- '---\nmemento_id: 1734700000000\ngizlilik: S1\n---\n# Not\n' > "/tmp/kasa/01-Ham/Alan/Klasor/Not 1.md"
+          python3 kasa/kontrol.py /tmp/kasa

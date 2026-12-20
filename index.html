@@ -2,15 +2,13 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>MEMENTO</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <meta name="theme-color" content="#08090d" />
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=Nunito:wght@400;500;600;700&family=Outfit:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="fonts/fonts.css" rel="stylesheet">
   <style>
     :root {
       /* Logo paleti: gece mavisi zemin, indigo → mor vurgu, lavanta beyazı metin */
@@ -534,6 +532,11 @@
       width: 100%;
       min-width: 0;
     }
+    /* iPhone, 16px altındaki alanlara dokununca ekranı kendiliğinden büyütür.
+       Yakınlaştırma açık olduğu için orada alan yazısı 16px. */
+    @supports (-webkit-touch-callout: none) {
+      input, select, textarea.box-input { font-size: 16px; }
+    }
     input:focus, select:focus, textarea.box-input:focus {
       border-color: var(--accent);
     }
@@ -679,6 +682,43 @@
       padding: 16px;
     }
     .modal-bg.open { display: flex; }
+    .week-card { max-height: 88dvh; overflow-y: auto; }
+    .week-stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+      margin: 10px 0 4px;
+    }
+    .week-stat {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px;
+      text-align: center;
+    }
+    .week-stat b { display: block; font-size: 16px; font-weight: 600; color: var(--text); }
+    .week-stat span { font-size: 10.5px; color: var(--muted); }
+    .week-sec { margin-top: 12px; }
+    .week-sec h4 {
+      font-size: 10.5px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+    .week-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      padding: 5px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .week-row:last-child { border-bottom: none; }
+    .week-row .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .chip-raw { color: var(--muted); border-style: dashed; }
     .modal-card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -724,6 +764,7 @@
   </div>
   <div>
     <div class="drawer-section-lbl">Obsidian, Yedek & Sistem</div>
+    <button class="drawer-item" onclick="closeDrawer(); openWeekly();">Haftalık Gözden Geçirme</button>
     <button class="drawer-item" onclick="exportVaultZip(); closeDrawer();">Obsidian Kasası (.zip, not başına dosya)</button>
     <button class="drawer-item" onclick="exportObsidianVault(); closeDrawer();">Obsidian Tek Dosya (.md)</button>
     <button class="drawer-item" onclick="exportICS(); closeDrawer();">Takvim (.ics) Dışa Aktar</button>
@@ -733,6 +774,11 @@
     <input type="file" id="jsonFile" accept=".json" style="display:none" onchange="importJSON(event)" />
   </div>
 </aside>
+
+<!-- WEEKLY REVIEW MODAL -->
+<div class="modal-bg" id="weekModal" onclick="if (event.target === this) closeWeekly()">
+  <div class="modal-card week-card" id="weekBody"></div>
+</div>
 
 <!-- ROUTE MODAL -->
 <div class="modal-bg" id="routeModal">
@@ -918,6 +964,26 @@
   let focusOn = false;
   let focusTopic = 'Derin Odak';
   let restSec = 0;
+  /* Sayaçlar bitiş anına göre hesaplanır: telefon kilitlenince ya da uygulama
+     arka plana geçince setInterval yavaşlasa da süre kaymaz. */
+  let focusEnd = 0;
+  let restEnd = 0;
+  const TIMER_KEY = 'memento_os_timer';
+  function saveTimer() {
+    try {
+      localStorage.setItem(TIMER_KEY, JSON.stringify({ focusOn, focusEnd, focusSec, focusInit, focusTopic, restEnd }));
+    } catch {}
+  }
+  try {
+    const t = JSON.parse(localStorage.getItem(TIMER_KEY) || 'null');
+    if (t) {
+      focusInit = t.focusInit || focusInit;
+      focusTopic = t.focusTopic || focusTopic;
+      focusSec = Number.isFinite(t.focusSec) ? t.focusSec : focusInit;
+      if (t.focusOn && t.focusEnd) { focusOn = true; focusEnd = t.focusEnd; }
+      if (t.restEnd && t.restEnd > Date.now()) restEnd = t.restEnd;
+    }
+  } catch {}
 
   const NO_AUTOFILL = `autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other" readonly ontouchstart="this.removeAttribute('readonly')" onmousedown="this.removeAttribute('readonly')" onfocus="this.removeAttribute('readonly')"`;
 
@@ -967,13 +1033,16 @@
     window.visualViewport.addEventListener('resize', syncCaptureHeight);
   }
 
-  setInterval(() => {
+  function tickTimers() {
     let changed = false;
-    if (focusOn && focusSec > 0) {
-      focusSec--;
-      changed = true;
+    const now = Date.now();
+    if (focusOn) {
+      const left = Math.max(0, Math.ceil((focusEnd - now) / 1000));
+      if (left !== focusSec) { focusSec = left; changed = true; }
       if (focusSec === 0) {
         focusOn = false;
+        focusEnd = 0;
+        saveTimer();
         state.items.unshift({
           id: Date.now(),
           hub: 'odak',
@@ -985,17 +1054,18 @@
         save();
       }
     }
-    if (restSec > 0) {
-      restSec--;
-      changed = true;
-    }
+    const restLeft = restEnd ? Math.max(0, Math.ceil((restEnd - now) / 1000)) : 0;
+    if (restLeft !== restSec) { restSec = restLeft; changed = true; }
+    if (!restSec && restEnd) { restEnd = 0; saveTimer(); }
     if (changed) {
       const fEl = document.getElementById('clockVal');
       if (fEl) fEl.textContent = fmtClock(focusSec);
       const rEl = document.getElementById('restVal');
       if (rEl) rEl.textContent = restSec > 0 ? `${restSec}s` : 'Hazır';
     }
-  }, 1000);
+  }
+  setInterval(tickTimers, 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) tickTimers(); });
 
   function fmtClock(s) {
     return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
@@ -1940,7 +2010,7 @@
               <button class="btn btn-xs" onclick="setFocus(90)">90d</button>
             </div>
           </div>
-          <input type="text" ${NO_AUTOFILL} value="${esc(focusTopic)}" onchange="focusTopic=this.value" placeholder="Konu..." />
+          <input type="text" ${NO_AUTOFILL} value="${esc(focusTopic)}" onchange="focusTopic=this.value; saveTimer()" placeholder="Konu..." />
           <div class="clock-box" id="clockVal">${fmtClock(focusSec)}</div>
           <div style="display:flex; gap:8px; justify-content:center;">
             <button class="btn btn-accent" onclick="toggleFocus()">${focusOn ? 'Duraklat' : 'Başlat'}</button>
@@ -2177,6 +2247,7 @@
                     ${brakeChip}
                     ${it.tag ? `<span class="chip chip-gold" onclick="tagFilter=this.textContent;renderSingleHub('${hub.id}');">${esc(it.tag)}</span>` : ''}
                     ${related.length > 0 ? `<span class="chip chip-gold" onclick="toggleRelated(${it.id})">↔ ${related.length} bağlantı</span>` : ''}
+                    <button class="chip ${it.processed ? 'chip-ok' : 'chip-raw'}" style="background:transparent; cursor:pointer;" onclick="toggleProcessed(${it.id})" title="Ham: henüz kasada işlenmedi">${it.processed ? '✓ İşlendi' : 'Ham'}</button>
                     <button class="chip" style="background:transparent; cursor:pointer;" onclick="cycleLevel(${it.id})" title="Gizlilik: ${LEVELS[itemLevel(it)]}">${itemLevel(it)} · ${LEVELS[itemLevel(it)]}</button>
                     <span class="chip">${esc(it.createdAt)}</span>
                   </div>
@@ -2268,6 +2339,95 @@
     save(); renderSingleHub(it.hub);
   }
 
+  /* ==================== HAM / İŞLENDİ ==================== */
+  /* MemoryOS'taki ham kaynak / işlenmiş bilgi ayrımı: kayıt Memento'da ham doğar,
+     kasada kalıcı bilgiye çevrilince "işlendi" olarak işaretlenir. */
+  function toggleProcessed(id) {
+    const it = state.items.find(i => i.id === id);
+    if (!it) return;
+    it.processed = !it.processed;
+    it.processedAt = it.processed ? Date.now() : null;
+    save();
+    renderSingleHub(it.hub);
+    if (document.getElementById('weekModal').classList.contains('open')) renderWeekly();
+  }
+
+  /* ==================== HAFTALIK GÖZDEN GEÇİRME ==================== */
+  function weekData(items, now = Date.now()) {
+    const since = now - 7 * 864e5;
+    const recent = items.filter(i => i.id >= since);
+    const sum = fn => recent.filter(i => i.amount !== null && i.amount !== undefined && fn(i.amount)).reduce((t, i) => t + i.amount, 0);
+    const byHub = HUBS.map(h => ({ name: h.name, n: recent.filter(i => i.hub === h.id).length })).filter(x => x.n);
+    return {
+      since,
+      recent,
+      byHub,
+      income: sum(a => a > 0),
+      expense: sum(a => a < 0),
+      done: items.filter(i => i.done && i.doneAt >= since),
+      inbox: items.filter(i => !i.done && i.hub === 'talamus' && i.folder === 'inbox'),
+      waiting: items.filter(i => !i.done && i.folder === 'waiting'),
+      decisions: items.filter(i => !i.done && i.folder === 'decision'),
+      projects: items.filter(i => !i.done && i.hub === 'odak' && i.folder === 'projects'),
+      raw: recent.filter(i => !i.processed)
+    };
+  }
+  function weekKey(d = new Date()) {
+    const m = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
+    return localISO(m);
+  }
+  function openWeekly() {
+    renderWeekly();
+    document.getElementById('weekModal').classList.add('open');
+  }
+  function closeWeekly() { document.getElementById('weekModal').classList.remove('open'); }
+  function setWeekPlan(text) {
+    state.weekPlan = { week: weekKey(), text: String(text).slice(0, 600) };
+    save();
+  }
+  function renderWeekly() {
+    const w = weekData(state.items);
+    const plan = state.weekPlan?.week === weekKey() ? state.weekPlan.text : '';
+    const row = (i, extra = '') => `<div class="week-row"><span class="t">${esc(i.title)}</span>${extra}</div>`;
+    const sec = (title, list, mk = i => row(i)) => `
+      <div class="week-sec">
+        <h4>${title} (${list.length})</h4>
+        ${list.length ? list.slice(0, 6).map(mk).join('') + (list.length > 6 ? `<div class="week-row" style="color:var(--muted);">+${list.length - 6} kayıt daha</div>` : '') : '<div class="week-row" style="color:var(--muted);">Yok</div>'}
+      </div>`;
+    document.getElementById('weekBody').innerHTML = `
+      <div class="card-head">
+        <span>Haftalık Gözden Geçirme</span>
+        <button class="btn btn-xs" onclick="closeWeekly()">✕</button>
+      </div>
+      <div style="font-size:11.5px; color:var(--muted);">${new Date(w.since).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })} – ${new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
+      <div class="week-stats">
+        <div class="week-stat"><b>${w.recent.length}</b><span>Yeni kayıt</span></div>
+        <div class="week-stat"><b>${w.done.length}</b><span>Tamamlanan</span></div>
+        <div class="week-stat"><b>${w.raw.length}</b><span>Ham</span></div>
+        <div class="week-stat"><b style="color:#68b884;">${fmtAmount(w.income)}</b><span>Giriş ₺</span></div>
+        <div class="week-stat"><b style="color:#cf6b6b;">${fmtAmount(w.expense)}</b><span>Çıkış ₺</span></div>
+        <div class="week-stat"><b>${w.decisions.length}</b><span>Açık karar</span></div>
+      </div>
+      ${w.byHub.length ? `<div style="font-size:11.5px; color:var(--muted); margin-top:6px;">${w.byHub.map(x => `${esc(x.name)}: ${x.n}`).join(' · ')}</div>` : ''}
+      ${sec('İşlenmemiş ham kayıtlar', w.raw, i => row(i, `<button class="btn btn-xs" onclick="toggleProcessed(${i.id})">İşlendi</button>`))}
+      ${sec('Tamamlananlar', w.done)}
+      ${sec('Açık kararlar', w.decisions)}
+      ${sec('Beklenenler', w.waiting)}
+      ${sec('Yerine konmamış notlar', w.inbox)}
+      <div class="week-sec">
+        <h4>Gelecek hafta, en çok üç öncelik</h4>
+        <textarea class="box-input" rows="3" ${NO_AUTOFILL} placeholder="1.&#10;2.&#10;3." oninput="setWeekPlan(this.value)">${esc(plan)}</textarea>
+      </div>
+      <div class="row-flex" style="justify-content:flex-end; margin-top:12px;">
+        <button class="btn" onclick="downloadWeekly()">Özeti .md indir</button>
+        <button class="btn btn-accent" onclick="closeWeekly()">Tamam</button>
+      </div>`;
+  }
+  function downloadWeekly() {
+    const open = state.items.filter(i => itemLevel(i) !== 'S4');
+    download(weeklyReview(open), 'text/markdown;charset=utf-8', `memento-haftalik-${localISO()}.md`);
+  }
+
   /* ==================== CRUD & HELPERS ==================== */
   function compressImg(file) {
     return new Promise(res => {
@@ -2338,10 +2498,19 @@
     save(); renderSingleHub(it.hub);
   }
 
-  function setFocus(m) { focusOn = false; focusInit = m * 60; focusSec = m * 60; renderSingleHub('odak'); }
-  function toggleFocus() { focusOn = !focusOn; renderSingleHub('odak'); }
-  function resetFocus() { focusOn = false; focusSec = focusInit; renderSingleHub('odak'); }
-  function startRest(s) { restSec = s; renderSingleHub('beden'); }
+  function setFocus(m) { focusOn = false; focusEnd = 0; focusInit = m * 60; focusSec = m * 60; saveTimer(); renderSingleHub('odak'); }
+  function toggleFocus() {
+    if (focusOn) {
+      focusSec = Math.max(0, Math.ceil((focusEnd - Date.now()) / 1000));
+      focusOn = false; focusEnd = 0;
+    } else if (focusSec > 0) {
+      focusOn = true; focusEnd = Date.now() + focusSec * 1000;
+    }
+    saveTimer();
+    renderSingleHub('odak');
+  }
+  function resetFocus() { focusOn = false; focusEnd = 0; focusSec = focusInit; saveTimer(); renderSingleHub('odak'); }
+  function startRest(s) { restSec = s; restEnd = Date.now() + s * 1000; saveTimer(); renderSingleHub('beden'); }
 
   function addWorkout() { state.workouts.push({ id: Date.now(), day: 'Gün', move: 'Hareket', sets: '3x12', weight: '-', done: false }); save(); renderSingleHub('beden'); }
   function editWorkout(i, k, v) { state.workouts[i][k] = v; save(); }
@@ -2491,7 +2660,8 @@
         `klasor: ${JSON.stringify(f?.name || it.folder)}`,
         `tarih: ${localISO(new Date(it.id))}`,
         `gizlilik: ${itemLevel(it)}`,
-        `tamamlandi: ${!!it.done}`
+        `tamamlandi: ${!!it.done}`,
+        `islendi: ${!!it.processed}`
       ];
       if (it.doneAt) y.push(`tamamlanma: ${localISO(new Date(it.doneAt))}`);
       if (it.status) y.push(`durum: ${JSON.stringify(it.status)}`);
@@ -2516,17 +2686,19 @@
   }
 
   function weeklyReview(items) {
-    const since = Date.now() - 7 * 864e5;
-    const recent = items.filter(i => i.id >= since);
-    const sum = fn => recent.filter(i => i.amount !== null && fn(i.amount)).reduce((s, i) => s + i.amount, 0);
+    const w = weekData(items);
     const sec = (title, list) => `\n## ${title} (${list.length})\n${list.map(i => `- ${noteLink(i)}`).join('\n') || '- Yok'}\n`;
+    const plan = state.weekPlan?.week === weekKey() ? state.weekPlan.text.trim() : '';
     return `---\ntur: haftalik-ozet\ntarih: ${localISO()}\ngizlilik: S3\n---\n\n# Son 7 gün (${localISO()})\n` +
-      `\n- Yeni kayıt: ${recent.length}\n- Giriş: ${fmtAmount(sum(a => a > 0))} ₺\n- Çıkış: ${fmtAmount(sum(a => a < 0))} ₺\n` +
-      sec('Tamamlananlar', items.filter(i => i.done && i.doneAt >= since)) +
-      sec('Yerine konmamış notlar', items.filter(i => !i.done && i.hub === 'talamus' && i.folder === 'inbox')) +
-      sec('Beklenenler', items.filter(i => !i.done && i.folder === 'waiting')) +
-      sec('Açık kararlar', items.filter(i => !i.done && i.folder === 'decision')) +
-      sec('Aktif projeler', items.filter(i => !i.done && i.hub === 'odak' && i.folder === 'projects'));
+      `\n- Yeni kayıt: ${w.recent.length}\n- Giriş: ${fmtAmount(w.income)} ₺\n- Çıkış: ${fmtAmount(w.expense)} ₺\n` +
+      (w.byHub.length ? `- Alanlar: ${w.byHub.map(x => `${x.name} ${x.n}`).join(', ')}\n` : '') +
+      sec('Tamamlananlar', w.done) +
+      sec('İşlenmemiş ham kayıtlar', w.raw) +
+      sec('Yerine konmamış notlar', w.inbox) +
+      sec('Beklenenler', w.waiting) +
+      sec('Açık kararlar', w.decisions) +
+      sec('Aktif projeler', w.projects) +
+      `\n## Gelecek hafta, en çok üç öncelik\n${plan || '- '}\n`;
   }
 
   async function exportVaultZip() {

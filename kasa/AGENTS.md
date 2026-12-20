@@ -16,11 +16,11 @@ Bu kasa Memento OS kayıtlarını kalıcı bilgiye çevirir. Türkçe yaz. Son k
 
 ## "Kasayı işle" denince
 
-1. `02-Bilgi/_islenen.md` dosyasındaki `memento_id` listesini oku; listede olanları atla.
+1. `02-Bilgi/_islenen.md` dosyasındaki `memento_id` listesini oku; listede olanları atla. `islendi: true` olan ham notları da atla: kullanıcı onları uygulamada işlenmiş saydı.
 2. Yeni ham notları konuya göre grupla. Uygun bilgi notu varsa onu güncelle, yoksa ve en az iki ham not aynı konudaysa yenisini aç.
 3. Her bilginin yanına kaynak ham notun `memento_id` değerini yaz. Ham notun dosya yolu değişebilir, `memento_id` değişmez.
 4. `Karar Matrisi` klasöründen gelenler için karar kaydı aç. Seçenekleri ve sonucu uydurma, bilinmeyeni boş bırak.
-5. İşlenen `memento_id` değerlerini listeye ekle ve neyi değiştirdiğini kısaca bildir.
+5. İşlenen `memento_id` değerlerini listeye ekle ve neyi değiştirdiğini kısaca bildir. Kullanıcıya, bunları Memento'da "İşlendi" olarak işaretleyebileceğini hatırlat.
 
 ## "Haftalık" denince
 
@@ -36,6 +36,10 @@ Bu kasa Memento OS kayıtlarını kalıcı bilgiye çevirir. Türkçe yaz. Son k
 - **S4:** kasada olmamalı. Görürsen dur ve haber ver.
 
 Bir notun seviyesini düşürme. Bilgi notu, kaynaklarının en yüksek seviyesini alır.
+
+## Kontrol
+
+İşlemden önce ve sonra `python3 kontrol.py` çalıştır (kasa kökünde). Hata verirse düzelt ya da kullanıcıya bildir.
 
 ## Yapma
 
