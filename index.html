@@ -1001,7 +1001,7 @@
     ['items', 'learnedEntities', 'workouts', 'meals'].forEach(k => { if (!Array.isArray(out[k])) out[k] = base[k]; });
     out.bio = { ...base.bio, ...(out.bio || {}) };
     out.outfit = { ...base.outfit, ...(out.outfit || {}) };
-    ['workoutLog', 'weightLog', 'sleepLog', 'suggestions'].forEach(k => { if (!Array.isArray(out[k])) out[k] = []; });
+    ['workoutLog', 'weightLog', 'sleepLog', 'suggestions', 'declinedNames'].forEach(k => { if (!Array.isArray(out[k])) out[k] = []; });
     ['dayLog', 'zReports', 'synapses', 'assoc'].forEach(k => { if (!out[k] || typeof out[k] !== 'object' || Array.isArray(out[k])) out[k] = {}; });
     out.meals.forEach((m, k) => { if (!m.id) m.id = k + 1; });
     if (!out.fontId) out.fontId = 'jakarta';
@@ -1689,15 +1689,25 @@
   /* Düzeltme: kullanıcı kaydı başka klasöre taşıdı. */
   function learnFromMove(item, from, to) {
     if (from === to) return;
-    learnRoute(item, to, SYN.correct);
-    learnRoute(item, from, -SYN.depress);
+    /* Şaşırma: beyin yanlış yere ne kadar eminse düzeltme o kadar güçlü iz bırakır. Duygusal kayıt da daha güçlü öğrenilir. */
+    const gain = (1 + 0.5 * predictConfidence(item, from)) * (1 + 0.5 * (item.mem?.e || 0));
+    learnRoute(item, to, SYN.correct * gain);
+    learnRoute(item, from, -SYN.depress * gain);
     item.learned = true;
   }
   /* Onay: kayıt taşınmadan tamamlandı ya da işlendi. Kayıt başına bir kez. */
   function learnFromAccept(item) {
     if (item.learned || (item.hub === 'talamus' && item.folder === 'inbox')) return;
-    learnRoute(item, `${item.hub}/${item.folder}`, SYN.accept);
+    /* Rescorla-Wagner: zaten beklenen sonuç az şey öğretir, beklenmeyen onay çok. */
+    const to = `${item.hub}/${item.folder}`;
+    learnRoute(item, to, SYN.accept * (1 - predictConfidence(item, to)) + 0.05);
     item.learned = true;
+  }
+  /* Kaydın kelimelerinin bir klasöre olan toplam bağı, 0–1 arası güven olarak. */
+  function predictConfidence(item, to, now = Date.now()) {
+    const stems = brainStems(`${item.title} ${item.note || ''}`);
+    const score = stems.reduce((t, s) => t + (state.synapses[`${s}>${to}`] ? synStrength(state.synapses[`${s}>${to}`], now) : 0), 0);
+    return Math.min(1, score / (SYN.recall * 2));
   }
   /* Hatırlama: kelimelerin klasörlere oyu. En güçlü klasör hem eşiği geçmeli hem ikinciden belirgin önde olmalı. */
   function recallRoute(raw) {
@@ -1739,7 +1749,8 @@
       }
     });
     state.brainSleptAt = now;
-    return { pruned, promoted };
+    const proposed = proposeSchemas(now);
+    return { pruned, promoted, proposed };
   }
   /* İlişkilendirme: bir notun bağlantısından diğerine geçmek iki notu birbirine bağlar. */
   function coActivate(a, b) {
@@ -1758,6 +1769,118 @@
     }).filter(x => x.w >= 0.15).sort((a, b) => b.w - a.w).slice(0, limit);
   }
   function forgetSynapse(k) { delete state.synapses[k]; save(); openDrawer(); }
+
+  /* ==================== BEYİN 2: ANI İZİ, ÇALIŞMA BELLEĞİ, DUYGU, ŞEMA ==================== */
+
+  /* Duygusal önem (amigdala benzetmesi): duygu kelimeleri, ünlem, büyük harf ve o günün uç ruh hali
+     kaydı daha güçlü kodlar. 0–1 arası. */
+  const EMOTION_WORDS = ['seviyorum', 'sevdim', 'aşık', 'nefret', 'korktum', 'korku', 'mutlu', 'mutluyum', 'üzgün', 'üzüldüm', 'ağladım', 'harika', 'muhteşem',
+    'berbat', 'rezil', 'öfke', 'sinir', 'sinirlendim', 'kızdım', 'kaygı', 'endişe', 'panik', 'heyecan', 'heyecanlı', 'gurur', 'utandım', 'pişman', 'özledim',
+    'yalnız', 'kırıldım', 'şok', 'inanamıyorum', 'rahatladım', 'minnettar', 'yoruldum', 'tükendim', 'kavga', 'ayrıldık', 'kaybettim', 'kazandım', 'başardım'];
+  function salience(text, mood = 0) {
+    let e = 0;
+    const hits = EMOTION_WORDS.filter(w => hasTerm(text, w)).length;
+    e += Math.min(0.6, hits * 0.3);
+    if (/!{1,}/.test(text)) e += 0.15;
+    if (/\b[A-ZÇĞİÖŞÜ]{4,}\b/.test(text)) e += 0.15;
+    if (mood === 1 || mood === 5) e += 0.2;
+    return Math.min(1, Math.round(e * 100) / 100);
+  }
+
+  /* Anı izi (ACT-R taban aktivasyonu): her hatırlama bir iz bırakır, izler zamanla söner.
+     A = ln(Σ t^-0,5) + duygu. Sık ve yakın zamanda hatırlanan anı daha erişilebilir. */
+  function memOf(it) { if (!it.mem) it.mem = { r: [], e: 0 }; return it.mem; }
+  function itemActivation(it, now = Date.now()) {
+    const times = [it.id, ...(it.mem?.r || [])];
+    const sum = times.reduce((t, ts) => t + Math.max((now - ts) / 864e5, 0.05) ** -0.5, 0);
+    return Math.log(sum) + (it.mem?.e || 0);
+  }
+  /* Geri çağırma anıyı güçlendirir (test etkisi). Bir saat içindeki tekrar sayılmaz. */
+  function recordRecall(it, now = Date.now()) {
+    if (!it) return;
+    const m = memOf(it);
+    if (m.r.length && now - m.r[m.r.length - 1] < 3600e3) return;
+    m.r.push(now);
+    if (m.r.length > 16) m.r.splice(0, m.r.length - 16);
+    delete m.let;
+  }
+
+  /* Solan anılar: birkaç günden eski, aktivasyonu düşmüş ama tamamen kaybolmamış kişisel kayıtlar.
+     Uyku sırasındaki yeniden oynatmanın (replay) benzetmesi: unutulmadan önce bir kez önüne gelir. */
+  const REPLAY_FOLDERS = ['hafiza/people', 'hafiza/psych', 'hafiza/media', 'talamus/ideas', 'talamus/decision', 'odak/projects'];
+  function fadingMemories(now = Date.now(), n = 3) {
+    return state.items.filter(i => !i.done && !i.mem?.let && REPLAY_FOLDERS.includes(`${i.hub}/${i.folder}`) && now - i.id >= 3 * 864e5 && itemLevel(i) !== 'S4')
+      .map(i => ({ i, a: itemActivation(i, now) }))
+      .filter(x => x.a < -0.3)
+      .sort((x, y) => (y.i.mem?.e || 0) - (x.i.mem?.e || 0) || y.a - x.a)
+      .slice(0, n).map(x => x.i);
+  }
+  function replayAnswer(id, keep) {
+    const it = state.items.find(i => i.id === id);
+    if (!it) return;
+    if (keep) recordRecall(it); else memOf(it).let = true;
+    save();
+    renderSingleHub(it.hub);
+  }
+  function renderReplayTool() {
+    const list = fadingMemories();
+    if (!list.length) return '';
+    return `
+      <div class="card">
+        <div class="card-head"><span>Solan anılar</span></div>
+        ${list.map(i => `<div class="week-row"><span class="t">${esc(i.title)}</span>
+          <span style="display:flex; gap:5px;"><button class="btn btn-xs btn-accent" onclick="replayAnswer(${i.id}, true)">Hatırladım</button><button class="btn btn-xs" onclick="replayAnswer(${i.id}, false)">Bırak</button></span></div>`).join('')}
+        <div style="font-size:10.5px; color:var(--muted); margin-top:6px;">Uzun süredir açılmamış kayıtlar. "Hatırladım" izi tazeler, "Bırak" bilinçli olarak unutur.</div>
+      </div>`;
+  }
+
+  /* Çalışma belleği: son 15 dakikada yazılan en çok 4 kayıt (Cowan'ın ~4 öğe sınırı).
+     Kurallar bir kaydı yerleştiremezse ve son kayıtların çoğu aynı yerdeyse, kayıt o bağlama gider (hazırlama, priming). */
+  const WM = { span: 4, ttl: 15 * 60e3 };
+  let workingMemory = [];
+  function wmPush(to, now = Date.now()) {
+    workingMemory = [...workingMemory.filter(x => now - x.t < WM.ttl), { to, t: now }].slice(-WM.span);
+  }
+  function wmContext(now = Date.now()) {
+    const live = workingMemory.filter(x => now - x.t < WM.ttl && x.to !== 'talamus/inbox');
+    if (live.length < 2) return null;
+    const counts = new Map();
+    live.forEach(x => counts.set(x.to, (counts.get(x.to) || 0) + 1));
+    const [to, n] = [...counts].sort((a, b) => b[1] - a[1])[0];
+    if (n < 2 || n / live.length < 0.6) return null;
+    const [hub, folder] = to.split('/');
+    const f = HUBS.find(h => h.id === hub)?.folders.find(x => x.id === folder);
+    return f ? { hub, folder, statuses: f.statuses } : null;
+  }
+
+  /* Şema oluşumu (sistem pekiştirmesi): alışkanlık hafızasında kalıcılaşmış ve büyük harfle yazılan bir ad,
+     uykuda bilgi hafızasına aday olur: "Leyla'yı İnsanlar olarak öğreneyim mi?" Onay her zaman kullanıcınındır. */
+  function proposeSchemas(now = Date.now()) {
+    let added = 0;
+    const declined = new Set(state.declinedNames || []);
+    const known = new Set(state.learnedEntities.map(e => fold(e.key)));
+    const pending = new Set(state.suggestions.filter(s => s.kind === 'ogren').map(s => fold(s.name)));
+    for (const [k, syn] of Object.entries(state.synapses)) {
+      if (!syn.lt || synStrength(syn, now) < 2) continue;
+      const [stem, to] = k.split('>');
+      const name = properName(stem);
+      if (!name || known.has(fold(name)) || declined.has(fold(name)) || pending.has(fold(name))) continue;
+      const [hub, folder] = to.split('/');
+      state.suggestions.push({ kind: 'ogren', name, hub, folder, why: `Uykuda pekişti: ${syn.days} farklı günde tekrarlandı` });
+      pending.add(fold(name));
+      added++;
+    }
+    return added;
+  }
+  function properName(stem) {
+    const counts = new Map();
+    state.items.forEach(i => (i.title.match(/[A-ZÇĞİÖŞÜ][a-zçğıöşü]{2,}/g) || []).forEach(w => {
+      const base = w.replace(/'.*$/, '');
+      if (extractStems(base.toLocaleLowerCase('tr-TR'))[0] === stem) counts.set(base, (counts.get(base) || 0) + 1);
+    }));
+    const best = [...counts].sort((a, b) => b[1] - a[1])[0];
+    return best && best[1] >= 2 ? best[0] : null;
+  }
 
   /* ==================== GHOST VAPORIZATION & IDLE DOTS ==================== */
   function spawnGhostWord(wordText) {
@@ -2007,6 +2130,9 @@
       return { hub: 'talamus', folder: 'waiting', tag: '#beklenen', amount, timeSlot };
     }
 
+    const primed = wmContext();
+    if (primed) return { hub: primed.hub, folder: primed.folder, tag: folderTag(primed.hub, primed.folder), status: primed.statuses ? primed.statuses[0] : '', amount, timeSlot, primed: true };
+
     return { hub: 'talamus', folder: 'inbox', tag: '#gelen', amount, timeSlot };
   }
 
@@ -2063,10 +2189,12 @@
       image: '',
       done: false,
       cooldownUntil: route.cooldownUntil || null,
-      createdAt: nowStr()
+      createdAt: nowStr(),
+      mem: { r: [], e: salience(fullText, state.zReports[localISO()]?.mood || 0) }
     };
 
     state.items.unshift(newItem);
+    wmPush(`${newItem.hub}/${newItem.folder}`);
     const saved = save();
     renderAll();
     if (!saved) return;
@@ -2077,7 +2205,7 @@
     }
 
     const links = findRelatedNotes(newItem);
-    const learnedTag = route.learnedMatch ? ` (${esc(route.learnedMatch)})` : route.habit ? ` (alışkanlık: ${esc(route.habit.stems.slice(0, 3).join(', '))})` : '';
+    const learnedTag = route.learnedMatch ? ` (${esc(route.learnedMatch)})` : route.habit ? ` (alışkanlık: ${esc(route.habit.stems.slice(0, 3).join(', '))})` : route.primed ? ' (az önceki bağlamdan)' : '';
     const linkText = links.length > 0 ? ` · <span>${links.length} notla bağlandı</span>` : '';
     showWhisper(`↳ <span>${hubObj.name}</span> · ${folderObj.name}${learnedTag}${linkText}`);
   }
@@ -2292,7 +2420,7 @@
 
     const sBtn = document.getElementById('suggestBtn');
     sBtn.style.display = state.suggestions.length ? '' : 'none';
-    sBtn.textContent = `Claude önerileri (${state.suggestions.length})`;
+    sBtn.textContent = `Öğrenme önerileri (${state.suggestions.length})`;
     const syns = brainList();
     const total = Object.keys(state.synapses).length;
     const lt = Object.values(state.synapses).filter(x => x.lt).length;
@@ -2958,6 +3086,7 @@
     const s = state.suggestions[k];
     if (!s) return;
     state.suggestions.splice(k, 1);
+    if (!take && s.kind === 'ogren') state.declinedNames = [...(state.declinedNames || []), fold(s.name)].slice(-200);
     if (take && s.kind === 'tasi') {
       const it = state.items.find(i => i.id === s.id);
       if (it) {
@@ -2980,8 +3109,8 @@
   function closeSuggest() { document.getElementById('suggestModal').classList.remove('open'); }
   function renderSuggest() {
     document.getElementById('suggestBody').innerHTML = `
-      <div class="card-head"><span>Claude önerileri</span><button class="btn btn-xs" onclick="closeSuggest()">✕</button></div>
-      <div style="font-size:11.5px; color:var(--muted);">Kasayı işlerken Claude'un önerdikleri. Uyguladığın her öneri, Taşı ile düzeltmiş gibi öğrenilir.</div>
+      <div class="card-head"><span>Öğrenme önerileri</span><button class="btn btn-xs" onclick="closeSuggest()">✕</button></div>
+      <div style="font-size:11.5px; color:var(--muted);">Kasayı işlerken Claude'un önerdikleri ve uykuda pekişenler. Uyguladığın her öneri, Taşı ile düzeltmiş gibi öğrenilir.</div>
       ${state.suggestions.map((s, k) => {
         const it = s.kind === 'tasi' ? state.items.find(i => i.id === s.id) : null;
         const head = s.kind === 'tasi' ? `${esc(it?.title || '(silinmiş kayıt)')}` : `Öğren: <strong style="color:var(--accent);">${esc(s.name)}</strong>`;
@@ -3159,6 +3288,10 @@
 
     if (it) {
       const oldHub = it.hub;
+      if (Date.now() - it.id < WM.ttl) {
+        const k = workingMemory.map(x => x.to).lastIndexOf(`${it.hub}/${it.folder}`);
+        if (k >= 0) workingMemory[k].to = `${targetHub}/${targetFolder}`;
+      }
       learnFromMove(it, `${it.hub}/${it.folder}`, `${targetHub}/${targetFolder}`);
       it.hub = targetHub;
       it.folder = targetFolder;
@@ -3618,9 +3751,10 @@
           <div style="font-size:11.5px; color:var(--muted); margin-top:6px;">Durum bitiş tarihinden hesaplanır: 30 gün kala "Yaklaşıyor". Takvim çıktısında bir hafta önceden hatırlatılır.</div>
         </div>`;
     }
+    if (hub.id === 'hafiza' && folder !== 'people') return renderReplayTool();
     if (hub.id === 'hafiza' && folder === 'people') {
       const list = state.items.filter(i => i.hub === 'hafiza' && i.folder === 'people');
-      return `
+      return renderReplayTool() + `
         <div class="card">
           <div class="card-head"><span>Yaklaşan doğum günleri</span></div>
           ${upcomingList(list, 30, leftText)}
@@ -3644,7 +3778,7 @@
     return state.items.filter(it => {
       const hay = fold(`${it.title} ${it.note || ''} ${it.tag || ''} ${it.status || ''}`);
       return words.every(w => hay.includes(w));
-    });
+    }).map(it => ({ it, a: itemActivation(it) })).sort((x, y) => y.a - x.a).map(x => x.it);
   }
   function renderSearch(q) {
     const res = searchItems(q);
@@ -3659,6 +3793,8 @@
   function jumpToItem(id) {
     const it = state.items.find(i => i.id === id);
     if (!it) return;
+    recordRecall(it);
+    save();
     closeSearch();
     hubActiveFolders[it.hub] = it.folder;
     const idx = HUBS.findIndex(h => h.id === it.hub);
@@ -3949,7 +4085,8 @@
     save();
     closeZ();
     const parts = [sleep.promoted && `${sleep.promoted} bağ uzun süreli belleğe geçti`, sleep.pruned && `${sleep.pruned} zayıf bağ unutuldu`].filter(Boolean);
-    showInfo(`Gün kapatıldı.${parts.length ? ' ' + parts.join(', ') + '.' : ''} İyi geceler.`);
+    if (sleep.proposed) showInfo(`Gün kapatıldı. Uykuda ${sleep.proposed} yeni şey pekişti, öğreneyim mi?`, 'Bak', openSuggest);
+    else showInfo(`Gün kapatıldı.${parts.length ? ' ' + parts.join(', ') + '.' : ''} İyi geceler.`);
   }
   function zMarkdown(iso) {
     const z = zData(iso);

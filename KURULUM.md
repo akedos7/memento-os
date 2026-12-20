@@ -98,6 +98,12 @@ Memento iki tür hafıza tutar:
 
 Bağlar kullanılmadıkça zayıflar: 7 günde yarıya iner. Farklı günlerde tekrar ettikçe bu süre uzar. **Günü kapat** bir uyku gibi çalışır: çok zayıflamış bağlar silinir, en az 3 farklı günde tekrar edilmiş güçlü bağlar kalıcı olur. Bir kaydın bağlantılarından birine dokunup açtığında o iki not da birbirine bağlanır.
 
+Her kaydın bir anı izi var: açtıkça (aramadan ya da bağlantıdan) tazelenir, açılmadıkça söner. Aramada sık ve yakın zamanda hatırladıkların önce gelir. **Hafıza** alanında **Solan anılar** kartı, uzun süredir açılmamış kişisel kayıtları önüne getirir: **Hatırladım** izi tazeler, **Bırak** bilinçli olarak unutur. Duygu yüklü kayıtlar (duygu kelimesi, ünlem, günün 1 ya da 5 olması) daha güçlü kodlanır.
+
+Art arda aynı konuda yazarken (15 dakika içinde) kuralların yerleştiremediği kayıt da o bağlama gider. **Günü kapat** sonrasında kalıcılaşmış bir ad için "öğreneyim mi?" önerisi gelebilir; onaylamazsan bir daha sormaz.
+
+Hangi beyin ilkesini ne kadar kullandığımız [BEYIN.md](BEYIN.md) dosyasında.
+
 **Haftalık Gözden Geçirme** altında **Fark ettiklerim** bölümü son 4 haftanın kalıplarını yazar: hangi gün daha çok harcadığın, az uyuduğun günlerde odak ve ruh halinin nasıl değiştiği, odak saatlerin, frenden vazgeçtiklerin, sıklaşan konular. Veri azsa susar. Bunlar gözlemdir, neden-sonuç değil.
 
 ### Claude ile öğrenme (sunucusuz)
