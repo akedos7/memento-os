@@ -33,6 +33,16 @@ function check(name, fn) {
 const ymd = d => d && `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 function run(w) {
+  // Sesli komutlar
+  const vc = t => JSON.stringify(w.parseVoiceCommand(t));
+  check('ses: "market 200 lira bunu sil" → bu cümle silinir', () => vc('market 200 lira bunu sil') === '{"cmd":"deleteLast","body":"market 200 lira"}' || vc('market 200 lira bunu sil'));
+  check('ses: "Bunu sil." → önceki silinir', () => vc('Bunu sil.') === '{"cmd":"deleteLast","body":""}' || vc('Bunu sil.'));
+  check('ses: "hepsini sil" → temizle', () => vc('hepsini sil') === '{"cmd":"clear","body":""}' || vc('hepsini sil'));
+  check('ses: "yarın İzmir\'e git kaydet" → kaydet', () => vc("yarın İzmir'e git kaydet") === '{"cmd":"save","body":"yarın İzmir\'e git"}' || vc("yarın İzmir'e git kaydet"));
+  check('ses: "kaydı bitir" → dur', () => vc('kaydı bitir') === '{"cmd":"stop","body":""}' || vc('kaydı bitir'));
+  check('ses: "geri al" → geri al', () => vc('geri al') === '{"cmd":"undoDelete","body":""}' || vc('geri al'));
+  check('ses: komutsuz cümle olduğu gibi', () => vc('dişçiye silikon diş fırçası al') === '{"cmd":null,"body":"dişçiye silikon diş fırçası al"}' || vc('dişçiye silikon diş fırçası al'));
+
   // Tutar
   check('1.500 TL → 1500', () => Math.abs(w.parseAmount('1.500 TL harcadım')) === 1500 || w.parseAmount('1.500 TL harcadım'));
   check('12.500,50 TL → 12500.5', () => Math.abs(w.parseAmount('kira 12.500,50 TL')) === 12500.5 || w.parseAmount('kira 12.500,50 TL'));
