@@ -112,28 +112,28 @@ function run(w) {
     return (r[0].n === 6 && t.getHours() === 8 && t.getMinutes() === 14) || r.map(x => x.t.toString());
   });
 
-  // Dalga'dan gelen uyku özeti
+  // Synchroption'dan gelen uyku özeti
   const DALGA = 'eyJ0dXIiOiJtZW1lbnRvLXV5a3UiLCJ2IjoxLCJnZWNlIjpbeyJkYXRlIjoiMjAyNi0xMi0yMSIsImJlZCI6IjIzOjMwIiwid2FrZSI6IjA3OjEyIiwicSI6NSwid2FrZXMiOjEsIm5vdGUiOiJ1eWFuxLHFnzogaXlpIMK3IGthaHZlIiwic2tvciI6ODYsInV5a3VEayI6NDMxLCJkYWxtYURrIjoxMiwiZGVyaW4iOjI0LCJoYWZpZiI6NjYsInV5YW5payI6MTAsImhvcmxhbWFEayI6Nywia29udXNtYSI6MSwicnVoIjoiaXlpIiwiZXRpa2V0bGVyIjpbImthaHZlIl0sImV2cmUiOiJVVUhIRERESEhVPHg-Iiwia2F5bmFrIjoiRGFsZ2EifV19';
   const withSleep = fn => {
     w.eval('window.__saved = state');
     try { w.eval("state = normalizeState({ items: [], sleepLog: [{ date: '2026-12-21', bed: '00:00', wake: '06:00', q: 2, wakes: 0, note: 'elle' }] });"); return fn(); }
     finally { w.eval('state = window.__saved'); }
   };
-  check('Dalga bağlantısı çözülür (base64url, Türkçe harfler)', () => { const d = w.decodeSleepB64(DALGA); return (d?.tur === 'memento-uyku' && d.gece[0].note === 'uyanış: iyi · kahve') || d; });
-  check('Dalga özeti aynı günün kaydının yerine geçer, değerler süzülür', () => withSleep(() => {
+  check('Synchroption bağlantısı çözülür (base64url, Türkçe harfler)', () => { const d = w.decodeSleepB64(DALGA); return (d?.tur === 'memento-uyku' && d.gece[0].note === 'uyanış: iyi · kahve') || d; });
+  check('Synchroption özeti aynı günün kaydının yerine geçer, değerler süzülür', () => withSleep(() => {
     const n = w.takeSleepPayload(w.decodeSleepB64(DALGA));
     const log = w.eval('state.sleepLog');
     const e = log[0];
-    return (n === 1 && log.length === 1 && e.source === 'Dalga' && e.score === 86 && e.asleepMin === 431 && e.phases === 'UUHHDDDHHU' && e.q === 5) || log;
+    return (n === 1 && log.length === 1 && e.source === 'Synchroption' && e.score === 86 && e.asleepMin === 431 && e.phases === 'UUHHDDDHHU' && e.q === 5) || log;
   }));
-  check('Bozuk Dalga verisi kayıt eklemez', () => withSleep(() => {
+  check('Bozuk Synchroption verisi kayıt eklemez', () => withSleep(() => {
     w.takeSleepPayload({ tur: 'memento-uyku', gece: [{ date: '21.12.2026', bed: '23:30', wake: '07:00' }, { date: '2026-12-22', bed: '25:00', wake: '07:00' }] });
     return w.eval('state.sleepLog.length') === 1 || w.eval('state.sleepLog');
   }));
   check('Paylaşılan metindeki memento-uyku satırı tanınır', () => withSleep(() => {
-    w.history.replaceState(null, '', w.location.pathname + '?text=' + encodeURIComponent('Dalga uyku özeti\nmemento-uyku:' + DALGA));
+    w.history.replaceState(null, '', w.location.pathname + '?text=' + encodeURIComponent('Synchroption uyku özeti\nmemento-uyku:' + DALGA));
     w.takeSharedText();
-    return w.eval("state.sleepLog[0].source") === 'Dalga' || w.eval('state.sleepLog');
+    return w.eval("state.sleepLog[0].source") === 'Synchroption' || w.eval('state.sleepLog');
   }));
 
   // Tarihli kayıtlar
