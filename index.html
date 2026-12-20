@@ -5,21 +5,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>MEMENTO</title>
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" href="icon.png" type="image/png" />
-  <link rel="apple-touch-icon" href="icon.png" />
-  <meta name="theme-color" content="#000000" />
+  <link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <meta name="theme-color" content="#08090d" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=Nunito:wght@400;500;600;700&family=Outfit:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #000000;
-      --surface: #0a0a0c;
-      --surface-2: #121215;
-      --border: #1e1e22;
-      --text: #e6e4df;
-      --muted: #6e6c66;
-      --gold: #b89858;
+      /* Logo paleti: gece mavisi zemin, indigo → mor vurgu, lavanta beyazı metin */
+      --bg: #08090d;
+      --surface: #0e0f16;
+      --surface-2: #151622;
+      --border: #22243a;
+      --text: #e8e7f5;
+      --muted: #77768f;
+      --accent: #8f86ff;
+      --accent-strong: #6a5cf2;
+      --accent-2: #9b5cf0;
+      --accent-soft: #1a1833;
+      --accent-line: #352f66;
+      --accent-glow: rgba(124, 108, 255, 0.35);
       --font-main: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     }
     * {
@@ -47,7 +53,7 @@
       top: 0;
       left: 50%;
       transform: translate3d(-50%, -56px, 0);
-      background: #0d0d10;
+      background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 99px;
       padding: 7px 14px;
@@ -62,8 +68,8 @@
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.75);
     }
     .ptr-indicator.ready {
-      border-color: var(--gold);
-      color: var(--gold);
+      border-color: var(--accent);
+      color: var(--accent);
     }
     .ptr-spinner {
       width: 14px;
@@ -87,7 +93,10 @@
       width: 100vw;
       height: 100dvh;
       overflow: hidden;
-      background: #000000;
+      background:
+        radial-gradient(120% 80% at 50% 45%, rgba(106, 92, 242, 0.07), transparent 60%),
+        url('bg-neural.jpg') center / cover no-repeat,
+        var(--bg);
     }
     .carousel-track {
       display: flex;
@@ -101,7 +110,7 @@
       height: 100dvh;
       flex-shrink: 0;
       position: relative;
-      background: #000000;
+      background: transparent;
     }
 
     /* SCREEN 0: LOCKED CAPTURE + ANIMATED DOTS + GHOST VAPORIZATION */
@@ -141,7 +150,7 @@
       justify-content: center;
       gap: 5px;
       font-size: 18px;
-      color: #5c5a54;
+      color: var(--muted);
       cursor: text;
       user-select: none;
       transition: opacity 0.14s ease;
@@ -189,7 +198,7 @@
       bottom: 6px;
       font-size: 15.5px;
       font-weight: 400;
-      color: rgba(230, 228, 223, 0.88);
+      color: rgba(232, 231, 245, 0.88);
       white-space: nowrap;
       pointer-events: none;
       will-change: transform, opacity, filter, letter-spacing;
@@ -252,7 +261,7 @@
       line-height: 1.4;
       transition: opacity 0.35s ease;
     }
-    .whisper-status span { color: var(--gold); }
+    .whisper-status span { color: var(--accent); }
     .send-minimal {
       background: transparent;
       border: 1px solid var(--border);
@@ -270,8 +279,8 @@
       pointer-events: auto;
     }
     .send-minimal:hover {
-      border-color: var(--gold);
-      color: var(--gold);
+      border-color: var(--accent);
+      color: var(--accent);
     }
 
     /* PAGE DOTS */
@@ -290,13 +299,14 @@
       width: 4px;
       height: 4px;
       border-radius: 50%;
-      background: #232327;
+      background: #2a2b42;
       transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .dot.active {
       width: 14px;
       border-radius: 99px;
-      background: #61563e;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent-glow);
     }
 
     /* HUB PAGES (SCREENS 1..7) */
@@ -315,7 +325,7 @@
       border-bottom: 1px solid var(--border);
       position: sticky;
       top: 0;
-      background: rgba(0, 0, 0, 0.94);
+      background: rgba(8, 9, 13, 0.82);
       backdrop-filter: blur(8px);
       z-index: 20;
     }
@@ -362,7 +372,7 @@
     .drawer-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.8);
+      background: rgba(4, 4, 10, 0.75);
       z-index: 80;
       display: none;
     }
@@ -373,7 +383,7 @@
       right: 0;
       bottom: 0;
       width: 285px;
-      background: #08080a;
+      background: rgba(10, 11, 18, 0.97);
       border-left: 1px solid var(--border);
       padding: 18px 14px;
       z-index: 90;
@@ -408,7 +418,7 @@
     }
     .drawer-item:hover, .drawer-item.active {
       background: var(--surface-2);
-      color: var(--gold);
+      color: var(--accent);
     }
     .font-pills {
       display: flex;
@@ -426,8 +436,8 @@
       cursor: pointer;
     }
     .font-chip.active {
-      border-color: var(--gold);
-      color: var(--gold);
+      border-color: var(--accent);
+      color: var(--accent);
     }
     .learned-list {
       display: flex;
@@ -479,7 +489,7 @@
       flex-shrink: 0;
     }
     .folder-pill.active {
-      border-color: var(--gold);
+      border-color: var(--accent);
       color: var(--text);
     }
 
@@ -514,7 +524,7 @@
       margin-top: 8px;
     }
     input, select, textarea.box-input {
-      background: #000000;
+      background: rgba(8, 9, 13, 0.85);
       border: 1px solid var(--border);
       color: var(--text);
       padding: 8px 10px;
@@ -525,7 +535,7 @@
       min-width: 0;
     }
     input:focus, select:focus, textarea.box-input:focus {
-      border-color: var(--gold);
+      border-color: var(--accent);
     }
     button.btn {
       background: var(--surface-2);
@@ -536,11 +546,11 @@
       font-size: 12px;
       cursor: pointer;
     }
-    button.btn:hover { border-color: var(--gold); }
+    button.btn:hover { border-color: var(--accent); }
     button.btn-accent {
-      background: #191610;
-      border-color: var(--gold);
-      color: var(--gold);
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
     }
     button.btn-xs { padding: 4px 8px; font-size: 11px; border-radius: 7px; }
 
@@ -559,7 +569,7 @@
     }
     .prog-track {
       height: 5px;
-      background: #000000;
+      background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 99px;
       overflow: hidden;
@@ -567,7 +577,7 @@
     }
     .prog-bar {
       height: 100%;
-      background: var(--gold);
+      background: linear-gradient(90deg, var(--accent-strong), var(--accent-2));
       transition: width 0.25s ease;
     }
 
@@ -599,13 +609,13 @@
       border: 1px solid var(--border);
       color: var(--muted);
     }
-    .chip-gold { color: var(--gold); border-color: #362e1e; cursor: pointer; }
+    .chip-gold { color: var(--accent); border-color: var(--accent-line); cursor: pointer; }
     .chip-ok { color: #68b884; border-color: #1f3b29; }
     .chip-warn { color: #cfa84c; border-color: #3d3217; }
     .chip-crit { color: #cf6b6b; border-color: #3d1c1c; }
     .related-box {
-      background: #060608;
-      border: 1px solid #181715;
+      background: rgba(14, 15, 22, 0.88);
+      border: 1px solid var(--border);
       border-radius: 8px;
       padding: 8px 10px;
       font-size: 11.5px;
@@ -619,7 +629,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      border-top: 1px solid #141417;
+      border-top: 1px solid var(--border);
       padding-top: 8px;
       gap: 6px;
     }
@@ -661,7 +671,7 @@
     .modal-bg {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.85);
+      background: rgba(4, 4, 10, 0.82);
       display: none;
       align-items: center;
       justify-content: center;
@@ -700,7 +710,7 @@
 <aside class="drawer-panel" id="drawerPanel">
   <div>
     <div style="display:flex; justify-content:space-between; align-items:center; padding:0 8px 12px; border-bottom:1px solid var(--border);">
-      <span style="font-size:12px; letter-spacing:1.5px; color:var(--gold);">MEMENTO</span>
+      <span style="display:flex; align-items:center; gap:8px; font-size:12px; letter-spacing:1.5px; color:var(--accent);"><img src="icons/logo-mark.png" alt="" width="34" height="24" style="border-radius:6px;" />MEMENTO</span>
       <button class="btn btn-xs" onclick="closeDrawer()">✕</button>
     </div>
     <div class="drawer-section-lbl">Alanlar</div>
@@ -719,7 +729,7 @@
     <button class="drawer-item" onclick="exportICS(); closeDrawer();">Takvim (.ics) Dışa Aktar</button>
     <button class="drawer-item" onclick="exportJSON(); closeDrawer();">JSON Yedek İndir</button>
     <button class="drawer-item" onclick="document.getElementById('jsonFile').click(); closeDrawer();">JSON Yedek Yükle</button>
-    <button class="drawer-item" style="color:var(--gold);" onclick="closeDrawer(); forceAppUpdate();">↻ Uygulamayı Güncelle</button>
+    <button class="drawer-item" style="color:var(--accent);" onclick="closeDrawer(); forceAppUpdate();">↻ Uygulamayı Güncelle</button>
     <input type="file" id="jsonFile" accept=".json" style="display:none" onchange="importJSON(event)" />
   </div>
 </aside>
@@ -736,7 +746,7 @@
       <select id="rHub" onchange="fillRouteFolders()"></select>
       <select id="rFolder"></select>
     </div>
-    <label id="learnMoveWrap" style="display:none; align-items:center; gap:8px; margin-top:10px; font-size:11.5px; color:var(--gold); cursor:pointer;">
+    <label id="learnMoveWrap" style="display:none; align-items:center; gap:8px; margin-top:10px; font-size:11.5px; color:var(--accent); cursor:pointer;">
       <input type="checkbox" id="learnMoveCheck" checked style="width:15px; height:15px;" />
       <span id="learnMoveLabel"></span>
     </label>
@@ -1857,7 +1867,7 @@
         const f = h?.folders.find(x => x.id === le.folder);
         return `
           <div class="learned-chip">
-            <span><strong style="color:var(--gold);">${esc(le.display)}</strong> → ${esc(f?.name || '')}</span>
+            <span><strong style="color:var(--accent);">${esc(le.display)}</strong> → ${esc(f?.name || '')}</span>
             <button class="btn btn-xs" onclick="deleteLearnedEntity(${idx})">✕</button>
           </div>
         `;
@@ -2146,7 +2156,7 @@
               return `
                 <div class="item-row ${it.done ? 'done' : ''}">
                   <div class="item-t">
-                    ${it.timeSlot ? `<span style="color:var(--gold);">[${esc(it.timeSlot)}]</span> ` : ''}
+                    ${it.timeSlot ? `<span style="color:var(--accent);">[${esc(it.timeSlot)}]</span> ` : ''}
                     ${esc(it.title)}
                     ${it.amount !== null && it.amount !== undefined ? `<span style="color:${it.amount >= 0 ? '#68b884' : '#cf6b6b'}; margin-left:6px;">${it.amount > 0 ? '+' : ''}${fmtAmount(it.amount)} ₺</span>` : ''}
                   </div>
@@ -2594,6 +2604,8 @@
       storedImages.clear();
       try { await imgTx('readwrite', st => st.clear()); } catch {}
       for (const it of state.items) if (it.image) await storeImage(it.id, it.image);
+      /* Yeni sürüm yedeği schema 7 taşır, migrate() o zaman kaydetmez; yüklenen yedek yenilemede kaybolmasın. */
+      save();
       applyFont(state.fontId);
       renderAll();
     };
