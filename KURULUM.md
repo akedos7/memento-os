@@ -66,6 +66,10 @@ Süre bitince ses, titreşim ve (izin verdiysen) bildirim gelir. Sayaç çalış
 - **Kilo:** her ölçüm tarihiyle saklanır, hedef çizgisiyle grafik çizilir.
 - **Uyku:** sabah yatış ve kalkış saatini, kaliteyi kaydet. 14 gecelik grafik, ortalama ve yatış düzeni görünür. **Döngü hesaplayıcı** 90 dakikalık döngülere göre kalkış ya da yatış saati önerir; saate dokununca alarmlı takvim kaydı iner. Tarayıcı uygulaması gece boyunca sesini dinleyemez ve kendi başına alarm çalamaz; gece takibi ve akıllı alarm Synchroption uygulamasında (aşağıda).
 
+## Diğer uygulamalardan veri
+
+Synchroption ve ileride gelecek spor, odak ve finans uygulamaları Memento'ya aynı biçimde veri yollar: **Memento veri protokolü** ([PROTOKOL.md](PROTOKOL.md)). Bağlantı (`?veri=`), Paylaş menüsü (`memento-veri:` satırı) ve JSON Yükle üçü de çalışır. Aynı kayıt iki kez gelirse çoğalmaz, güncellenir. S4 bilgi (şifre, IBAN, kart numarası) hiç kaydedilmez.
+
 ## Synchroption ile uyku
 
 Gece takibi ve akıllı alarm ayrı Android uygulaması **Synchroption**'da (github.com/akedos7/synchroption). Sabah özet ekranında "Memento'ya gönder"e basınca Memento `?uyku=…` bağlantısıyla açılır ve o günün uyku kaydını kendisi yazar (aynı günün eski kaydı güncellenir). Üç yol da çalışır:

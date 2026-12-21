@@ -171,6 +171,104 @@ function run(w) {
     try { w.eval(`state = normalizeState(${json});`); return fn(); }
     finally { w.eval('state = window.__saved'); }
   };
+  // Memento veri protokolü (PROTOKOL.md)
+  const b64 = o => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const zarf = (uygulama, kayitlar, extra = {}) => ({ tur: 'memento-veri', v: 1, kaynak: { uygulama, ad: uygulama[0].toUpperCase() + uygulama.slice(1) }, kayitlar, ...extra });
+  const mvq = (d) => w.takeProtocolPayload(d, { quiet: true });
+  check('Protokol: uyku.gece kaydı yazılır, ikinci gönderim günceller', () => withState('{ items: [] }', () => {
+    const g = { date: '2026-12-21', bed: '23:30', wake: '07:00', q: 4, skor: 80 };
+    const a = mvq(zarf('synchroption', [{ tur: 'uyku.gece', kimlik: '2026-12-21', veri: g }]));
+    const b = mvq(zarf('synchroption', [{ tur: 'uyku.gece', kimlik: '2026-12-21', veri: { ...g, skor: 90 } }]));
+    const log = w.eval('state.sleepLog');
+    return (a.yeni === 1 && b.guncel === 1 && log.length === 1 && log[0].score === 90 && log[0].mv === 'synchroption/2026-12-21' && log[0].level === 'S2') || [a, b, log];
+  }));
+  check('Protokol: eski memento-uyku ile yeni uyku.gece aynı geceyi çoğaltmaz', () => withSleep(() => {
+    w.takeSleepPayload(w.decodeSleepB64(DALGA));
+    mvq(zarf('synchroption', [{ tur: 'uyku.gece', kimlik: '2026-12-21', veri: { date: '2026-12-21', bed: '23:00', wake: '07:00' } }]));
+    const log = w.eval('state.sleepLog');
+    return (log.length === 1 && log[0].bed === '23:00') || log;
+  }));
+  check('Protokol: kilo günde bir, güncel kilo en yeni ölçüm', () => withState('{ items: [], weightLog: [{ date: "2026-12-25", kg: 58 }] }', () => {
+    mvq(zarf('spor', [{ tur: 'beden.kilo', kimlik: 'k1', veri: { tarih: '2026-12-20', kg: 56.44 } }, { tur: 'beden.kilo', kimlik: 'k2', veri: { tarih: '2026-12-25', kg: 57.2 } }]));
+    const log = w.eval('state.weightLog');
+    return (log.length === 2 && log[0].kg === 56.4 && log[1].kg === 57.2 && w.eval('state.bio.currentWeight') === 57.2) || log;
+  }));
+  check('Protokol: antrenman yeniden gelince satırları baştan yazılır', () => withState('{ items: [] }', () => {
+    const rec = h => ({ tur: 'beden.antrenman', kimlik: 'a-7', veri: { tarih: '2026-12-21', hareketler: h, sureDk: 45 } });
+    mvq(zarf('spor', [rec([{ ad: 'Goblet Squat', set: 4, tekrar: 15, kg: 12.5 }, { ad: 'Şınav', set: 3, tekrar: 12 }])]));
+    const r = mvq(zarf('spor', [rec([{ ad: 'Goblet Squat', set: 5, tekrar: 10, kg: 14 }])]));
+    const log = w.eval('state.workoutLog');
+    return (r.guncel === 1 && log.length === 1 && log[0].sets === '5x10' && log[0].weight === '14kg' && log[0].minutes === 45) || log;
+  }));
+  check('Protokol: beden.gunluk adımı ve su toplamını yazar', () => withState('{ items: [] }', () => {
+    mvq(zarf('spor', [{ tur: 'beden.gunluk', kimlik: '2026-12-21', veri: { tarih: '2026-12-21', adim: 8450, suMl: 1500, dinlenmeNabiz: 400 } }]));
+    const d = w.eval('state.bodyDaily[0]');
+    return (d.steps === 8450 && d.restingHr === undefined && w.eval("state.dayLog['2026-12-21'].waterMl") === 1500) || d;
+  }));
+  check('Protokol: odak oturumu o günün odak dakikasına sayılır', () => withState('{ items: [] }', () => {
+    mvq(zarf('odak', [{ tur: 'odak.oturum', kimlik: 'o1', veri: { baslangic: '2026-12-21T10:00:00+03:00', dakika: 25, konu: 'Tez' } }]));
+    const day = w.localISO(new Date(Date.parse('2026-12-21T10:25:00+03:00')));
+    return w.focusMinutesOn(day) === 25 || w.eval('state.items');
+  }));
+  check('Protokol: dürtü freni kararı sonradan güncellenir', () => withState('{ items: [] }', () => {
+    const f = s => zarf('odak', [{ tur: 'odak.fren', kimlik: 'f1', zaman: '2026-12-21T10:00:00+03:00', veri: { istek: 'Kulaklık', tutar: 2500, sonuc: s } }]);
+    mvq(f(undefined)); mvq(f('vazgecti'));
+    const it = w.eval('state.items');
+    return (it.length === 1 && it[0].folder === 'brake' && it[0].amount === -2500 && it[0].brakeResult === 'vazgecti' && it[0].cooldownUntil === Date.parse('2026-12-22T10:00:00+03:00')) || it;
+  }));
+  check('Protokol: hatırlatma takvimde o tarihte görünür', () => withState('{ items: [] }', () => {
+    mvq(zarf('odak', [{ tur: 'hatirlatma', kimlik: 'h1', veri: { baslik: 'Dişçi', zaman: '2027-01-12T14:30:00' } }]));
+    const it = w.eval('state.items[0]');
+    const r = w.eventWhen(it);
+    return (it.folder === 'daily' && ymd(r?.date) === '2027-01-12' && r.time === '14:30') || [it, r];
+  }));
+  check('Protokol: finans işlemi işaretli tutarla, S3 olarak; aynı kimlik çoğalmaz', () => withState('{ items: [] }', () => {
+    const rec = { tur: 'finans.islem', kimlik: 'ziraat-991', veri: { tarih: '2026-12-21', tutar: -412.5, karsiTaraf: 'Migros', kategori: 'market' } };
+    mvq(zarf('finans', [rec])); mvq(zarf('finans', [rec]));
+    const it = w.eval('state.items');
+    return (it.length === 1 && it[0].hub === 'finans' && it[0].amount === -412.5 && it[0].title === 'Migros' && it[0].level === 'S3' && w.itemLevel(it[0]) === 'S3') || it;
+  }));
+  check('Protokol: gizlilik varsayılandan gevşek olamaz, sıkı olabilir', () => withState('{ items: [] }', () => {
+    mvq(zarf('finans', [{ tur: 'finans.islem', kimlik: 'x', gizlilik: 'S0', veri: { tarih: '2026-12-21', tutar: 100, aciklama: 'iade' } }]));
+    mvq(zarf('odak', [{ tur: 'odak.oturum', kimlik: 'y', gizlilik: 'S3', veri: { baslangic: '2026-12-21T10:00:00Z', dakika: 10 } }]));
+    const lv = w.eval('state.items.map(i => i.level).sort().join()');
+    return lv === 'S3,S3' || lv;
+  }));
+  check('Protokol: S4 ve IBAN/kart numarası içeren kayıt yazılmaz', () => withState('{ items: [] }', () => {
+    const r = mvq(zarf('finans', [
+      { tur: 'finans.islem', kimlik: 'a', gizlilik: 'S4', veri: { tarih: '2026-12-21', tutar: -5, aciklama: 'x' } },
+      { tur: 'finans.islem', kimlik: 'b', veri: { tarih: '2026-12-21', tutar: -5, aciklama: 'TR33 0006 1005 1978 6457 8413 26' } },
+      { tur: 'not', kimlik: 'c', veri: { metin: 'kart 4111 1111 1111 1111' } }
+    ]));
+    return (r.yeni === 0 && r.atlanan.length === 3 && w.eval('state.items.length') === 0) || r;
+  }));
+  check('Protokol: tanınmayan tür ve bozuk kayıt atlanır, geçerli olan yine alınır', () => withState('{ items: [] }', () => {
+    const r = mvq(zarf('spor', [{ tur: 'beden.uzay', kimlik: '1', veri: {} }, { tur: 'beden.kilo', kimlik: '2', veri: { tarih: '21.12.2026', kg: 56 } }, { tur: 'beden.kilo', veri: { tarih: '2026-12-21', kg: 56 } }, { tur: 'beden.kilo', kimlik: '3', veri: { tarih: '2026-12-21', kg: 56 } }]));
+    return (r.yeni === 1 && r.atlanan.map(a => a.neden).join('|') === 'tanınmayan tür|geçersiz veri|kimlik yok') || r;
+  }));
+  check('Protokol: yeni sürüm ve kaynaksız zarf reddedilir', () => withState('{ items: [] }', () => {
+    const a = mvq({ ...zarf('spor', [{ tur: 'beden.kilo', kimlik: '1', veri: { tarih: '2026-12-21', kg: 56 } }]), v: 2 });
+    const b = mvq({ tur: 'memento-veri', v: 1, kaynak: { uygulama: 'Spor App' }, kayitlar: [{ tur: 'beden.kilo', kimlik: '1', veri: { tarih: '2026-12-21', kg: 56 } }] });
+    return (/güncelle/.test(a.hata) && b.hata && w.eval('state.weightLog.length') === 0) || [a, b];
+  }));
+  check('Protokol: farklı uygulamaların aynı kimliği çakışmaz, silindi kaydı kaldırır', () => withState('{ items: [] }', () => {
+    mvq(zarf('odak', [{ tur: 'not', kimlik: '1', veri: { metin: 'kitap oku', alan: 'talamus', klasor: 'ideas' } }]));
+    mvq(zarf('finans', [{ tur: 'not', kimlik: '1', veri: { metin: 'bütçe planı' } }]));
+    const two = w.eval('state.items.length');
+    const r = mvq(zarf('odak', [{ tur: 'not', kimlik: '1', silindi: true }]));
+    const left = w.eval('state.items.map(i => i.mv)');
+    return (two === 2 && r.silinen === 1 && left.join() === 'finans/1' && w.eval('state.items[0].folder') !== undefined) || [two, r, left];
+  }));
+  check('Protokol: ?veri= bağlantısı ve memento-veri satırı tanınır', () => withState('{ items: [] }', () => {
+    const z = b64(zarf('spor', [{ tur: 'beden.kilo', kimlik: 'u', veri: { tarih: '2026-12-21', kg: 61 } }]));
+    w.history.replaceState(null, '', w.location.pathname + '?veri=' + z);
+    w.takeSharedText();
+    const z2 = b64(zarf('spor', [{ tur: 'beden.kilo', kimlik: 's', veri: { tarih: '2026-12-22', kg: 62 } }]));
+    w.history.replaceState(null, '', w.location.pathname + '?text=' + encodeURIComponent('Kilo: 62 kg\n\nmemento-veri:' + z2));
+    w.takeSharedText();
+    const kg = w.eval('state.weightLog.map(x => x.kg).join()');
+    return (kg === '61,62' && !w.location.search) || kg;
+  }));
   check('Taşı ile düzeltme öğrenilir, benzer kayıt doğru yere gider', () => withState('{ items: [] }', () => {
     const before = w.classifyInput('leyla için tarama yapıldı').folder;
     const it = { id: 1, hub: 'talamus', folder: 'inbox', title: 'leyla için tarama yapıldı' };

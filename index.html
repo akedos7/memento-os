@@ -975,6 +975,7 @@
     workoutLog: [],
     weightLog: [],
     sleepLog: [],
+    bodyDaily: [],
     dayLog: {},
     zReports: {},
     synapses: {},
@@ -1002,7 +1003,7 @@
     ['items', 'learnedEntities', 'workouts', 'meals'].forEach(k => { if (!Array.isArray(out[k])) out[k] = base[k]; });
     out.bio = { ...base.bio, ...(out.bio || {}) };
     out.outfit = { ...base.outfit, ...(out.outfit || {}) };
-    ['workoutLog', 'weightLog', 'sleepLog', 'suggestions', 'declinedNames'].forEach(k => { if (!Array.isArray(out[k])) out[k] = []; });
+    ['workoutLog', 'weightLog', 'sleepLog', 'bodyDaily', 'suggestions', 'declinedNames'].forEach(k => { if (!Array.isArray(out[k])) out[k] = []; });
     ['dayLog', 'zReports', 'synapses', 'assoc', 'cooc'].forEach(k => { if (!out[k] || typeof out[k] !== 'object' || Array.isArray(out[k])) out[k] = {}; });
     out.meals.forEach((m, k) => { if (!m.id) m.id = k + 1; });
     if (!out.fontId) out.fontId = 'jakarta';
@@ -3784,9 +3785,8 @@
     save(); renderSingleHub('beden');
     showInfo(`Uyku kaydedildi: ${Math.floor(sleepMinutes(entry) / 60)} sa ${sleepMinutes(entry) % 60} dk.`);
   }
-  /* Synchroption (ayrı Android uyku uygulaması) sabah özetini üç yoldan yollar: ?uyku=<base64url JSON> bağlantısı,
-     paylaşılan metindeki "memento-uyku:<base64url>" satırı ya da {"tur":"memento-uyku"} dosyası (JSON Yükle).
-     Biçim Synchroption reposunda core/.../Memento.kt içinde. Gelen her değer sınırlanır; aynı günün kaydı güncellenir. */
+  /* Synchroption'ın ilk biçimi memento-uyku: ?uyku=<base64url JSON>, "memento-uyku:<base64url>" satırı ya da
+     {"tur":"memento-uyku"} dosyası. Artık ortak protokolün (PROTOKOL.md) uyku.gece türüne çevrilip okunur. */
   function decodeSleepB64(b64) {
     try {
       const t = String(b64).replace(/-/g, '+').replace(/_/g, '/');
@@ -3794,12 +3794,12 @@
       return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
     } catch { return null; }
   }
-  function cleanSleepEntry(g) {
+  function cleanSleepEntry(g, source = 'Synchroption') {
     if (!g || typeof g !== 'object') return null;
     const okDate = /^\d{4}-\d{2}-\d{2}$/.test(g.date), okT = t => /^\d{2}:\d{2}$/.test(t) && toMin(t) < 1440;
     if (!okDate || !okT(g.bed) || !okT(g.wake)) return null;
     const n = (v, lo, hi) => { const x = Math.round(Number(v)); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : null; };
-    const e = { date: g.date, bed: g.bed, wake: g.wake, q: n(g.q, 1, 5) || 3, wakes: n(g.wakes, 0, 99) || 0, note: String(g.note || '').slice(0, 300), source: 'Synchroption' };
+    const e = { date: g.date, bed: g.bed, wake: g.wake, q: n(g.q, 1, 5) || 3, wakes: n(g.wakes, 0, 99) || 0, note: String(g.note || '').slice(0, 300), source };
     const extra = { score: n(g.skor, 0, 100), asleepMin: n(g.uykuDk, 0, 1440), latencyMin: n(g.dalmaDk, 0, 1440), deep: n(g.derin, 0, 100), light: n(g.hafif, 0, 100), awake: n(g.uyanik, 0, 100), snoreMin: n(g.horlamaDk, 0, 1440), talk: n(g.konusma, 0, 9999) };
     Object.entries(extra).forEach(([k, v]) => { if (v !== null) e[k] = v; });
     if (['iyi', 'normal', 'kötü'].includes(g.ruh)) e.mood = g.ruh;
@@ -3809,17 +3809,229 @@
   }
   function takeSleepPayload(d) {
     if (!d || d.tur !== 'memento-uyku' || !Array.isArray(d.gece)) { showError('Bu uyku verisi okunamadı.'); return 0; }
-    const entries = d.gece.map(cleanSleepEntry).filter(Boolean);
-    if (!entries.length) { showError('Uyku verisinde geçerli gece yok.'); return 0; }
-    entries.forEach(e => { state.sleepLog = state.sleepLog.filter(s => s.date !== e.date); state.sleepLog.push(e); });
-    state.sleepLog.sort((a, b) => a.date.localeCompare(b.date));
-    save();
-    if (entries.length === 1) {
-      const e = entries[0];
-      showInfo(`Synchroption'dan uyku alındı: ${Math.floor((e.asleepMin ?? sleepMinutes(e)) / 60)} sa ${(e.asleepMin ?? sleepMinutes(e)) % 60} dk${e.score != null ? `, skor ${e.score}` : ''}.`, 'Gör', openSleep);
-    } else showInfo(`Synchroption'dan ${entries.length} gece alındı.`);
-    renderAll();
-    return entries.length;
+    let n = 0, lastDate = null;
+    for (let k = 0; k < d.gece.length; k += MV_MAX) {
+      const kayitlar = d.gece.slice(k, k + MV_MAX).map(g => ({ tur: 'uyku.gece', kimlik: g && typeof g.date === 'string' ? g.date : '', veri: g }));
+      const r = takeProtocolPayload({ tur: MV_TUR, v: 1, kaynak: { uygulama: 'synchroption', ad: 'Synchroption' }, kayitlar }, { quiet: true });
+      n += r.yeni + r.guncel;
+      const ok = kayitlar.filter((_, i) => !r.atlanan.some(a => a.sira === i));
+      if (ok.length) lastDate = ok[ok.length - 1].kimlik;
+    }
+    if (!n) { showError('Uyku verisinde geçerli gece yok.'); return 0; }
+    const e = n === 1 && state.sleepLog.find(s => s.date === lastDate);
+    if (e) showInfo(`Synchroption'dan uyku alındı: ${Math.floor((e.asleepMin ?? sleepMinutes(e)) / 60)} sa ${(e.asleepMin ?? sleepMinutes(e)) % 60} dk${e.score != null ? `, skor ${e.score}` : ''}.`, 'Gör', openSleep);
+    else showInfo(`Synchroption'dan ${n} gece alındı.`);
+    return n;
+  }
+
+  /* ==================== MEMENTO VERİ PROTOKOLÜ ====================
+     Ekosistemdeki uygulamaların ortak zarfı; sözleşme PROTOKOL.md'de. Her kayıt "<uygulama>/<kimlik>" anahtarıyla
+     (mv alanı) tutulur, aynı kayıt yeniden gelirse güncellenir. Tanınmayan tür atlanır, S4 hiç kaydedilmez,
+     sınır dışı sayı kullanılmaz. Aktarım: ?veri=<base64url>, "memento-veri:<base64url>" satırı, JSON Yükle. */
+  const MV_TUR = 'memento-veri', MV_SURUM = 1, MV_MAX = 500;
+  const mvIn = (v, lo, hi) => {
+    if (typeof v !== 'number' && !(typeof v === 'string' && v.trim())) return null;
+    const x = Number(v);
+    return Number.isFinite(x) && x >= lo && x <= hi ? x : null;
+  };
+  const mvText = (v, max) => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '';
+  const mvDate = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && makeDate(+v.slice(0, 4), +v.slice(5, 7) - 1, +v.slice(8, 10)) ? v : null;
+  const mvTime = v => {
+    if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v)) return null;
+    const t = Date.parse(v);
+    return Number.isFinite(t) ? t : null;
+  };
+  const mvNoon = iso => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d, 12).getTime(); };
+  const mvDots = d => `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
+  /* S4 içerik (IBAN, kart numarası, şifre) cihazdan çıkmamalıydı; gelirse kayıt hiç yazılmaz. */
+  function mvSensitive(v) {
+    const strs = [];
+    (function walk(x, depth) {
+      if (typeof x === 'string') strs.push(x);
+      else if (x && typeof x === 'object' && depth < 4) Object.values(x).forEach(y => walk(y, depth + 1));
+    })(v, 0);
+    return strs.some(s => {
+      const flat = s.replace(/[\s-]/g, '');
+      return /TR\d{24}/i.test(flat) || /(?<!\d)\d{16}(?!\d)/.test(flat) || hasWord(s, ['şifre', 'parola']);
+    });
+  }
+  function mvPutItem(key, at, fields) {
+    if (!fields.level) delete fields.level;
+    const old = state.items.find(i => i.mv === key);
+    if (old) { Object.assign(old, fields); return 'guncel'; }
+    let id = Math.round(at);
+    while (state.items.some(i => i.id === id)) id++;
+    const item = {
+      id, note: '', tag: '', status: '', timeSlot: '', amount: null, progress: null, image: '', done: false, cooldownUntil: null,
+      createdAt: new Date(id).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }),
+      mem: { r: [], e: 0 }, ...fields, mv: key
+    };
+    const pos = state.items.findIndex(i => i.id < id);
+    state.items.splice(pos < 0 ? state.items.length : pos, 0, item);
+    return 'yeni';
+  }
+  /* Günde bir değeri olan listeler (uyku, kilo, beden özeti): aynı anahtar ya da aynı günün kaydı yerine geçer. */
+  function mvPutDay(list, key, entry) {
+    const before = state[list].length;
+    state[list] = state[list].filter(x => x.mv !== key && x.date !== entry.date);
+    state[list].push({ ...entry, mv: key });
+    state[list].sort((a, b) => a.date.localeCompare(b.date));
+    return state[list].length <= before ? 'guncel' : 'yeni';
+  }
+  function mvRemove(key) {
+    let n = state.items.length;
+    state.items = state.items.filter(i => i.mv !== key);
+    n -= state.items.length;
+    ['sleepLog', 'weightLog', 'workoutLog', 'bodyDaily'].forEach(k => {
+      const b = state[k].length;
+      state[k] = state[k].filter(x => x.mv !== key);
+      n += b - state[k].length;
+    });
+    return n;
+  }
+  const MV_TYPES = {
+    'uyku.gece': { level: 'S2', put(v, key, c) {
+      const e = cleanSleepEntry(v, c.name);
+      return e ? mvPutDay('sleepLog', key, { ...e, level: c.level }) : null;
+    } },
+    'beden.kilo': { level: 'S2', put(v, key, c) {
+      const date = mvDate(v.tarih), kg = mvIn(v.kg, 20, 400);
+      if (!date || kg === null) return null;
+      const e = { date, kg: Math.round(kg * 10) / 10, source: c.name, level: c.level };
+      const fat = mvIn(v.yagYuzde, 1, 80);
+      if (fat !== null) e.fat = Math.round(fat * 10) / 10;
+      const r = mvPutDay('weightLog', key, e);
+      if (state.weightLog[state.weightLog.length - 1].date === date) state.bio.currentWeight = e.kg;
+      return r;
+    } },
+    'beden.antrenman': { level: 'S2', put(v, key, c) {
+      const date = mvDate(v.tarih);
+      const moves = (Array.isArray(v.hareketler) ? v.hareketler.slice(0, 50) : [])
+        .map(h => h && mvText(h.ad, 80) ? { ad: mvText(h.ad, 80), set: mvIn(h.set, 1, 50), tekrar: mvIn(h.tekrar, 1, 999), kg: mvIn(h.kg, 0, 999) } : null)
+        .filter(Boolean);
+      if (!date || !moves.length) return null;
+      const had = state.workoutLog.some(x => x.mv === key);
+      state.workoutLog = state.workoutLog.filter(x => x.mv !== key);
+      const extra = { minutes: mvIn(v.sureDk, 1, 1440), note: mvText(v.not, 300) };
+      moves.forEach((h, k) => {
+        const sets = h.set && h.tekrar ? `${Math.round(h.set)}x${Math.round(h.tekrar)}` : h.set ? `${Math.round(h.set)} set` : h.tekrar ? `${Math.round(h.tekrar)} tekrar` : '';
+        const row = { date, move: h.ad, sets, weight: h.kg !== null ? `${Math.round(h.kg * 10) / 10}kg` : '', source: c.name, level: c.level, mv: key };
+        if (k === 0) { if (extra.minutes !== null) row.minutes = Math.round(extra.minutes); if (extra.note) row.note = extra.note; }
+        state.workoutLog.push(row);
+      });
+      state.workoutLog.sort((a, b) => a.date.localeCompare(b.date));
+      return had ? 'guncel' : 'yeni';
+    } },
+    'beden.gunluk': { level: 'S2', put(v, key, c) {
+      const date = mvDate(v.tarih);
+      if (!date) return null;
+      const e = { date, source: c.name, level: c.level };
+      const fields = { steps: [v.adim, 0, 200000], activeKcal: [v.aktifKcal, 0, 20000], restingHr: [v.dinlenmeNabiz, 20, 250], waterMl: [v.suMl, 0, 20000] };
+      Object.entries(fields).forEach(([k, [x, lo, hi]]) => { const n = mvIn(x, lo, hi); if (n !== null) e[k] = Math.round(n); });
+      if (Object.keys(e).length === 3) return null;
+      const r = mvPutDay('bodyDaily', key, e);
+      if (e.waterMl != null) {
+        if (!state.dayLog[date]) state.dayLog[date] = { eaten: [], extra: [], waterMl: 0 };
+        state.dayLog[date].waterMl = e.waterMl;
+      }
+      return r;
+    } },
+    'odak.oturum': { level: 'S1', put(v, key, c) {
+      const start = mvTime(v.baslangic), dk = mvIn(v.dakika, 1, 600);
+      if (start === null || dk === null) return null;
+      const m = Math.round(dk), topic = mvText(v.konu, 120) || 'Odak';
+      return mvPutItem(key, start, { hub: 'odak', folder: 'timer', title: `${topic} (${m} dk tamamlandı)`, tag: '#odak', minutes: m, done: true, doneAt: start + m * 60000, level: c.level, source: c.name });
+    } },
+    'odak.fren': { level: 'S1', put(v, key, c, rec) {
+      const wish = mvText(v.istek, 200);
+      if (!wish) return null;
+      const at = mvTime(rec.zaman) ?? Date.now();
+      const amount = mvIn(v.tutar, 0.01, 1e8);
+      const f = { hub: 'odak', folder: 'brake', title: wish, tag: '#dürtü-freni', amount: amount !== null ? -amount : null, cooldownUntil: mvTime(v.bitis) ?? at + 864e5, level: c.level, source: c.name };
+      if (['vazgecti', 'aldi'].includes(v.sonuc)) {
+        const old = state.items.find(i => i.mv === key);
+        Object.assign(f, { brakeResult: v.sonuc, done: true, doneAt: old?.doneAt || Date.now() });
+      }
+      return mvPutItem(key, at, f);
+    } },
+    'hatirlatma': { level: 'S1', put(v, key, c) {
+      const title = mvText(v.baslik, 200), at = mvTime(v.zaman);
+      if (!title || at === null) return null;
+      const d = new Date(at);
+      const timeSlot = v.tekrar === 'haftalik' ? `her ${DAYS[d.getDay()]} ${hm(d)}` : `${mvDots(d)} ${hm(d)}`;
+      const done = v.tamamlandi === true;
+      const old = state.items.find(i => i.mv === key);
+      return mvPutItem(key, Math.min(at, Date.now()), { hub: 'akis', folder: 'daily', title, tag: '#hatırlatma', timeSlot, done, doneAt: done ? (old?.doneAt || Date.now()) : null, level: c.level, source: c.name });
+    } },
+    'finans.islem': { level: 'S3', put(v, key, c, rec) {
+      const date = mvDate(v.tarih), amt = mvIn(v.tutar, -1e8, 1e8);
+      const desc = mvText(v.aciklama, 200), who = mvText(v.karsiTaraf, 120);
+      if (!date || !amt || !(desc || who)) return null;
+      const cur = typeof v.para === 'string' && /^[A-Z]{3}$/.test(v.para) ? v.para : 'TRY';
+      const t = mvTime(rec.zaman);
+      const at = t !== null && localISO(new Date(t)) === date ? t : mvNoon(date);
+      const cat = mvText(v.kategori, 40);
+      const title = [desc || who, desc && who ? `(${who})` : '', cur !== 'TRY' ? `${fmtAmount(Math.abs(amt))} ${cur}` : ''].filter(Boolean).join(' ');
+      return mvPutItem(key, at, {
+        hub: 'finans', folder: 'cashflow', title, note: [cat, mvText(v.hesap, 60)].filter(Boolean).join(' · '),
+        tag: cat ? '#' + cat.toLocaleLowerCase('tr-TR').replace(/\s+/g, '-') : (amt < 0 ? '#gider' : '#gelir'),
+        amount: cur === 'TRY' ? amt : null, level: c.level, source: c.name
+      });
+    } },
+    'not': { level: null, put(v, key, c, rec) {
+      const text = mvText(v.metin, 1000);
+      if (!text) return null;
+      const hub = HUBS.find(h => h.id === v.alan), folder = hub?.folders.find(f => f.id === v.klasor);
+      const r = folder ? { hub: hub.id, folder: folder.id } : classifyInput(text);
+      return mvPutItem(key, mvTime(rec.zaman) ?? Date.now(), { hub: r.hub, folder: r.folder, title: text, tag: r.tag || '', status: r.status || '', timeSlot: r.timeSlot || '', amount: r.amount ?? null, cooldownUntil: r.cooldownUntil || null, level: c.level, source: c.name });
+    } }
+  };
+  function takeProtocolPayload(d, opts = {}) {
+    const res = { yeni: 0, guncel: 0, silinen: 0, atlanan: [] };
+    const fail = msg => { if (!opts.quiet) showError(msg); return { ...res, hata: msg }; };
+    if (!d || typeof d !== 'object' || d.tur !== MV_TUR) return fail('Bu veri Memento protokolünde değil.');
+    if (!Number.isInteger(d.v) || d.v < 1) return fail('Verinin protokol sürümü okunamadı.');
+    if (d.v > MV_SURUM) return fail(`Bu veri protokolün ${d.v}. sürümünde. Memento'yu güncelle (sayfayı yenile).`);
+    const app = d.kaynak?.uygulama;
+    if (typeof app !== 'string' || !/^[a-z0-9-]{1,40}$/.test(app)) return fail('Verinin hangi uygulamadan geldiği belli değil.');
+    if (!Array.isArray(d.kayitlar) || !d.kayitlar.length) return fail('Veride kayıt yok.');
+    if (d.kayitlar.length > MV_MAX) return fail(`Bir seferde en çok ${MV_MAX} kayıt alınır.`);
+    const name = mvText(d.kaynak.ad, 40) || app;
+    d.kayitlar.forEach((rec, k) => {
+      const skip = neden => { res.atlanan.push({ sira: k, kimlik: rec?.kimlik ?? null, neden }); };
+      if (!rec || typeof rec !== 'object') return skip('kayıt değil');
+      const id = (typeof rec.kimlik === 'string' || Number.isFinite(rec.kimlik)) ? String(rec.kimlik).trim() : '';
+      if (!id || id.length > 120) return skip('kimlik yok');
+      const type = Object.prototype.hasOwnProperty.call(MV_TYPES, rec.tur) ? MV_TYPES[rec.tur] : null;
+      if (!type) return skip('tanınmayan tür');
+      const key = `${app}/${id}`;
+      if (rec.silindi === true) { if (mvRemove(key)) res.silinen++; else skip('silinecek kayıt yok'); return; }
+      if (rec.gizlilik === 'S4') return skip('S4 cihazdan çıkmaz');
+      if (rec.gizlilik !== undefined && !LEVEL_KEYS.includes(rec.gizlilik)) return skip('gizlilik seviyesi geçersiz');
+      if (!rec.veri || typeof rec.veri !== 'object' || Array.isArray(rec.veri)) return skip('veri yok');
+      if (mvSensitive(rec.veri)) return skip('S4 bilgi içeriyor');
+      /* Gönderen türün varsayılanından daha sıkı seviye seçebilir, daha gevşek değil. */
+      const level = (type.level || rec.gizlilik) ? [type.level || 'S0', rec.gizlilik || 'S0'].sort().pop() : null;
+      const r = type.put(rec.veri, key, { name, level }, rec);
+      if (!r) return skip('geçersiz veri');
+      res[r]++;
+    });
+    const n = res.yeni + res.guncel + res.silinen;
+    if (n) { save(); renderAll(); }
+    if (!opts.quiet) {
+      const parts = [res.yeni && `${res.yeni} yeni`, res.guncel && `${res.guncel} güncellendi`, res.silinen && `${res.silinen} silindi`, res.atlanan.length && `${res.atlanan.length} atlandı`].filter(Boolean);
+      if (n) showInfo(`${name}: ${parts.join(', ')}.`);
+      else showError(`${name} verisinden kayıt alınamadı (${[...new Set(res.atlanan.map(a => a.neden))].join(', ')}).`);
+    }
+    return res;
+  }
+  /* Paylaşılan metinde "memento-veri:" ya da eski "memento-uyku:" satırı varsa onu alır. */
+  function takeProtocolText(text) {
+    const m = String(text || '').match(/memento-(veri|uyku):([A-Za-z0-9_-]+)/);
+    if (!m) return false;
+    const d = decodeSleepB64(m[2]);
+    if (m[1] === 'uyku') takeSleepPayload(d); else takeProtocolPayload(d);
+    return true;
   }
   function openSleep() {
     hubActiveFolders.beden = 'sleep';
@@ -4170,11 +4382,11 @@
     history.replaceState(null, '', location.pathname);
     if (p.has('z')) { openZ(); return; }
     if (p.has('ara')) { openSearch(); return; }
+    if (p.has('veri')) { takeProtocolPayload(decodeSleepB64(p.get('veri'))); return; }
     if (p.has('uyku')) { takeSleepPayload(decodeSleepB64(p.get('uyku'))); return; }
     const text = [p.get('title'), p.get('text'), p.get('url')].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
     if (!text) return;
-    const shared = text.match(/memento-uyku:([A-Za-z0-9_-]+)/);
-    if (shared) { takeSleepPayload(decodeSleepB64(shared[1])); return; }
+    if (takeProtocolText(text)) return;
     committedPrefix += text + ' ';
     updateCaptureUI();
     showDraft();
@@ -4479,6 +4691,7 @@
       try { d = JSON.parse(ev.target.result); } catch {}
       if (d && d.tur === 'memento-oneriler') { takeSuggestions(d); return; }
       if (d && d.tur === 'memento-uyku') { takeSleepPayload(d); return; }
+      if (d && d.tur === MV_TUR) { takeProtocolPayload(d); return; }
       if (!d || !Array.isArray(d.items)) { showError('Bu dosya geçerli bir Memento yedeği değil.'); return; }
       if (!confirm(`Yedekteki ${d.items.length} kayıt, şu anki ${state.items.length} kaydın yerine geçecek. Devam edilsin mi?`)) return;
       await imagesReady;
