@@ -164,7 +164,7 @@ Memento'da: Odak › Dürtü Freni.
 |---|---|---|
 | `baslik` | evet | En çok 200 karakter. |
 | `zaman` | evet | Hatırlatmanın anı. |
-| `tekrar` | hayır | `yok` (varsayılan) ya da `haftalik`. |
+| `tekrar` | hayır | `yok` (varsayılan), `gunluk` (her gün aynı saatte) ya da `haftalik` (her hafta aynı gün ve saatte). Tekrarda `zaman` ilk ya da sıradaki an olabilir; Memento saatini alır. |
 | `tamamlandi` | hayır | `true` ise yapıldı. |
 
 Memento'da: Akış › Günlük Bloklar; takvim ve ajanda bu tarihte gösterir.

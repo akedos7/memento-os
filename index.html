@@ -1459,6 +1459,14 @@
       }
     }
     const weekly = day >= 0 && /(?<![a-zçğöşü])her\s/.test(t);
+    const daily = !weekly && /(?<![a-zçğöşü])her\s+gün(?![a-zçğöşü])/.test(t);
+    if (daily) {
+      /* Her gün tekrarlanan: sıradaki an, kaydın değil bugünün saatine göre. */
+      const now = new Date(), t0 = plusDays(now, 0);
+      if (!time) return { date: t0, time, weekly, daily };
+      const [h, mi] = time.split(':').map(Number);
+      return { date: (h * 60 + mi) >= (now.getHours() * 60 + now.getMinutes()) ? t0 : plusDays(t0, 1), time, weekly, daily };
+    }
     if (!date && /(?<![a-zçğöşü])(haftaya|gelecek hafta|önümüzdeki hafta)(?![a-zçğöşü])/.test(t)) {
       date = day < 0 ? plusDays(today, 7) : plusDays(today, 7 - (today.getDay() + 6) % 7 + (day + 6) % 7);
     }
@@ -1470,7 +1478,7 @@
       const [h, mi] = time.split(':').map(Number);
       date = (h * 60 + mi) >= (made.getHours() * 60 + made.getMinutes()) ? today : plusDays(today, 1);
     }
-    return date ? { date, time, weekly } : null;
+    return date ? { date, time, weekly, daily } : null;
   }
 
   /* ==================== SELF-LEARNING CONTEXT & RETROACTIVE RE-CATEGORIZATION ==================== */
@@ -3731,6 +3739,34 @@
       </div>`;
   }
 
+  /* ==================== GÜNLÜK HAREKET (Nabız / Health Connect) ==================== */
+  function renderBodyDaily() {
+    const log = state.bodyDaily.slice(-30);
+    if (!log.length) return `
+      <div class="card">
+        <div class="card-head"><span>Günlük hareket</span></div>
+        <div style="font-size:11.5px; color:var(--muted);">Adım, dinlenme nabzı ve aktif kalori Nabız uygulamasından gelir. Nabız'da "Memento'ya gönder" dediğinde burada görünür.</div>
+      </div>`;
+    const last = log[log.length - 1];
+    const week = log.filter(d => daysUntil(d.date) > -7);
+    const avg = k => { const v = week.map(d => d[k]).filter(x => x != null); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null; };
+    const n = x => x == null ? '–' : x.toLocaleString('tr-TR');
+    const steps = log.filter(d => d.steps != null).map(d => ({ v: d.steps, label: shortDate(d.date) }));
+    const hr = log.filter(d => d.restingHr != null).map(d => ({ v: d.restingHr, label: shortDate(d.date) }));
+    return `
+      <div class="card">
+        <div class="card-head"><span>Günlük hareket</span><span style="font-size:11px; color:var(--muted);">${esc(shortDate(last.date))} · ${esc(last.source || 'Nabız')}</span></div>
+        <div class="week-stats">
+          <div class="week-stat"><b>${n(last.steps)}</b><span>Adım</span></div>
+          <div class="week-stat"><b>${n(avg('steps'))}</b><span>7 gün ort. adım</span></div>
+          <div class="week-stat"><b>${n(last.restingHr)}</b><span>Dinlenme nabzı</span></div>
+          <div class="week-stat"><b>${n(last.activeKcal)}</b><span>Aktif kcal</span></div>
+        </div>
+        ${steps.length ? `<div style="font-size:11px; color:var(--muted); margin-top:8px;">Adım (son 30 gün)</div>${sparkline(steps)}` : ''}
+        ${hr.length ? `<div style="font-size:11px; color:var(--muted); margin-top:8px;">Dinlenme nabzı</div>${sparkline(hr)}` : ''}
+      </div>`;
+  }
+
   /* ==================== BESLENME GÜNLÜĞÜ ==================== */
   function today() {
     const d = localISO();
@@ -3958,7 +3994,7 @@
       const title = mvText(v.baslik, 200), at = mvTime(v.zaman);
       if (!title || at === null) return null;
       const d = new Date(at);
-      const timeSlot = v.tekrar === 'haftalik' ? `her ${DAYS[d.getDay()]} ${hm(d)}` : `${mvDots(d)} ${hm(d)}`;
+      const timeSlot = v.tekrar === 'haftalik' ? `her ${DAYS[d.getDay()]} ${hm(d)}` : v.tekrar === 'gunluk' ? `her gün ${hm(d)}` : `${mvDots(d)} ${hm(d)}`;
       const done = v.tamamlandi === true;
       const old = state.items.find(i => i.mv === key);
       return mvPutItem(key, Math.min(at, Date.now()), { hub: 'akis', folder: 'daily', title, tag: '#hatırlatma', timeSlot, done, doneAt: done ? (old?.doneAt || Date.now()) : null, level: c.level, source: c.name });
@@ -4118,7 +4154,7 @@
     if (hub.id === 'finans' && folder === 'debts') return renderDebtsTool();
     if (hub.id === 'odak' && folder === 'brake') return renderBrakeTool();
     if (hub.id === 'beden' && folder === 'workout') return renderWorkoutHistory();
-    if (hub.id === 'beden' && folder === 'weight') return renderWeightTool();
+    if (hub.id === 'beden' && folder === 'weight') return renderWeightTool() + renderBodyDaily();
     if (hub.id === 'beden' && folder === 'sleep') return renderSleepTool();
     if (hub.id === 'envanter' && ['kitchen', 'home'].includes(folder)) return renderShoppingTool();
     if (hub.id === 'envanter' && folder === 'tech') {
@@ -4737,6 +4773,7 @@
         lines.push(`DTSTART;VALUE=DATE:${ymd(w.date)}`, `DTEND;VALUE=DATE:${ymd(plusDays(w.date, 1))}`);
       }
       if (w.weekly) lines.push('RRULE:FREQ=WEEKLY');
+      if (w.daily) lines.push('RRULE:FREQ=DAILY');
       lines.push(`SUMMARY:${icsText(ev.title)}`);
       if (ev.note) lines.push(`DESCRIPTION:${icsText(ev.note)}`);
       lines.push(...valarm(ev.title, w.time ? '-PT15M' : 'PT9H'));

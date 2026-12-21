@@ -222,6 +222,19 @@ function run(w) {
     const r = w.eventWhen(it);
     return (it.folder === 'daily' && ymd(r?.date) === '2027-01-12' && r.time === '14:30') || [it, r];
   }));
+  check('Protokol: her gün tekrarlanan hatırlatma sıradaki güne düşer ve takvimde günlük tekrar olur', () => withState('{ items: [] }', () => {
+    mvq(zarf('odak', [{ tur: 'hatirlatma', kimlik: 'h2', veri: { baslik: 'İlaç', zaman: '2026-12-01T23:59:00', tekrar: 'gunluk' } }]));
+    const it = w.eval('state.items[0]');
+    const r = w.eventWhen(it);
+    const now = new Date();
+    const want = ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() + (now.getHours() * 60 + now.getMinutes() > 23 * 60 + 59 ? 1 : 0)));
+    return (it.timeSlot === 'her gün 23:59' && r?.daily === true && r.time === '23:59' && ymd(r.date) === want && w.buildICS().text.includes('RRULE:FREQ=DAILY')) || [it, r];
+  }));
+  check('Beden: günlük hareket kartı Nabız verisini gösterir', () => withState('{ items: [] }', () => {
+    mvq(zarf('spor', [{ tur: 'beden.gunluk', kimlik: '2026-12-21', veri: { tarih: '2026-12-21', adim: 8450, dinlenmeNabiz: 58, aktifKcal: 420 } }]));
+    const html = w.renderBodyDaily();
+    return (html.includes('8.450') && html.includes('58') && html.includes('420')) || html;
+  }));
   check('Protokol: finans işlemi işaretli tutarla, S3 olarak; aynı kimlik çoğalmaz', () => withState('{ items: [] }', () => {
     const rec = { tur: 'finans.islem', kimlik: 'ziraat-991', veri: { tarih: '2026-12-21', tutar: -412.5, karsiTaraf: 'Migros', kategori: 'market' } };
     mvq(zarf('finans', [rec])); mvq(zarf('finans', [rec]));
