@@ -4405,6 +4405,8 @@
     if (!opts.quiet) {
       const parts = [res.yeni && `${res.yeni} yeni`, res.guncel && `${res.guncel} güncellendi`, res.silinen && `${res.silinen} silindi`, res.atlanan.length && `${res.atlanan.length} atlandı`].filter(Boolean);
       if (n) showInfo(`${name}: ${parts.join(', ')}.`);
+      /* Silinmesi istenen kayıt burada hiç yoksa iş zaten tamamdır; hata denirse gönderen uygulama sonsuza dek yeniden yollar. */
+      else if (d.kayitlar.every(r => r?.silindi === true) && res.atlanan.every(a => a.neden === 'silinecek kayıt yok')) showInfo(`${name}: silinecek kayıtlar burada zaten yok.`);
       else showError(`${name} verisinden kayıt alınamadı (${[...new Set(res.atlanan.map(a => a.neden))].join(', ')}).`);
     }
     return res;
