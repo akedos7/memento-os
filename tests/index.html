@@ -613,6 +613,35 @@ function run(w) {
   check('"cumartesi annem" Cumartesi\'yi öğretmez, "Eylül benim arkadaşım" öğretir', () => withState('{ items: [] }', () =>
     w.detectAndLearnContext('cumartesi annem') === null && !!w.detectAndLearnContext('Eylül benim arkadaşım')));
 
+  // Yeni uygulamalar: Mutfak, Sicil, Stüdyo, Pati, Komuta
+  check('Protokol beden.ogun: günün toplamına girer, yeniden gelince çoğalmaz, silinir', () => withState('{ dayLog: {} }', () => {
+    const o = (tarih, kcal) => ({ tur: 'beden.ogun', kimlik: 'log_1', veri: { tarih, ad: 'Tavuklu Pilav', kcal, protein: 50 } });
+    const a = mvq(zarf('mutfak', [o('2026-12-22', 800)])), b = mvq(zarf('mutfak', [o('2026-12-23', 1600)]));
+    const t = [w.dayTotals('2026-12-22').kcal, w.dayTotals('2026-12-23').kcal, w.dayTotals('2026-12-23').protein].join();
+    const c = mvq(zarf('mutfak', [{ tur: 'beden.ogun', kimlik: 'log_1', silindi: true }]));
+    return (a.yeni === 1 && b.guncel === 1 && t === '0,1600,50' && c.silinen === 1 && w.dayTotals('2026-12-23').kcal === 0) || [a, b, t, c];
+  }));
+  check('Protokol envanter: cihaz ve bakım doğru klasöre, arıza durumuyla gider', () => withState('{ items: [] }', () => {
+    mvq(zarf('envanter', [
+      { tur: 'envanter.cihaz', kimlik: 'd1', veri: { ad: 'EVO 8', kategori: 'ses', durum: 'tamirde', konum: 'Masa', garantiBitis: '2027-05-01' } },
+      { tur: 'envanter.cihaz', kimlik: 'd2', veri: { ad: 'Router', kategori: 'ev', durum: 'uzayda' } },
+      { tur: 'envanter.bakim', kimlik: 'b1', veri: { tarih: '2026-12-20', cihaz: 'EVO 8', baslik: 'Kablo değişti', kategori: 'ses', cozuldu: true } }]));
+    const g = k => w.eval(`state.items.find(i => i.mv === 'envanter/${k}')`), d1 = g('d1'), d2 = g('d2'), b1 = g('b1');
+    return (d1.folder === 'studio' && d1.status === 'Bakım / Yenile' && d1.note === 'Tamirde · Masa · Garanti: 01.05.2027' && d2.folder === 'tech' && d2.status === 'Aktif'
+      && b1.title === 'EVO 8: Kablo değişti' && b1.done === true) || [d1, d2, b1];
+  }));
+  check('Protokol muzik.fikir: uzun söz satırlarıyla kalır', () => withState('{ items: [] }', () => {
+    const metin = '[Verse]\n' + 'satır\n'.repeat(300) + 'son';
+    mvq(zarf('studyo', [{ tur: 'muzik.fikir', kimlik: 't_1', veri: { baslik: 'Gece', cesit: 'taslak', bpm: 88, ton: 'C min', sesSn: 78, etiketler: ['Söz'], metin } }]));
+    const i = w.eval('state.items[0]');
+    return (i.hub === 'talamus' && i.folder === 'ideas' && i.note === '88 BPM · C min · ses 1:18 · Söz\n' + metin) || i;
+  }));
+  check('Protokol not: tamamlandi ile yapılmış olarak yazılır', () => withState('{ items: [] }', () => {
+    mvq(zarf('pati', [{ tur: 'not', kimlik: 'evt-1', zaman: '2026-12-22T10:00:00+03:00', veri: { metin: 'Kum temizlendi', alan: 'envanter', klasor: 'home', tamamlandi: true } }]));
+    const i = w.eval('state.items[0]');
+    return (i.done === true && i.folder === 'home' && i.doneAt === Date.parse('2026-12-22T10:00:00+03:00')) || i;
+  }));
+
   // S4 sızıntısı
   check('IBAN ve kart numarası S4 olur, sıradan sayılar olmaz', () => {
     const lv = t => w.itemLevel({ hub: 'talamus', folder: 'inbox', title: t });

@@ -1291,6 +1291,7 @@
   const MERGE_KEYS = {
     items: x => x.id, workouts: x => x.id, meals: x => x.id, learnedEntities: x => x.key,
     weightLog: x => x.date, sleepLog: x => x.date, bodyDaily: x => x.date,
+    extra: x => x.mv || JSON.stringify(x),
     workoutLog: x => JSON.stringify(x), suggestions: x => JSON.stringify(x), declinedNames: x => JSON.stringify(x)
   };
   function merge3(base, mine, theirs, name) {
@@ -4160,6 +4161,8 @@
     return Number.isFinite(x) && x >= lo && x <= hi ? x : null;
   };
   const mvText = (v, max) => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '';
+  /* Şarkı sözü gibi satırları anlamlı metin: satır sonları korunur. */
+  const mvLines = (v, max) => typeof v === 'string' ? v.replace(/\r\n?/g, '\n').trim().slice(0, max) : '';
   const mvDate = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && makeDate(+v.slice(0, 4), +v.slice(5, 7) - 1, +v.slice(8, 10)) ? v : null;
   const mvTime = v => {
     if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v)) return null;
@@ -4203,6 +4206,16 @@
     state[list].sort((a, b) => a.date.localeCompare(b.date));
     return state[list].length <= before ? 'guncel' : 'yeni';
   }
+  /* Öğünün günü değişmiş olabilir, bu yüzden bütün günlerde aranır. */
+  function mvRemoveMeal(key) {
+    let n = 0;
+    Object.values(state.dayLog).forEach(L => {
+      const left = L.extra.filter(x => x.mv !== key);
+      n += L.extra.length - left.length;
+      L.extra = left;
+    });
+    return n;
+  }
   /* Silme yalnız kendi türünün listesine uygulanır: kilo ve günlük beden özeti aynı kimliği (tarih) taşır. */
   function mvRemove(key, list) {
     const n = state[list].length;
@@ -4214,7 +4227,8 @@
     focusCategory: { is: 'İş', kod: 'Kod', muzik: 'Müzik', 'oyun-ara': 'Oyun/Ara' },
     focusResult: { bitti: 'Bitti', yarim: 'Yarım kaldı', dagildi: 'Dikkati dağıldı' },
     brakeKind: { harcama: 'Harcama', yemek: 'Yemek', aliskanlik: 'Alışkanlık-Dürtü' },
-    brakeTrigger: { stres: 'Stres', sikilma: 'Sıkılma', yorgunluk: 'Yorgunluk', uzuntu: 'Üzüntü', aclik: 'Açlık' }
+    brakeTrigger: { stres: 'Stres', sikilma: 'Sıkılma', yorgunluk: 'Yorgunluk', uzuntu: 'Üzüntü', aclik: 'Açlık' },
+    deviceState: { aktif: 'Aktif', arizali: 'Arızalı', tamirde: 'Tamirde', yedekte: 'Yedekte' }
   };
   const mvCode = (field, v) => typeof v === 'string' && Object.prototype.hasOwnProperty.call(MV_LABELS[field], v) ? v : null;
   const mvTraits = it => Object.keys(MV_LABELS).filter(f => it[f]).map(f => MV_LABELS[f][it[f]]).filter(Boolean);
@@ -4264,6 +4278,43 @@
         state.dayLog[date].waterMl = e.waterMl;
       }
       return r;
+    } },
+    'beden.ogun': { level: 'S2', remove: mvRemoveMeal, put(v, key, c) {
+      const date = mvDate(v.tarih), food = mvText(v.ad, 120);
+      const kcal = mvIn(v.kcal, 0, 20000), protein = mvIn(v.protein, 0, 2000);
+      if (!date || !food || (kcal === null && protein === null)) return null;
+      const had = mvRemoveMeal(key) > 0;
+      if (!state.dayLog[date]) state.dayLog[date] = { eaten: [], extra: [], waterMl: 0 };
+      state.dayLog[date].extra.push({ food, kcal: Math.round(kcal || 0), protein: Math.round(protein || 0), source: c.name, level: c.level, mv: key });
+      return had ? 'guncel' : 'yeni';
+    } },
+    'envanter.cihaz': { level: 'S1', put(v, key, c) {
+      const title = mvText(v.ad, 120);
+      if (!title) return null;
+      const studio = v.kategori === 'ses', durum = mvCode('deviceState', v.durum) || 'aktif';
+      const status = durum === 'arizali' || durum === 'tamirde' ? (studio ? 'Bakım / Yenile' : 'Yenilenecek') : durum === 'yedekte' && !studio ? 'İptal / Pasif' : 'Aktif';
+      const until = mvDate(v.garantiBitis);
+      const note = [durum !== 'aktif' && MV_LABELS.deviceState[durum], mvText(v.konum, 80), until && `Garanti: ${mvDots(new Date(mvNoon(until)))}`, mvText(v.not, 300)].filter(Boolean).join(' · ');
+      return mvPutItem(key, Date.now(), { hub: 'envanter', folder: studio ? 'studio' : 'tech', title, note, tag: '#cihaz', status, level: c.level, source: c.name });
+    } },
+    'envanter.bakim': { level: 'S1', put(v, key, c) {
+      const date = mvDate(v.tarih), title = mvText(v.baslik, 200);
+      if (!date || !title) return null;
+      const studio = v.kategori === 'ses', device = mvText(v.cihaz, 120), done = v.cozuldu === true;
+      const old = state.items.find(i => i.mv === key);
+      return mvPutItem(key, Math.min(mvNoon(date), Date.now()), {
+        hub: 'envanter', folder: studio ? 'studio' : 'tech', title: device ? `${device}: ${title}` : title,
+        note: [mvDots(new Date(mvNoon(date))), mvText(v.cesit, 40), mvText(v.ayrinti, 1000)].filter(Boolean).join(' · '),
+        tag: '#bakım', status: done ? '' : studio ? 'Bakım / Yenile' : 'Yenilenecek', done, doneAt: done ? (old?.doneAt || Date.now()) : null, level: c.level, source: c.name
+      });
+    } },
+    'muzik.fikir': { level: 'S1', put(v, key, c, rec) {
+      const title = mvText(v.baslik, 200);
+      if (!title) return null;
+      const bpm = mvIn(v.bpm, 20, 400), sec = mvIn(v.sesSn, 1, 36000);
+      const tags = (Array.isArray(v.etiketler) ? v.etiketler.slice(0, 20) : []).map(t => mvText(t, 40)).filter(Boolean);
+      const head = [bpm !== null && `${Math.round(bpm)} BPM`, mvText(v.ton, 20), sec !== null && `ses ${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`, ...tags].filter(Boolean).join(' · ');
+      return mvPutItem(key, mvTime(rec.zaman) ?? Date.now(), { hub: 'talamus', folder: 'ideas', title, note: [head, mvLines(v.metin, 5000)].filter(Boolean).join('\n'), tag: v.cesit === 'taslak' ? '#şarkı-taslağı' : '#müzik', level: c.level, source: c.name });
     } },
     'odak.oturum': { level: 'S1', put(v, key, c) {
       const start = mvTime(v.baslangic), dk = mvIn(v.dakika, 1, 600);
@@ -4315,7 +4366,8 @@
       if (!text) return null;
       const hub = HUBS.find(h => h.id === v.alan), folder = hub?.folders.find(f => f.id === v.klasor);
       const r = folder ? { hub: hub.id, folder: folder.id } : classifyInput(text);
-      return mvPutItem(key, mvTime(rec.zaman) ?? Date.now(), { hub: r.hub, folder: r.folder, title: text, tag: r.tag || '', status: r.status || '', timeSlot: r.timeSlot || '', amount: r.amount ?? null, cooldownUntil: r.cooldownUntil || null, level: c.level, source: c.name });
+      const done = v.tamamlandi === true ? { done: true, doneAt: mvTime(rec.zaman) ?? Date.now() } : {};
+      return mvPutItem(key, mvTime(rec.zaman) ?? Date.now(), { hub: r.hub, folder: r.folder, title: text, tag: r.tag || '', status: r.status || '', timeSlot: r.timeSlot || '', amount: r.amount ?? null, cooldownUntil: r.cooldownUntil || null, ...done, level: c.level, source: c.name });
     } }
   };
   function takeProtocolPayload(d, opts = {}) {
@@ -4337,7 +4389,7 @@
       const type = Object.prototype.hasOwnProperty.call(MV_TYPES, rec.tur) ? MV_TYPES[rec.tur] : null;
       if (!type) return skip('tanınmayan tür');
       const key = `${app}/${id}`;
-      if (rec.silindi === true) { if (mvRemove(key, type.list || 'items')) res.silinen++; else skip('silinecek kayıt yok'); return; }
+      if (rec.silindi === true) { if (type.remove ? type.remove(key) : mvRemove(key, type.list || 'items')) res.silinen++; else skip('silinecek kayıt yok'); return; }
       if (rec.gizlilik === 'S4') return skip('S4 cihazdan çıkmaz');
       if (rec.gizlilik !== undefined && !LEVEL_KEYS.includes(rec.gizlilik)) return skip('gizlilik seviyesi geçersiz');
       if (!rec.veri || typeof rec.veri !== 'object' || Array.isArray(rec.veri)) return skip('veri yok');

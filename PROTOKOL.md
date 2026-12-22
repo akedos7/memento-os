@@ -28,7 +28,7 @@ Bu belge uygulamalar için sözleşmedir. Bir alan eklemek geriye uyumludur; bir
 |---|---|---|
 | `tur` | evet | Her zaman `"memento-veri"`. |
 | `v` | evet | Protokol sürümü, tam sayı. Memento kendi bildiğinden büyük sürümü **reddeder** ve "Memento'yu güncelle" der. |
-| `kaynak.uygulama` | evet | Gönderen uygulamanın kısa adı: küçük harf, rakam, tire; 1–40 karakter (`synchroption`, `spor`, `odak`, `finans`). Bir kez seçilir, değişmez: tekilleştirme buna dayanır. |
+| `kaynak.uygulama` | evet | Gönderen uygulamanın kısa adı: küçük harf, rakam, tire; 1–40 karakter (`synchroption`, `spor`, `odak`, `finans`, `mutfak`, `envanter`, `pati`, `studyo`, `komuta`). Bir kez seçilir, değişmez: tekilleştirme buna dayanır. |
 | `kaynak.ad` | hayır | Kullanıcıya gösterilen ad (`"Synchroption"`). Yoksa `uygulama` gösterilir. |
 | `kaynak.surum` | hayır | Gönderen uygulamanın sürümü; hata ayıklamak için. |
 | `zaman` | hayır | Zarfın oluşturulduğu an, ISO 8601, saat dilimiyle. |
@@ -134,6 +134,61 @@ Günün toplamları. Gün içinde birkaç kez gönderilebilir, son gelen geçerl
 
 En az bir sayı olmalı. Memento'da: `bodyDaily` (günde bir); `suMl` varsa o günün su toplamı da güncellenir.
 
+### `beden.ogun` · Mutfak · varsayılan S2
+
+Yenen bir öğün.
+
+| Alan | Zorunlu | Anlamı |
+|---|---|---|
+| `tarih` | evet | Yendiği gün (telefonun saatine göre). |
+| `ad` | evet | En çok 120 karakter. |
+| `kcal`, `protein` | en az biri | 0–20000 kcal, 0–2000 g; yenen porsiyonların toplamı. |
+
+Memento'da: Beden › Beslenme, "Plan dışı yediklerin" (`dayLog.extra`); günün kalori ve protein toplamına girer.
+
+### `envanter.cihaz` · Sicil · varsayılan S1
+
+| Alan | Zorunlu | Anlamı |
+|---|---|---|
+| `ad` | evet | En çok 120 karakter. |
+| `kategori` | hayır | `ses` ise Stüdyo & Ekipman; `pc`, `depolama`, `ev` ya da yoksa Teknoloji & Abonelik. |
+| `durum` | hayır | `aktif` (varsayılan), `arizali`, `tamirde`, `yedekte`. |
+| `konum` | hayır | En çok 80 karakter. |
+| `garantiBitis` | hayır | Tarih. |
+| `not` | hayır | En çok 300 karakter. |
+
+**Seri numarası gönderilmez.** Memento'da: Envanter & Alan.
+
+### `envanter.bakim` · Sicil · varsayılan S1
+
+| Alan | Zorunlu | Anlamı |
+|---|---|---|
+| `tarih` | evet | Bakımın günü. |
+| `baslik` | evet | En çok 200 karakter. |
+| `cihaz` | hayır | Cihazın adı. |
+| `kategori` | hayır | Cihazınki gibi; klasörü belirler. |
+| `cesit` | hayır | "Parça Değişimi" gibi kısa ad, en çok 40 karakter. |
+| `ayrinti` | hayır | En çok 1000 karakter. |
+| `cozuldu` | hayır | `true` ise tamamlandı. |
+
+Cihaz ve bakım kayıtları Memento'da aynı listededir; silinen kaydın türü bilinmiyorsa ikisinden biri yazılabilir.
+
+### `muzik.fikir` · Stüdyo · varsayılan S1
+
+Bir fikir ya da şarkı taslağı. Ses dosyası gönderilmez.
+
+| Alan | Zorunlu | Anlamı |
+|---|---|---|
+| `baslik` | evet | En çok 200 karakter. |
+| `cesit` | hayır | `fikir` (varsayılan) ya da `taslak`. |
+| `metin` | hayır | Not ya da söz, en çok 5000 karakter; satır sonları korunur. |
+| `bpm` | hayır | 20–400. |
+| `ton` | hayır | `"C min"` gibi. |
+| `sesSn` | hayır | Telefondaki ses kaydının süresi. |
+| `etiketler` | hayır | En çok 20 kısa metin. |
+
+Memento'da: Talamus › Fikir & Proje.
+
 ### `odak.oturum` · hatırlatıcı/odak · varsayılan S1
 
 Tamamlanmış bir odak oturumu.
@@ -204,6 +259,9 @@ Serbest metin, kullanıcının Memento'ya yazdığı gibi.
 |---|---|---|
 | `metin` | evet | En çok 1000 karakter. |
 | `alan`, `klasor` | hayır | Memento'daki hedef (`finans` / `cashflow` gibi). İkisi de geçerliyse oraya gider; yoksa Memento'nun sınıflandırıcısı karar verir. |
+| `tamamlandi` | hayır | `true` ise yapılmış olarak yazılır (Pati'nin "kum temizlendi" kaydı gibi). |
+
+Pati (`envanter` / `home`) ve Komuta (`finans` / `market`, günde bir özet) bu türü kullanır.
 
 ## 4. Aktarım yolları
 
