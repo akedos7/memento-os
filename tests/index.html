@@ -217,6 +217,27 @@ function run(w) {
     const it = w.eval('state.items');
     return (it.length === 1 && it[0].folder === 'brake' && it[0].amount === -2500 && it[0].brakeResult === 'vazgecti' && it[0].cooldownUntil === Date.parse('2026-12-22T10:00:00+03:00')) || it;
   }));
+  check('Protokol: odak kategorisi, sonucu ve fren türü, tetikleyicisi saklanır; tanınmayan değer atılır', () => withState('{ items: [] }', () => {
+    mvq(zarf('odak', [
+      { tur: 'odak.oturum', kimlik: 'k1', veri: { baslangic: '2026-12-21T10:00:00+03:00', dakika: 25, kategori: 'kod', sonuc: 'dagildi' } },
+      { tur: 'odak.fren', kimlik: 'k2', zaman: '2026-12-21T10:00:00+03:00', veri: { istek: 'Tatlı', cesit: 'yemek', tetikleyici: 'constructor' } }]));
+    const a = w.eval("state.items.find(i => i.mv === 'odak/k1')"), b = w.eval("state.items.find(i => i.mv === 'odak/k2')");
+    const md = w.buildVaultFiles().map(f => f.data).join();
+    return (a.focusCategory === 'kod' && a.focusResult === 'dagildi' && b.brakeKind === 'yemek' && b.brakeTrigger === null && b.amount === null
+      && md.includes('kategori: kod') && md.includes('cesit: yemek')) || [a, b];
+  }));
+  check('Protokol: aylık hatırlatma ayın o gününe düşer, kısa ayda son güne', () => withState('{ items: [] }', () => {
+    mvq(zarf('odak', [{ tur: 'hatirlatma', kimlik: 'a1', veri: { baslik: 'Kira', zaman: '2026-01-31T23:59:00', tekrar: 'aylik', ayGunu: 31 } }]));
+    const r = w.eventWhen(w.eval('state.items[0]')), n = new Date();
+    return (ymd(r?.date) === ymd(new Date(n.getFullYear(), n.getMonth() + 1, 0)) && r.time === '23:59'
+      && w.buildICS().text.includes('RRULE:FREQ=MONTHLY;BYMONTHDAY=28,29,30,31;BYSETPOS=-1')) || r;
+  }));
+  check('Protokol: X günde bir hatırlatma dizinin sıradaki gününe düşer', () => withState('{ items: [] }', () => {
+    const n = new Date(), at = k => new Date(n.getFullYear(), n.getMonth(), n.getDate() + k);
+    mvq(zarf('odak', [{ tur: 'hatirlatma', kimlik: 'g1', veri: { baslik: 'Çiçek', zaman: ymd(at(-4)) + 'T23:59:00', tekrar: 'aralik', aralikGun: 3 } }]));
+    const r = w.eventWhen(w.eval('state.items[0]'));
+    return (ymd(r?.date) === ymd(at(2)) && w.buildICS().text.includes('RRULE:FREQ=DAILY;INTERVAL=3')) || r;
+  }));
   check('Protokol: hatırlatma takvimde o tarihte görünür', () => withState('{ items: [] }', () => {
     mvq(zarf('odak', [{ tur: 'hatirlatma', kimlik: 'h1', veri: { baslik: 'Dişçi', zaman: '2027-01-12T14:30:00' } }]));
     const it = w.eval('state.items[0]');
