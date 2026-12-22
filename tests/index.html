@@ -189,6 +189,11 @@ function run(w) {
     const log = w.eval('state.sleepLog');
     return (log.length === 1 && log[0].bed === '23:00') || log;
   }));
+  check('Protokol: burada olmayan kaydın silinmesi hata sayılmaz', () => withState('{ items: [] }', () => {
+    const el = w.document.getElementById('infoToast'); el.textContent = '';
+    const r = w.takeProtocolPayload(zarf('mutfak', [{ tur: 'beden.ogun', kimlik: 'yok', silindi: true }]));
+    return (r.silinen === 0 && /zaten yok/.test(el.textContent)) || [r, el.textContent];
+  }));
   check('Protokol: kilo günde bir, güncel kilo en yeni ölçüm', () => withState('{ items: [], weightLog: [{ date: "2026-12-25", kg: 58 }] }', () => {
     mvq(zarf('spor', [{ tur: 'beden.kilo', kimlik: 'k1', veri: { tarih: '2026-12-20', kg: 56.44 } }, { tur: 'beden.kilo', kimlik: 'k2', veri: { tarih: '2026-12-25', kg: 57.2 } }]));
     const log = w.eval('state.weightLog');
