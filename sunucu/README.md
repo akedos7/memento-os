@@ -1,14 +1,10 @@
 # Memento'yu kendi sunucunda yayınlamak
 
-Bu klasör Memento'yu GitHub Pages yerine kendi sunucunda (örneğin Hetzner) yayınlar. Kayıtların sunucuya gitmez, yine yalnızca tarayıcında durur; sunucu yalnızca uygulamanın dosyalarını verir.
+Bu klasör Memento'yu GitHub Pages yerine Tailscale kurulu kendi sunucunda yayınlar. Alan adı gerekmez. Kayıtların sunucuya gitmez, yine yalnızca tarayıcında durur; sunucu yalnızca uygulamanın dosyalarını verir.
 
-## Gerekenler
+Memento sunucudaki diğer projelerin yanına ayrı bir kapıyla (8444) eklenir: `https://<makine-adı>.<tailnet>.ts.net:8444/index.html`
 
-- Ubuntu 24.04 ya da Debian 12 (veya daha yeni) bir sunucu
-- Bir alan adı, örneğin `memento.alanadin.com`, ve A kaydı sunucunun IP adresini gösterecek. IPv6 adresin yoksa AAAA kaydı ekleme.
-- 80 ve 443 numaralı kapılar açık. Hetzner panelindeki güvenlik duvarını da kontrol et.
-
-Alan adını baştan kalıcı seç. Tarayıcı kayıtları adrese bağlı tutar; adres her değiştiğinde aşağıdaki veri taşımayı yeniden yapman gerekir.
+Adres yalnızca Tailscale'e bağlı cihazlardan açılır. Telefonunda da Tailscale kurulu ve aynı hesapla açık olmalı. Uygulama bir kez açıldıktan sonra Tailscale kapalıyken de çevrimdışı çalışır. (Herkese açık yayın, yani Tailscale Funnel, yalnızca 443, 8443 ve 10000 kapılarında olur.)
 
 ## Kurulum
 
@@ -17,10 +13,12 @@ Sunucuda:
 ```bash
 git clone https://github.com/akedos7/memento-os.git
 cd memento-os
-sudo bash sunucu/kur.sh memento.alanadin.com
+sudo bash sunucu/kur.sh
 ```
 
-Betik Caddy'yi kurar, HTTPS sertifikasını aldırır ve main dalını yayına alır. 80 ya da 443'ü başka bir program kullanıyorsa hiçbir şey değiştirmeden durur. Var olan Caddy ayarını silmez, sonuna bir satır ekler.
+Sonunda Memento'nun adresini yazar. 8444 doluysa hiçbir şey değiştirmeden durur; başka kapı için `sudo bash sunucu/kur.sh 8445`. Yeni paket kurmaz, diğer projelerin dosyalarına ve kapılarına dokunmaz.
+
+Kapıyı baştan kalıcı seç. Tarayıcı kayıtları adrese ve kapıya bağlı tutar; değişirse aşağıdaki veri taşımayı yeniden yapman gerekir.
 
 Sonrasında main dalına giren her değişiklik yaklaşık bir dakika içinde yayına çıkar. Yeni sürümde eksik dosya varsa eskisi yayında kalır.
 
@@ -38,13 +36,13 @@ Memento'yu kullandığın her cihaz ve tarayıcı için:
 
 ## Diğer uygulamalar
 
-Synchroption, Pusula, Kese ve Nabız'da **Ayarlar › Memento adresi** alanına `https://memento.alanadin.com/index.html` yaz. Yazmazsan eski adresi açmaya devam ederler.
+Synchroption, Pusula, Kese ve Nabız'da **Ayarlar › Memento adresi** alanına kurulumun yazdığı adresi (`:8444/index.html` ile biten) yaz. Yazmazsan eski adresi açmaya devam ederler.
 
 ## Sorun olursa
 
 | Ne | Komut |
 |---|---|
-| Sertifika ya da erişim | `journalctl -u caddy -n 50` |
+| Adres açılmıyor | `tailscale serve status` ve `journalctl -u memento-web -n 50` |
 | Yeni sürüm yayına çıkmadı | `journalctl -u memento-yayinla -n 50` |
 | Hangi sürüm yayında | `readlink /srv/memento/yayin` |
 | Hemen yayınla | `sudo systemctl start memento-yayinla` |
@@ -54,7 +52,8 @@ Depo başka bir yere taşınırsa `/etc/memento.conf` içindeki `DEPO` satırın
 ## Geri alma
 
 ```bash
-sudo systemctl disable --now memento-yayinla.timer
-sudo sed -i '\|^import /etc/caddy/memento.caddy$|d' /etc/caddy/Caddyfile
-sudo systemctl reload caddy
+sudo tailscale serve --https=8444 off
+sudo systemctl disable --now memento-yayinla.timer memento-web.service
 ```
+
+`tailscale serve reset` kullanma, diğer projelerin yayınını da siler.
