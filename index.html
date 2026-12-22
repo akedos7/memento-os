@@ -856,7 +856,7 @@
       <select id="rFolder"></select>
     </div>
     <label id="learnMoveWrap" style="display:none; align-items:center; gap:8px; margin-top:10px; font-size:11.5px; color:var(--accent); cursor:pointer;">
-      <input type="checkbox" id="learnMoveCheck" checked style="width:15px; height:15px;" />
+      <input type="checkbox" id="learnMoveCheck" style="width:15px; height:15px;" />
       <span id="learnMoveLabel"></span>
     </label>
     <div class="row-flex" style="justify-content:flex-end; margin-top:12px;">
@@ -1090,15 +1090,23 @@
     }
     if (ptrText) ptrText.textContent = 'Güncelleniyor...';
 
+    /* Önbellek silinmez: internet yoksa uygulama bir daha açılamazdı. Yeni sürüm gerçekten indiyse sayfa yenilenir. */
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), 10000);
+    let ok = false;
     try {
-      if ('caches' in window) {
-        const keys = await caches.keys();
-        await Promise.all(keys.map(k => caches.delete(k)));
-      }
-      if ('serviceWorker' in navigator) {
-        const regs = await navigator.serviceWorker.getRegistrations();
-        await Promise.all(regs.map(r => r.update()));
-      }
+      const res = await fetch('./index.html', { cache: 'reload', headers: { 'X-Memento-Guncelle': '1' }, signal: stop.signal });
+      ok = res.ok && (await res.text()).includes('carouselTrack');
+    } catch (e) {}
+    clearTimeout(timer);
+    if (!ok) {
+      resetPtrUI();
+      showInfo('Güncellenemedi: internete ya da sunucuya ulaşılamıyor. Uygulama eldeki sürümle çalışmaya devam ediyor.');
+      return;
+    }
+    try {
+      const regs = await navigator.serviceWorker?.getRegistrations() || [];
+      await Promise.all(regs.map(r => r.update()));
     } catch (e) {}
 
     setTimeout(() => {
@@ -1517,7 +1525,7 @@
   // Kökten sonra yalnızca gerçek Türkçe ekler kabul edilir: "hat" → "hattım" olur, "hatırlat" olmaz.
   const SUFFIX = "(?:'?(?:l[ae]r|[iuü]m[iuü]z|n[iuü]z|[iuü][mn]|s[iuü]n?|[iuü]|[mnk]|y?[ae]|n?[dt][ae](?:n|ki)?|n[iuü]n?|n[ae]|y[iuü]m?|l[iuü][kğ]?|s[iuü]z|c[iuü]|y?l[ae]|[dt][iuü]r?|m[iuü]ş|m[ae]k?|[ny][ae]c[ae][kğ]|ki)){0,5}";
   // Ek kuralına uyduğu halde başka anlama gelen kelimeler.
-  const FALSE_FRIENDS = /^(kasim.*|kasa.*|altin(da|dan|daki)|hata.*|hatta|işte|artik|eksik|öğleden)$/;
+  const FALSE_FRIENDS = /^(kasim.*|kasa.*|altin(da|dan|daki)|hata.*|hatta|işte|artik|eksik|öğleden|prime)$/;
   const wordRxCache = new Map();
   function wordRx(term) {
     let rx = wordRxCache.get(term);
@@ -1564,7 +1572,17 @@
   const INCOME_WORDS = ['maaş', 'prim', 'ikramiye', 'gelir', 'kazandım', 'kazanç', 'geldi', 'yattı', 'tahsil', 'iade', 'burs', 'harçlık', 'sattım', 'kira geliri', 'alacağımı aldım', 'ödeme aldım', 'para aldım', 'avans'];
   function isIncomeText(raw) {
     if (hasWord(raw, ['harcad', 'ödedi', 'verdi', 'gitti'])) return false;
-    return hasWord(raw, INCOME_WORDS);
+    if (!hasWord(raw, INCOME_WORDS)) return false;
+    /* "geldi", "yattı" ve "prim" tek başına gelirdir; yanında fatura, kargo, sigorta gibi bir ödeme varsa giderdir. */
+    if (hasWord(raw, INCOME_WORDS.filter(w => !WEAK_INCOME.includes(w)))) return true;
+    return !isBillText(raw);
+  }
+  const WEAK_INCOME = ['geldi', 'yattı', 'prim'];
+  const BILL_WORDS = ['fatura', 'faturası', 'aidat', 'taksit', 'ekstre', 'sigorta', 'sigortası', 'kasko', 'vergi', 'vergisi', 'ceza', 'cezası', 'kargo', 'sipariş', 'abonelik', 'aboneliği',
+    'elektrik', 'doğalgaz', 'internet', 'hesap geldi'];
+  /* "sigortadan 5.000 TL geldi" ödeme değil gelirdir: -dan/-den alan sözcük sayılmaz. */
+  function isBillText(raw) {
+    return BILL_WORDS.some(b => (fold(raw).match(wordRx(b)) || []).some(w => !/[dt][ae]n$/.test(w)));
   }
   function fmtAmount(n) {
     return Number(n).toLocaleString('tr-TR', { maximumFractionDigits: 2 });
@@ -1602,6 +1620,10 @@
         }
       }
     }
+    /* Yılsız tarih: "25.12", "25/12". Başlıkta tutar, ölçü ve saatle karışmasın diye ay iki haneli olmalı. */
+    const near = (mo, d) => { const x = makeDate(today.getFullYear(), mo, d); return x && x < today ? makeDate(today.getFullYear() + 1, mo, d) : x; };
+    if (!date && (m = fold(item.timeSlot || '').match(/(?<![\d.,:/]|saat )(\d{1,2})[./](\d{1,2})(?![\d:/]|[.,]\d)/) ||
+      fold(item.title).match(/(?<![\d.,:/₺+-]|₺ |saat )(\d{1,2})[./](0[1-9]|1[0-2])(?![\d:/]|[.,]\d|\s*(?:tl|₺|lira|bin|milyon|kg|gr|g|lt|l|ml|km|cm|mm|m|m2|inç|puan|dk|sa|saat|x|dolar|euro|usd|eur|\$|€|%)(?![a-zçğöşü]))/))) date = near(m[2] - 1, +m[1]);
     const weekly = day >= 0 && /(?<![a-zçğöşü])her\s/.test(t);
     const daily = !weekly && /(?<![a-zçğöşü])her\s+gün(?![a-zçğöşü])/.test(t);
     if (daily) {
@@ -1613,7 +1635,7 @@
     }
     /* Protokolden gelen "her ayın 31. günü 09:00" ve "22.12.2026 09:00 · 3 günde bir": yine bugüne göre sıradaki an. */
     const slot = fold(item.timeSlot || '');
-    const monthDay = +(slot.match(/^her ay[ıi]n (\d{1,2})/) || [])[1] || 0;
+    const monthDay = Math.min(31, +(t.match(/(?<![a-zçğöşü])her ay[ıi]n (\d{1,2})(?!\d)/) || [])[1] || 0);
     const every = +(slot.match(/· (\d{1,3}) günde bir$/) || [])[1] || 0;
     if (monthDay || (every && date)) {
       const now = new Date(), t0 = plusDays(now, 0);
@@ -1629,15 +1651,44 @@
     if (!date && /(?<![a-zçğöşü])(haftaya|gelecek hafta|önümüzdeki hafta)(?![a-zçğöşü])/.test(t)) {
       date = day < 0 ? plusDays(today, 7) : plusDays(today, 7 - (today.getDay() + 6) % 7 + (day + 6) % 7);
     }
+    if (!date && (m = t.match(/(?<![a-zçğöşü\d.,])(\d{1,3}|bir|iki|üç|dört|beş|alti|yedi|sekiz|dokuz|on)\s+(gün|hafta|ay)\s+sonra(?![a-zçğöşü])/))) {
+      const n = +m[1] || ['bir', 'iki', 'üç', 'dört', 'beş', 'alti', 'yedi', 'sekiz', 'dokuz', 'on'].indexOf(m[1]) + 1;
+      date = m[2] === 'gün' ? plusDays(today, n) : m[2] === 'hafta' ? plusDays(today, n * 7)
+        : new Date(today.getFullYear(), today.getMonth() + n, Math.min(today.getDate(), new Date(today.getFullYear(), today.getMonth() + n + 1, 0).getDate()));
+    }
+    if (!date && (m = t.match(/(?<![a-zçğöşü])((?:gelecek|önümüzdeki)\s+)?ayin\s+(\d{1,2})(?!\d)/)) && +m[2] >= 1 && +m[2] <= 31) {
+      const inMonth = k => new Date(today.getFullYear(), today.getMonth() + k, Math.min(+m[2], new Date(today.getFullYear(), today.getMonth() + k + 1, 0).getDate()));
+      date = m[1] || inMonth(0) < today ? inMonth(1) : inMonth(0);
+    }
+    if (!date && /(?<![a-zçğöşü])ay(?:in)? sonu/.test(t)) date = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+    if (!date && /(?<![a-zçğöşü])hafta ?sonu/.test(t)) date = plusDays(today, (6 - today.getDay() + 7) % 7);
     if (!date && /(öbür gün|ertesi gün|yarindan sonra)/.test(t)) date = plusDays(today, 2);
     if (!date && hasTerm(t, 'yarın')) date = plusDays(today, 1);
     if (!date && hasWord(t, ['bugün', 'bu akşam', 'bu gece'])) date = today;
     if (!date && day >= 0) date = plusDays(today, ((day - today.getDay() + 7) % 7) || 7);
+    const explicit = !!date;
     if (!date && time) {
       const [h, mi] = time.split(':').map(Number);
       date = (h * 60 + mi) >= (made.getHours() * 60 + made.getMinutes()) ? today : plusDays(today, 1);
     }
-    return date ? { date, time, weekly, daily } : null;
+    return date ? { date, time, weekly, daily, explicit } : null;
+  }
+  /* Takvime girecek an. Akış'taki her tarihli kayıt girer. Konusu yüzünden başka klasöre düşen kayıt ("yarın 10:00 proje sunumu")
+     yalnızca açıkça ileri bir tarih söylüyorsa girer; olmuş bir şeyi anlatıyorsa, geçtiyse ya da gizliyse (S4) girmez. */
+  function plannedAt(it) {
+    const w = eventWhen(it);
+    if (!w || it.hub === 'akis') return w;
+    if (it.mv || it.dueDate || itemLevel(it) === 'S4' || isPastTalk(it.title)) return null;
+    if (w.weekly || w.daily || w.monthDay || w.every) return w.time ? w : null;
+    if (!w.explicit || w.date < isoToDate(localISO())) return null;
+    const made = new Date(it.id), day0 = plusDays(made, 0);
+    return w.date > day0 || (w.time && w.time > hm(made)) ? w : null;
+  }
+  function isPastTalk(title) {
+    if (hasWord(title, ['dün', 'geçen hafta', 'geçen gün'])) return true;
+    return String(title).toLocaleLowerCase('tr-TR').split(/[^a-zçğıöşü]+/).some(w =>
+      COMMON_VERB.has(w) || (/(?:[fstkçşhp]t|[^fstkçşhp]d)[ıiuü]m$|(?:[fstkçşhp]t|[^fstkçşhp]d)[uü]k$|[^fstkçşhp]d[ıi]k$/.test(w) && !['yardım', 'adım', 'düdük', 'sandık', 'tanıdık', 'sadık'].includes(w)) ||
+      ['gittik', 'yaptık', 'baktık', 'çıktık', 'içtik', 'geçtik'].includes(w));
   }
 
   /* ==================== SELF-LEARNING CONTEXT & RETROACTIVE RE-CATEGORIZATION ==================== */
@@ -1668,11 +1719,31 @@
     return null;
   }
 
-  function retroactiveReclassify(rule) {
+  /* Öğrenilen ad yüzünden yeri değişmemesi gereken kayıtlar: para hareketi, odak oturumu, hedef, başka uygulamadan gelen. */
+  const staysPut = i => i.hub === 'finans' || (i.hub === 'odak' && i.folder === 'timer') || (i.hub === 'akis' && i.folder === 'goals') || !!i.mv;
+  const PLACE = ['hub', 'folder', 'tag', 'status', 'learned'];
+  const placeOf = i => ({ id: i.id, ...Object.fromEntries(PLACE.map(k => [k, i[k]])) });
+  /* Taşınanları ve öğrenilen kuralı eski hâline döndürür. */
+  function undoLearning(res, extra = []) {
+    [...(res?.before || []), ...extra].forEach(b => {
+      const it = state.items.find(i => i.id === b.id);
+      if (it) PLACE.forEach(k => { if (b[k] === undefined) delete it[k]; else it[k] = b[k]; });
+    });
+    if (res) {
+      state.learnedEntities = state.learnedEntities.filter(e => fold(e.key) !== res.rule.key);
+      if (res.oldRule) state.learnedEntities.unshift(res.oldRule);
+    }
+    save();
+    renderAll();
+    showInfo('Geri alındı.');
+  }
+  function retroactiveReclassify(rule, before = []) {
     let movedCount = 0;
     state.items.forEach(item => {
+      if (staysPut(item)) return;
       if (hasTerm(item.title, rule.key) || hasTerm(item.note || '', rule.key)) {
         if (item.hub !== rule.hub || item.folder !== rule.folder) {
+          before.push(placeOf(item));
           item.hub = rule.hub;
           item.folder = rule.folder;
           if (!item.tag || ['#gelen', '#insanlar', '#fikir'].includes(item.tag)) {
@@ -1700,11 +1771,13 @@
       tag,
       status
     };
+    const oldRule = existingIdx >= 0 ? state.learnedEntities[existingIdx] : null;
+    const before = [];
     if (existingIdx >= 0) state.learnedEntities[existingIdx] = rule;
     else state.learnedEntities.unshift(rule);
-    const movedCount = retroactiveReclassify(rule);
+    const movedCount = retroactiveReclassify(rule, before);
     save();
-    return { rule, movedCount };
+    return { rule, movedCount, before, oldRule };
   }
 
   function detectAndLearnContext(raw) {
@@ -1744,6 +1817,9 @@
     const possessive = CONCEPT_MAP.some(e => e.keys.some(k => fold(k) === concept && /m$/.test(k) && e.keys.some(b => b !== k && fold(k).startsWith(fold(b).slice(0, -1)))));
     const capital = /^[A-ZÇĞİÖŞÜ]/.test(entityWords[0]);
     if (!(r[1] || possessive || concept !== r[3] || (r[2] && capital))) return null;
+
+    /* "cumartesi annem" bir plandır, Cumartesi'yi öğretmez. */
+    if (!r[1] && entityWords.some(w => [...DAYS, 'hafta', 'haftasonu', 'öğle', 'öğlen'].some(d => fold(d) === fold(w)))) return null;
 
     const candidateEntity = entityWords.join(' ');
     const candidateConcept = concept;
@@ -1875,6 +1951,7 @@
       .filter(w => w.length >= 3 && !VERB_END.test(w) && !COMMON_VERB.has(w)).flatMap(w => extractStems(w)))];
   }
   function learnRoute(item, to, delta) {
+    if (itemLevel(item) === 'S4') return;
     brainStems(`${item.title} ${item.note || ''}`).forEach(s => synTouch(state.synapses, `${s}>${to}`, delta));
   }
   /* Düzeltme: kullanıcı kaydı başka klasöre taşıdı. */
@@ -2467,13 +2544,14 @@
     state.items.unshift(newItem);
     const attended = attend(newItem);
     wmPush(`${newItem.hub}/${newItem.folder}`);
-    learnCooccurrence(fullText);
+    if (itemLevel(newItem) !== 'S4') learnCooccurrence(fullText);
     const saved = save();
     renderAll();
     if (!saved) return;
     if (taught) {
       const movedNote = taught.movedCount > 0 ? ` · <span>${taught.movedCount} önceki kayıt taşındı</span>` : '';
       const rel = taught.schema ? ` (${esc(taught.schema)} şemasına: ${esc(taught.role)})` : '';
+      if (taught.movedCount) showInfo(`"${taught.rule.display}" öğrenildi, ${taught.movedCount} önceki kayıt ${folderLabel(taught.rule.hub, taught.rule.folder)} klasörüne taşındı.`, 'Geri al', () => undoLearning(taught));
       showWhisper(`↳ Kaydedildi ve öğrenildi: <span>${esc(taught.rule.display)}</span>${rel} → ${hubObj.name} · ${folderObj.name}${movedNote}`);
       return;
     }
@@ -3142,9 +3220,19 @@
   /* ==================== GİZLİLİK SEVİYESİ ==================== */
   const LEVELS = { S0: 'Açık', S1: 'Kişisel', S2: 'Hassas', S3: 'Çok hassas', S4: 'Dışarı çıkmaz' };
   const LEVEL_KEYS = Object.keys(LEVELS);
+  /* IBAN ya da kart numarası, yanında "IBAN" yazmasa da. Kart numarası sağlama basamağıyla (Luhn) ayırt edilir. */
+  function hasAccountNo(text) {
+    if (!/\d{4}/.test(text)) return false;
+    if (/(?<![a-zçğıöşü])TR[\s-]?\d{2}(?:[\s-]?\d){22}(?!\d)/i.test(text)) return true;
+    return (text.match(/(?<!\d)(?:\d{4}([ -]?)\d{4}\1\d{4}\1\d{4}|3[47]\d{2}[ -]?\d{6}[ -]?\d{5})(?!\d)/g) || []).some(x => {
+      const d = x.replace(/\D/g, '');
+      return [...d].reverse().reduce((t, c, k) => t + (k % 2 ? (+c * 2 > 9 ? +c * 2 - 9 : +c * 2) : +c), 0) % 10 === 0;
+    });
+  }
   function itemLevel(it) {
     if (LEVEL_KEYS.includes(it.level)) return it.level;
-    if (hasWord(`${it.title} ${it.note || ''}`, ['şifre', 'parola', 'iban'])) return 'S4';
+    const text = `${it.title} ${it.note || ''}`;
+    if (hasWord(text, ['şifre', 'parola', 'iban']) || hasAccountNo(text)) return 'S4';
     if (it.hub === 'finans' || ['people', 'psych', 'docs'].includes(it.folder)) return 'S3';
     return it.hub === 'beden' ? 'S2' : 'S1';
   }
@@ -3173,7 +3261,8 @@
   function weekData(items, now = Date.now()) {
     const since = now - 7 * 864e5;
     const recent = items.filter(i => i.id >= since);
-    const sum = fn => recent.filter(i => i.amount !== null && i.amount !== undefined && fn(i.amount)).reduce((t, i) => t + i.amount, 0);
+    const money = recent.filter(isMoney);
+    const sum = fn => money.filter(i => fn(i.amount)).reduce((t, i) => t + i.amount, 0);
     const byHub = HUBS.map(h => ({ name: h.name, n: recent.filter(i => i.hub === h.id).length })).filter(x => x.n);
     return {
       since,
@@ -3255,7 +3344,7 @@
     for (let k = 0; k < 28; k++) days.push(localISO(new Date(now - k * 864e5)));
 
     // 1. Haftanın günlerine göre harcama
-    const spend = state.items.filter(i => i.hub === 'finans' && i.folder === 'cashflow' && i.amount < 0 && inWin(i.id));
+    const spend = state.items.filter(i => i.amount < 0 && inWin(i.id) && isMoney(i));
     const spanDays = spend.length ? (now - Math.min(...spend.map(i => i.id))) / 864e5 : 0;
     if (spend.length >= 8 && spanDays >= 14) {
       const total = spend.reduce((t, i) => t - i.amount, 0);
@@ -3332,16 +3421,32 @@
     const h = HUBS.find(x => x.id === hub);
     return `${h?.name || hub} · ${h?.folders.find(x => x.id === folder)?.name || folder}`;
   }
+  /* Çıktıya giren hafıza yalnız S4 olmayan kayıtlarda geçen kelimelerden oluşur: eskiden öğrenilmiş,
+     sonradan S4 yapılmış ya da silinmiş gizli notların kelimeleri de dışarı çıkmaz. */
+  function openWords() {
+    const open = state.items.filter(i => itemLevel(i) !== 'S4');
+    const sets = open.map(i => new Set(brainStems(`${i.title} ${i.note || ''}`)));
+    const secret = state.items.filter(i => itemLevel(i) === 'S4');
+    const inText = (i, n) => hasTerm(`${i.title} ${i.note || ''}`, n);
+    return {
+      stem: s => sets.some(x => x.has(s)),
+      pair: (a, b) => sets.some(x => x.has(a) && x.has(b)),
+      name: n => !secret.some(i => inText(i, n)) || open.some(i => inText(i, n)),
+      insight: x => x.key.startsWith('konu-') ? extractStems(x.key.slice(5)).every(s => open.some(i => extractStems(`${i.title} ${i.note || ''}`).includes(s)))
+        : !x.key.startsWith('hedef-') || !secret.some(i => `hedef-${i.id}` === x.key)
+    };
+  }
   function memoryMarkdown() {
+    const ok = openWords();
     const unsure = state.items.filter(i => !i.done && i.hub === 'talamus' && i.folder === 'inbox' && LEVEL_KEYS.indexOf(itemLevel(i)) <= 2);
-    const syns = brainList(30);
+    const syns = brainList(Infinity).filter(x => ok.stem(x.s)).slice(0, 30);
     return `---\ntur: hafiza\ntarih: ${localISO()}\ngizlilik: S3\n---\n\n# Memento hafızası (${localISO()})\n` +
       `\nBu dosyayı Memento her aktarımda yeniden yazar. Kasa kuralları: AGENTS.md, "Ben.md" ve "Belirsiz kayıtlar".\n` +
-      `\n## Öğretilenler (açık tanımlar)\n${state.learnedEntities.map(e => `- ${e.display} → ${folderLabel(e.hub, e.folder)}${e.rel ? ` (${e.rel.of}: ${e.rel.role})` : ''}`).join('\n') || '- Yok'}\n` +
+      `\n## Öğretilenler (açık tanımlar)\n${state.learnedEntities.filter(e => ok.name(e.display)).map(e => `- ${e.display} → ${folderLabel(e.hub, e.folder)}${e.rel ? ` (${e.rel.of}: ${e.rel.role})` : ''}`).join('\n') || '- Yok'}\n` +
       `\n## Alışkanlık bağları (en güçlü ${syns.length})\n${syns.map(x => `- ${x.s} → ${folderLabel(x.hub, x.folder)} · güç ${num(x.w)}${x.lt ? ' · kalıcı' : ''}`).join('\n') || '- Yok'}\n` +
-      `\n## Çağrışımlar (birlikte geçen kelimeler)\n${coocList(20).map(x => `- ${x.a} ↔ ${x.b} · güç ${num(x.w)}`).join('\n') || '- Yok'}\n` +
-      `\n## Kalıplar (gözlem)\n${insights().map(x => `- ${x.text}`).join('\n') || '- Henüz yeterli veri yok'}\n` +
-      `\n## Hedefler (Akış › Hedefler)\n${goalProgress().map(x => `- ${x.g.title} · bu hafta ${x.week} kayıt · toplam ${x.total}${x.idleDays >= 14 ? ` · ${x.idleDays} gündür dokunulmadı` : ''}`).join('\n') || '- Yok'}\n` +
+      `\n## Çağrışımlar (birlikte geçen kelimeler)\n${coocList(Infinity).filter(x => ok.pair(x.a, x.b)).slice(0, 20).map(x => `- ${x.a} ↔ ${x.b} · güç ${num(x.w)}`).join('\n') || '- Yok'}\n` +
+      `\n## Kalıplar (gözlem)\n${insights().filter(ok.insight).map(x => `- ${x.text}`).join('\n') || '- Henüz yeterli veri yok'}\n` +
+      `\n## Hedefler (Akış › Hedefler)\n${goalProgress().filter(x => itemLevel(x.g) !== 'S4').map(x => `- ${x.g.title} · bu hafta ${x.week} kayıt · toplam ${x.total}${x.idleDays >= 14 ? ` · ${x.idleDays} gündür dokunulmadı` : ''}`).join('\n') || '- Yok'}\n` +
       `\n## Belirsiz kayıtlar (${unsure.length})\nKurallar bunları yerleştiremedi. S3 ve üstü burada yok.\n${unsure.map(i => `- memento_id: ${i.id} · ${JSON.stringify(i.title)}`).join('\n') || '- Yok'}\n` +
       `\n## Geçerli alan ve klasörler\n| alan | klasor | ad |\n|---|---|---|\n${HUBS.flatMap(h => h.folders.map(f => `| ${h.id} | ${f.id} | ${h.name} · ${f.name} |`)).join('\n')}\n`;
   }
@@ -3562,8 +3667,9 @@
     detectedRouteEntity = extractSubjectFromTitle(it.title);
     const wrap = document.getElementById('learnMoveWrap');
     if (detectedRouteEntity) {
-      document.getElementById('learnMoveLabel').textContent = `"${detectedRouteEntity}" öznesini öğren ve diğer kayıtlarını da taşı`;
-      document.getElementById('learnMoveCheck').checked = true;
+      const n = state.items.filter(i => i.id !== id && !staysPut(i) && (hasTerm(i.title, detectedRouteEntity) || hasTerm(i.note || '', detectedRouteEntity))).length;
+      document.getElementById('learnMoveLabel').textContent = `"${detectedRouteEntity}" öznesini öğren${n ? `, onu içeren ${n} kaydı daha taşı` : ''}`;
+      document.getElementById('learnMoveCheck').checked = false;
       wrap.style.display = 'flex';
     } else {
       wrap.style.display = 'none';
@@ -3582,6 +3688,8 @@
 
     if (it) {
       const oldHub = it.hub;
+      const beforeMove = placeOf(it), synBefore = JSON.parse(JSON.stringify(state.synapses));
+      let learnedRes = null;
       if (Date.now() - it.id < WM.ttl) {
         const k = workingMemory.map(x => x.to).lastIndexOf(`${it.hub}/${it.folder}`);
         if (k >= 0) workingMemory[k].to = `${targetHub}/${targetFolder}`;
@@ -3593,12 +3701,16 @@
       if (detectedRouteEntity && document.getElementById('learnMoveCheck')?.checked) {
         const fObj = HUBS.find(h => h.id === targetHub)?.folders.find(f => f.id === targetFolder);
         const defaultStatus = fObj?.statuses ? fObj.statuses[0] : '';
-        upsertLearnedEntity(detectedRouteEntity, targetHub, targetFolder, it.tag || `#${detectedRouteEntity.toLowerCase()}`, defaultStatus);
+        learnedRes = upsertLearnedEntity(detectedRouteEntity, targetHub, targetFolder, it.tag || `#${detectedRouteEntity.toLowerCase()}`, defaultStatus);
       }
 
       save();
-      renderSingleHub(oldHub);
-      renderSingleHub(targetHub);
+      if (learnedRes?.movedCount) renderAll(); else { renderSingleHub(oldHub); renderSingleHub(targetHub); }
+      const changed = Object.keys({ ...synBefore, ...state.synapses }).filter(k => JSON.stringify(synBefore[k]) !== JSON.stringify(state.synapses[k]));
+      showInfo(`${1 + (learnedRes?.movedCount || 0)} kayıt taşındı: ${folderLabel(targetHub, targetFolder)}.`, 'Geri al', () => {
+        changed.forEach(k => { if (synBefore[k]) state.synapses[k] = synBefore[k]; else delete state.synapses[k]; });
+        undoLearning(learnedRes, [beforeMove]);
+      });
     }
     closeRouteModal();
   }
@@ -3729,8 +3841,19 @@
     const hit = CATS.find(([, keys]) => hasWord(t, keys));
     return hit ? hit[0] : 'Diğer';
   }
+  /* Para toplamlarına giren kayıtlar. Harcama konusuna göre başka klasöre düşebilir ("kahve süt ekmek 120 TL" → Mutfak).
+     Henüz harcanmamış olanlar girmez: alışveriş listesindekiler, istekler, dürtü freni, planlar, hedefler, borçlar.
+     Abonelik ücretleri Teknoloji klasöründe ayrıca toplanır. */
+  const MONEY_FOLDERS = new Set(['finans/cashflow', 'envanter/kitchen', 'envanter/wardrobe', 'envanter/studio', 'envanter/home', 'envanter/docs',
+    'beden/workout', 'beden/nutrition', 'beden/weight', 'beden/sleep', 'akis/travel', 'hafiza/people', 'hafiza/media', 'hafiza/psych', 'hafiza/zettel']);
+  function isMoney(i) {
+    if (i.amount === null || i.amount === undefined || !MONEY_FOLDERS.has(`${i.hub}/${i.folder}`)) return false;
+    if (i.hub === 'finans') return true;
+    if (!i.done && TO_BUY.includes(i.status)) return false;
+    return !hasWord(i.title, ['istiyorum', 'lazım', 'alınacak', 'almalıyım']);
+  }
   function monthItems(y, m) {
-    return state.items.filter(i => i.amount !== null && i.amount !== undefined && i.hub === 'finans' && i.folder === 'cashflow' && (() => { const d = new Date(i.id); return d.getFullYear() === y && d.getMonth() === m; })());
+    return state.items.filter(i => isMoney(i) && (() => { const d = new Date(i.id); return d.getFullYear() === y && d.getMonth() === m; })());
   }
   function setBudget(v) { state.budget = Math.max(0, Number(v) || 0); save(); renderSingleHub('finans'); }
   function renderCashflowTool() {
@@ -3744,6 +3867,7 @@
     const byCat = {};
     cur.filter(i => i.amount < 0).forEach(i => { const c = catOf(i); byCat[c] = (byCat[c] || 0) - i.amount; });
     const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
+    const elsewhere = cur.filter(i => i.hub !== 'finans');
     const budget = state.budget || 0;
     const dayN = now.getDate(), monthDays = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
     return `
@@ -3763,6 +3887,10 @@
             <div class="week-row"><span class="t">${esc(c)}</span><span>${fmtAmount(v)} ₺</span></div>
             <div class="prog-track" style="margin:2px 0 4px;"><div class="prog-bar" style="width:${(v / cats[0][1]) * 100}%"></div></div>`).join('') : '<div class="week-row" style="color:var(--muted);">Bu ay gider yok</div>'}
         </div>
+        ${elsewhere.length ? `<div class="week-sec"><h4>Başka klasörlerden toplama girenler (${elsewhere.length})</h4>
+          ${elsewhere.slice(0, 8).map(i => `<div class="week-row" style="cursor:pointer;" onclick="jumpToItem(${i.id})"><span class="t">${esc(i.title)}</span><span>${fmtAmount(i.amount)} ₺</span></div>`).join('')}
+          ${elsewhere.length > 8 ? `<div class="week-row" style="color:var(--muted);">+${elsewhere.length - 8} kayıt daha</div>` : ''}
+        </div>` : ''}
         <div style="margin-top:8px;">${lbl('Aylık bütçe (₺, 0 = kapalı)')}<input type="number" ${NO_AUTOFILL} value="${budget || ''}" onchange="setBudget(this.value)" /></div>
       </div>`;
   }
@@ -3809,8 +3937,9 @@
   }
 
   /* ==================== ALIŞVERİŞ LİSTESİ ==================== */
+  const TO_BUY = ['Azaldı', 'Kritik', 'Alınacak', 'İstek / Alınacak'];
   function shoppingList() {
-    return state.items.filter(i => i.hub === 'envanter' && ['kitchen', 'home', 'wardrobe', 'studio'].includes(i.folder) && !i.done && ['Azaldı', 'Kritik', 'Alınacak', 'İstek / Alınacak'].includes(i.status));
+    return state.items.filter(i => i.hub === 'envanter' && ['kitchen', 'home', 'wardrobe', 'studio'].includes(i.folder) && !i.done && TO_BUY.includes(i.status));
   }
   async function shareShopping() {
     const text = shoppingList().map(i => `- ${i.title}`).join('\n');
@@ -4625,9 +4754,11 @@
     const items = state.items;
     const onDay = ts => ts && localISO(new Date(ts)) === iso;
     const added = items.filter(i => onDay(i.id));
-    const money = added.filter(i => i.amount !== null && i.amount !== undefined && i.hub === 'finans' && i.folder === 'cashflow');
+    const money = added.filter(isMoney);
     const tomorrow = localISO(plusDays(isoToDate(iso), 1));
-    const plans = items.filter(i => i.hub === 'akis' && !i.done).map(i => ({ i, w: eventWhen(i) })).filter(x => x.w && localISO(x.w.date) === tomorrow);
+    const tmr = isoToDate(tomorrow);
+    const plans = items.filter(i => !i.done).map(i => ({ i, w: plannedAt(i) }))
+      .filter(x => x.w && (localISO(x.w.date) === tomorrow || (x.w.weekly && x.w.date < tmr && x.w.date.getDay() === tmr.getDay())));
     return {
       iso,
       added,
@@ -4782,7 +4913,7 @@
       const h = HUBS.find(x => x.id === it.hub);
       const f = h?.folders.find(x => x.id === it.folder);
       const tag = (it.tag || '').replace(/^#/, '').trim().replace(/\s+/g, '-');
-      const when = it.hub === 'akis' ? eventWhen(it) : null;
+      const when = plannedAt(it);
       const y = [
         `memento_id: ${it.id}`,
         `alan: ${JSON.stringify(h?.name || it.hub)}`,
@@ -4816,8 +4947,11 @@
     });
     files.push({ name: `01-Ham/_haftalik/${localISO()}.md`, data: weeklyReview(open) });
     files.push({ name: '01-Ham/_beyin/Hafiza.md', data: memoryMarkdown() });
+    /* Kapatılmış günün raporu saklanan metindir; sonradan S4 yapılan kaydın satırı çıkarılır. */
+    const secretIds = state.items.filter(i => itemLevel(i) === 'S4').map(i => ` ${i.id.toString(36)}|`);
+    const clean = md => md.split('\n').filter(l => !secretIds.some(x => l.includes(x))).join('\n');
     Object.entries(state.zReports).forEach(([iso, z]) => {
-      if (z.closedAt) files.push({ name: `01-Ham/_gunluk/${iso}.md`, data: iso === localISO() ? zMarkdown(iso) : (z.md || zMarkdown(iso)) });
+      if (z.closedAt) files.push({ name: `01-Ham/_gunluk/${iso}.md`, data: iso === localISO() ? zMarkdown(iso) : clean(z.md || zMarkdown(iso)) });
     });
     return files;
   }
@@ -4835,7 +4969,7 @@
       sec('Beklenenler', w.waiting) +
       sec('Açık kararlar', w.decisions) +
       sec('Aktif projeler', w.projects) +
-      `\n## Kalıplar (gözlem, neden-sonuç değil)\n${insights().map(x => `- ${x.text}`).join('\n') || '- Henüz yeterli veri yok'}\n` +
+      `\n## Kalıplar (gözlem, neden-sonuç değil)\n${insights().filter(openWords().insight).map(x => `- ${x.text}`).join('\n') || '- Henüz yeterli veri yok'}\n` +
       `\n## Gelecek hafta, en çok üç öncelik\n${plan || '- '}\n`;
   }
 
@@ -4859,9 +4993,11 @@
     md += `---\n\n`;
     md += `# MEMENTO OS — Günlük & Sistem Senkronu (${isoDate})\n\n`;
 
-    if (state.learnedEntities.length > 0) {
+    const ok = openWords();
+    const names = state.learnedEntities.filter(e => ok.name(e.display));
+    if (names.length > 0) {
       md += `## Öğrenilen Bağlamlar & Özneler\n`;
-      state.learnedEntities.forEach(le => {
+      names.forEach(le => {
         const h = HUBS.find(x => x.id === le.hub);
         const f = h?.folders.find(x => x.id === le.folder);
         md += `- **${le.display}** → [[${h?.name}]] / ${f?.name} (${le.tag})\n`;
@@ -4943,9 +5079,9 @@
     const ymd = d => localISO(d).replace(/-/g, '');
     const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MEMENTO//TR'];
     let skipped = 0;
-    state.items.filter(i => i.hub === 'akis' && !i.done).forEach(ev => {
-      const w = eventWhen(ev);
-      if (!w) { skipped++; return; }
+    state.items.filter(i => !i.done).forEach(ev => {
+      const w = plannedAt(ev);
+      if (!w) { if (ev.hub === 'akis') skipped++; return; }
       lines.push('BEGIN:VEVENT', `UID:${ev.id}@memento`, `DTSTAMP:${stamp}`);
       if (w.time) {
         const [h, m] = w.time.split(':').map(Number);
@@ -5003,7 +5139,8 @@
 
   /* Eski sürümün "1.500 TL" → 1,5 hatasıyla kaydettiği tutarları bir kez düzeltir. */
   function migrate() {
-    if (state.schema >= 8) return;
+    if (state.schema >= 9) return;
+    if (state.schema >= 8) { migrateBills(); return; }
     if (state.schema >= 7) { migrateSigns(); return; }
     state.items.forEach(it => {
       const old = it.title.match(/([+-]?\d+(?:[.,]\d+)?)\s*(?:tl|₺|lira)/i);
@@ -5023,7 +5160,16 @@
       const now = parseAmount(it.title);
       if (now !== null && now < 0 && Math.abs(now) === it.amount) it.amount = now;
     });
-    state.schema = 8;
+    migrateBills();
+  }
+  /* Schema 9: "fatura geldi 900 TL", "amazon prime 60 TL" gelir sayılmıştı. Yalnız eski kuralın gelir dediği
+     kayıtlar düzelir; elle Gelir seçilenlere ve başka uygulamadan gelenlere dokunulmaz. */
+  function migrateBills() {
+    state.items.forEach(it => {
+      if (it.mv || !(it.amount > 0) || !(hasWord(it.title, WEAK_INCOME) || hasWord(it.title, ['prime']))) return;
+      if (parseAmount(it.title) === -it.amount) it.amount = -it.amount;
+    });
+    state.schema = 9;
     save();
   }
 
