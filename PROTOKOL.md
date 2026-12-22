@@ -143,6 +143,8 @@ Tamamlanmış bir odak oturumu.
 | `baslangic` | evet | Oturumun başladığı an. |
 | `dakika` | evet | 1–600. |
 | `konu` | hayır | En çok 120 karakter (yoksa "Odak"). |
+| `kategori` | hayır | `is`, `kod`, `muzik`, `oyun-ara`. |
+| `sonuc` | hayır | Nasıl geçtiği: `bitti`, `yarim` (yarım kaldı), `dagildi` (dikkati dağıldı). |
 
 Memento'da: Odak › Odak Sayacı'na tamamlanmış kayıt; günlük odak dakikası, seri ve Z raporu bunu sayar.
 
@@ -153,9 +155,11 @@ Dürtü freni: bekletilen bir satın alma ya da istek.
 | Alan | Zorunlu | Anlamı |
 |---|---|---|
 | `istek` | evet | Ne istendiği, en çok 200 karakter. |
+| `cesit` | hayır | `harcama` (yoksa bu sayılır), `yemek`, `aliskanlik`. |
+| `tetikleyici` | hayır | `stres`, `sikilma`, `yorgunluk`, `uzuntu`, `aclik`. |
 | `tutar` | hayır | TL, pozitif sayı (Memento gider olarak eksi saklar). |
 | `bitis` | hayır | Bekleme süresinin bittiği an (yoksa kaydın zamanından 24 saat sonra). |
-| `sonuc` | hayır | `vazgecti` ya da `aldi`; karar verildiyse. |
+| `sonuc` | hayır | `vazgecti` ya da `aldi` (yemekte yedi, alışkanlıkta yaptı anlamında); karar verildiyse. |
 
 Memento'da: Odak › Dürtü Freni.
 
@@ -165,10 +169,16 @@ Memento'da: Odak › Dürtü Freni.
 |---|---|---|
 | `baslik` | evet | En çok 200 karakter. |
 | `zaman` | evet | Hatırlatmanın anı. |
-| `tekrar` | hayır | `yok` (varsayılan), `gunluk` (her gün aynı saatte) ya da `haftalik` (her hafta aynı gün ve saatte). Tekrarda `zaman` ilk ya da sıradaki an olabilir; Memento saatini alır. |
+| `tekrar` | hayır | `yok` (varsayılan), `gunluk` (her gün aynı saatte), `haftalik` (her hafta aynı gün ve saatte), `aylik` (her ay `ayGunu`nde) ya da `aralik` (`zaman`dan başlayıp `aralikGun` günde bir). Tekrarda `zaman` ilk ya da sıradaki an olabilir; Memento saatini alır. |
+| `ayGunu` | hayır | 1–31, yalnız `aylik`ta (yoksa `zaman`ın günü). Kısa aylarda ayın son günü. |
+| `aralikGun` | hayır* | 1–365. *`aralik`ta zorunlu. |
 | `tamamlandi` | hayır | `true` ise yapıldı. |
 
+`kategori`, `sonuc`, `cesit`, `tetikleyici` ve `tekrar`ın tanınmayan değeri yok sayılır; tanınmayan tekrar tek seferlik gibi görünür.
+
 Memento'da: Akış › Günlük Bloklar; takvim ve ajanda bu tarihte gösterir.
+
+Pusula aynı zarfı başka uygulamalardan da alır (yalnız `hatirlatma`; pusula README › Dışarıdan içe alma). Hatırlatmayı Pusula'ya veren uygulama onu Memento'ya ayrıca göndermez: Pusula kendi adıyla gönderir, yoksa iki kez görünür.
 
 ### `finans.islem` · finans · varsayılan S3
 

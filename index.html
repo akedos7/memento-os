@@ -1611,6 +1611,21 @@
       const [h, mi] = time.split(':').map(Number);
       return { date: (h * 60 + mi) >= (now.getHours() * 60 + now.getMinutes()) ? t0 : plusDays(t0, 1), time, weekly, daily };
     }
+    /* Protokolden gelen "her ayın 31. günü 09:00" ve "22.12.2026 09:00 · 3 günde bir": yine bugüne göre sıradaki an. */
+    const slot = fold(item.timeSlot || '');
+    const monthDay = +(slot.match(/^her ay[ıi]n (\d{1,2})/) || [])[1] || 0;
+    const every = +(slot.match(/· (\d{1,3}) günde bir$/) || [])[1] || 0;
+    if (monthDay || (every && date)) {
+      const now = new Date(), t0 = plusDays(now, 0);
+      const [h, mi] = (time || '23:59').split(':').map(Number);
+      const from = (h * 60 + mi) >= (now.getHours() * 60 + now.getMinutes()) ? t0 : plusDays(t0, 1);
+      if (monthDay) {
+        const inMonth = k => new Date(from.getFullYear(), from.getMonth() + k, Math.min(monthDay, new Date(from.getFullYear(), from.getMonth() + k + 1, 0).getDate()));
+        return { date: inMonth(0) >= from ? inMonth(0) : inMonth(1), time, weekly: false, daily: false, monthDay };
+      }
+      const gap = Math.round((from - date) / 864e5);
+      return { date: gap > 0 ? plusDays(date, Math.ceil(gap / every) * every) : date, time, weekly: false, daily: false, every };
+    }
     if (!date && /(?<![a-zçğöşü])(haftaya|gelecek hafta|önümüzdeki hafta)(?![a-zçğöşü])/.test(t)) {
       date = day < 0 ? plusDays(today, 7) : plusDays(today, 7 - (today.getDay() + 6) % 7 + (day + 6) % 7);
     }
@@ -3040,7 +3055,8 @@
                       <button class="btn btn-xs" onclick="brakeDecide(${it.id}, 'aldi')">Yine de aldım</button>
                       <button class="btn btn-xs btn-accent" onclick="brakeDecide(${it.id}, 'vazgecti')">Vazgeçtim</button>
                     </div>` : ''}
-                  ${it.brakeResult ? `<div style="font-size:11px; color:${it.brakeResult === 'vazgecti' ? '#68b884' : 'var(--muted)'}; margin-top:4px;">${it.brakeResult === 'vazgecti' ? 'Vazgeçildi' : 'Alındı'}</div>` : ''}
+                  ${mvTraits(it).length ? `<div style="font-size:11px; color:var(--muted); margin-top:4px;">${mvTraits(it).join(' · ')}</div>` : ''}
+                  ${it.brakeResult ? `<div style="font-size:11px; color:${it.brakeResult === 'vazgecti' ? '#68b884' : 'var(--muted)'}; margin-top:4px;">${it.brakeResult === 'vazgecti' ? 'Vazgeçildi' : (it.brakeKind || 'harcama') === 'harcama' ? 'Alındı' : 'Vazgeçilmedi'}</div>` : ''}
                   <div class="meta-strip">
                     ${renderStatusBadge(effStatus(it))}
                     ${brakeChip}
@@ -3278,7 +3294,7 @@
     if (braked.length >= 3) {
       const skipped = braked.filter(i => i.brakeResult === 'vazgecti');
       const saved = skipped.reduce((t, i) => t + Math.abs(i.amount || 0), 0);
-      out.push({ key: 'fren', text: `Frene takılan ${braked.length} alışverişin ${skipped.length} tanesinden vazgeçtin${saved ? ` (${fmtAmount(saved)} ₺)` : ''}.` });
+      out.push({ key: 'fren', text: `Frene takılan ${braked.length} isteğin ${skipped.length} tanesinden vazgeçtin${saved ? ` (${fmtAmount(saved)} ₺)` : ''}.` });
     }
 
     // 7. Hedefler: bu hafta hangisine dokunuldu, hangisi ihmal edildi
@@ -4064,6 +4080,15 @@
     state[list] = state[list].filter(x => x.mv !== key);
     return n - state[list].length;
   }
+  /* Odak ve dürtü freni etiketleri: protokol kodu → ekranda görünen ad. Tanınmayan kod yok sayılır. */
+  const MV_LABELS = {
+    focusCategory: { is: 'İş', kod: 'Kod', muzik: 'Müzik', 'oyun-ara': 'Oyun/Ara' },
+    focusResult: { bitti: 'Bitti', yarim: 'Yarım kaldı', dagildi: 'Dikkati dağıldı' },
+    brakeKind: { harcama: 'Harcama', yemek: 'Yemek', aliskanlik: 'Alışkanlık-Dürtü' },
+    brakeTrigger: { stres: 'Stres', sikilma: 'Sıkılma', yorgunluk: 'Yorgunluk', uzuntu: 'Üzüntü', aclik: 'Açlık' }
+  };
+  const mvCode = (field, v) => typeof v === 'string' && Object.prototype.hasOwnProperty.call(MV_LABELS[field], v) ? v : null;
+  const mvTraits = it => Object.keys(MV_LABELS).filter(f => it[f]).map(f => MV_LABELS[f][it[f]]).filter(Boolean);
   const MV_TYPES = {
     'uyku.gece': { level: 'S2', list: 'sleepLog', put(v, key, c) {
       const e = cleanSleepEntry(v, c.name);
@@ -4115,14 +4140,14 @@
       const start = mvTime(v.baslangic), dk = mvIn(v.dakika, 1, 600);
       if (start === null || dk === null) return null;
       const m = Math.round(dk), topic = mvText(v.konu, 120) || 'Odak';
-      return mvPutItem(key, start, { hub: 'odak', folder: 'timer', title: `${topic} (${m} dk tamamlandı)`, tag: '#odak', minutes: m, done: true, doneAt: start + m * 60000, level: c.level, source: c.name });
+      return mvPutItem(key, start, { hub: 'odak', folder: 'timer', title: `${topic} (${m} dk tamamlandı)`, tag: '#odak', focusCategory: mvCode('focusCategory', v.kategori), focusResult: mvCode('focusResult', v.sonuc), minutes: m, done: true, doneAt: start + m * 60000, level: c.level, source: c.name });
     } },
     'odak.fren': { level: 'S1', put(v, key, c, rec) {
       const wish = mvText(v.istek, 200);
       if (!wish) return null;
       const at = mvTime(rec.zaman) ?? Date.now();
       const amount = mvIn(v.tutar, 0.01, 1e8);
-      const f = { hub: 'odak', folder: 'brake', title: wish, tag: '#dürtü-freni', amount: amount !== null ? -amount : null, cooldownUntil: mvTime(v.bitis) ?? at + 864e5, level: c.level, source: c.name };
+      const f = { hub: 'odak', folder: 'brake', title: wish, tag: '#dürtü-freni', brakeKind: mvCode('brakeKind', v.cesit), brakeTrigger: mvCode('brakeTrigger', v.tetikleyici), amount: amount !== null ? -amount : null, cooldownUntil: mvTime(v.bitis) ?? at + 864e5, level: c.level, source: c.name };
       if (['vazgecti', 'aldi'].includes(v.sonuc)) {
         const old = state.items.find(i => i.mv === key);
         Object.assign(f, { brakeResult: v.sonuc, done: true, doneAt: old?.doneAt || Date.now() });
@@ -4133,7 +4158,10 @@
       const title = mvText(v.baslik, 200), at = mvTime(v.zaman);
       if (!title || at === null) return null;
       const d = new Date(at);
-      const timeSlot = v.tekrar === 'haftalik' ? `her ${DAYS[d.getDay()]} ${hm(d)}` : v.tekrar === 'gunluk' ? `her gün ${hm(d)}` : `${mvDots(d)} ${hm(d)}`;
+      const monthDay = mvIn(v.ayGunu, 1, 31) ?? d.getDate(), every = mvIn(v.aralikGun, 1, 365);
+      const timeSlot = v.tekrar === 'aylik' ? `her ayın ${Math.round(monthDay)}. günü ${hm(d)}`
+        : v.tekrar === 'aralik' && every ? `${mvDots(d)} ${hm(d)} · ${Math.round(every)} günde bir`
+        : v.tekrar === 'haftalik' ? `her ${DAYS[d.getDay()]} ${hm(d)}` : v.tekrar === 'gunluk' ? `her gün ${hm(d)}` : `${mvDots(d)} ${hm(d)}`;
       const done = v.tamamlandi === true;
       const old = state.items.find(i => i.mv === key);
       return mvPutItem(key, Math.min(at, Date.now()), { hub: 'akis', folder: 'daily', title, tag: '#hatırlatma', timeSlot, done, doneAt: done ? (old?.doneAt || Date.now()) : null, level: c.level, source: c.name });
@@ -4768,6 +4796,10 @@
       if (it.status) y.push(`durum: ${JSON.stringify(it.status)}`);
       if (it.amount !== null) y.push(`tutar: ${it.amount}`);
       if (it.progress !== null) y.push(`ilerleme: ${it.progress}`);
+      if (it.focusCategory) y.push(`kategori: ${it.focusCategory}`);
+      if (it.focusResult) y.push(`sonuc: ${it.focusResult}`);
+      if (it.brakeKind) y.push(`cesit: ${it.brakeKind}`);
+      if (it.brakeTrigger) y.push(`tetikleyici: ${it.brakeTrigger}`);
       if (when) y.push(`plan: ${localISO(when.date)}${when.time ? 'T' + when.time : ''}`);
       if (tag) y.push(`tags: [${JSON.stringify(tag)}]`);
       let md = `---\n${y.join('\n')}\n---\n\n# ${it.title}\n`;
@@ -4925,6 +4957,11 @@
       }
       if (w.weekly) lines.push('RRULE:FREQ=WEEKLY');
       if (w.daily) lines.push('RRULE:FREQ=DAILY');
+      if (w.every) lines.push(`RRULE:FREQ=DAILY;INTERVAL=${w.every}`);
+      /* 29-31 kısa aylarda atlanmasın: ayın o güne kadarki son günü. */
+      if (w.monthDay) lines.push(w.monthDay > 28
+        ? `RRULE:FREQ=MONTHLY;BYMONTHDAY=${[28, 29, 30, 31].filter(d => d <= w.monthDay).join(',')};BYSETPOS=-1`
+        : `RRULE:FREQ=MONTHLY;BYMONTHDAY=${w.monthDay}`);
       lines.push(`SUMMARY:${icsText(ev.title)}`);
       if (ev.note) lines.push(`DESCRIPTION:${icsText(ev.note)}`);
       lines.push(...valarm(ev.title, w.time ? '-PT15M' : 'PT9H'));
