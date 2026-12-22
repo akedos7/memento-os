@@ -1,4 +1,4 @@
-const CACHE_NAME = 'memento-os-v18';
+const CACHE_NAME = 'memento-os-v19';
 const ASSETS = [
   './',
   './index.html',
@@ -44,6 +44,15 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
+  // Paylaş menüsü: metin sunucuya gitmeden burada karşılanır, sayfaya # kısmında verilir.
+  if (event.request.method === 'POST' && url.origin === self.location.origin && url.pathname.endsWith('/index.html')) {
+    event.respondWith(event.request.formData().then((f) => {
+      const p = new URLSearchParams();
+      ['title', 'text', 'url'].forEach((k) => { const v = f.get(k); if (typeof v === 'string' && v) p.set(k, v); });
+      return Response.redirect(`${url.origin}${url.pathname}#${p}`, 303);
+    }));
+    return;
+  }
   // Yalnızca kendi dosyalarımızın GET isteklerini önbelleğe al.
   if (event.request.method !== 'GET' || url.origin !== self.location.origin) return;
   event.respondWith(

@@ -1024,7 +1024,14 @@
   /* IndexedDB kopyası okunana kadar ona yazılmaz; yoksa eski localStorage verisi yenisinin üstüne yazılabilir. */
   let idbReady = false;
   let imgDbPromise = null;
+  /* Son kaydın damgası. Damga bizim bildiğimizden farklıysa başka bir pencere kayıt yapmıştır. */
+  const REV_KEY = 'memento_os_rev';
+  const WIN_ID = Math.random().toString(36).slice(2, 8);
+  const readRev = () => { try { return localStorage.getItem(REV_KEY) || ''; } catch { return ''; } };
+  let lastRev = readRev();
   let state = normalizeState(loadState());
+  /* Bu pencerenin en son okuduğu ya da yazdığı veri; birleştirmede kimin neyi değiştirdiği buna göre bulunur. */
+  let baseJson = JSON.stringify(slimState());
 
   let screenIndex = 0;
   const hubActiveFolders = {};
@@ -1100,10 +1107,12 @@
   }
 
   function applyFont(fontId) {
+    /* Yalnız seçim değişince kaydet: eşitlenen pencereler yoksa birbirini durmadan uyandırır. */
+    const changed = state.fontId !== fontId;
     state.fontId = fontId;
     const f = FONTS.find(x => x.id === fontId) || FONTS[0];
     document.documentElement.style.setProperty('--font-main', f.css);
-    save();
+    if (changed) save();
   }
   applyFont(state.fontId);
 
@@ -1227,16 +1236,26 @@
   /* Kayıtlar hem localStorage'a (hızlı açılış) hem IndexedDB'ye (büyük ve kalıcı) yazılır.
      localStorage yaklaşık 5 MB'ta dolar; dolduğunda IndexedDB kopyası esas alınır.
      Fotoğraflar yalnızca IndexedDB'de durur. */
-  function save() {
-    relatedIndex = null;
-    if (idbReady || IN_TEST) state.savedAt = Date.now();
-    const slim = {
+  function slimState() {
+    return {
       ...state,
       items: state.items.map(i => (i.image && storedImages.has(i.id)) ? { ...i, image: '', hasImg: true } : i)
     };
-    const json = JSON.stringify(slim);
+  }
+  function save() {
+    relatedIndex = null;
+    if (!IN_TEST && readRev() !== lastRev) {
+      const theirs = readOtherLs();
+      if (theirs) { mergeOther(theirs); setTimeout(renderSynced, 0); }
+      else if (idbReady) { syncFromIdb().then(save); return true; }
+    }
+    if (idbReady || IN_TEST) state.savedAt = Date.now();
+    const json = JSON.stringify(slimState());
+    const rev = `${state.savedAt || 0}-${WIN_ID}`;
+    const stamp = () => { try { localStorage.setItem(REV_KEY, rev); lastRev = rev; } catch {} };
     let lsOk = true;
     try { localStorage.setItem('memento_os_v6', json); } catch (e) { lsOk = false; }
+    if (!IN_TEST) { baseJson = json; if (lsOk) stamp(); }
     if (IN_TEST || !idbReady) {
       if (!lsOk && !idbReady && !IN_TEST) return true;
       if (!lsOk) showError('Kaydedilemedi: cihaz depolaması dolu. Menüden JSON yedek indir.');
@@ -1246,7 +1265,7 @@
       if (!lsOk) showError('Kaydedilemedi: cihaz depolaması dolu. Menüden JSON yedek indir.');
       return lsOk;
     }
-    imgTx('readwrite', st => st.put(json, '__state__'), 'state').catch(() => {
+    imgTx('readwrite', st => st.put(json, '__state__'), 'state').then(() => { if (!lsOk) stamp(); }).catch(() => {
       if (!lsOk) showError('Kaydedilemedi: cihaz depolaması dolu. Menüden JSON yedek indir.');
     });
     if (!lsOk && !lsFullWarned) {
@@ -1256,6 +1275,130 @@
     }
     return true;
   }
+
+  /* ==================== BİRDEN ÇOK PENCERE ====================
+     Her pencere verinin tamamını bellekte tutar. Başka bir pencere kayıt yaptıysa onun değişiklikleri alınır;
+     yoksa eski pencerenin ilk kaydı yenisinin üstüne yazardı. Ortak eski hâle (baseJson) göre üç yönlü birleştirilir:
+     yalnız bir tarafın değiştirdiği o tarafınki olur, iki taraf aynı değeri değiştirdiyse bu penceredeki kalır. */
+  const MERGE_KEYS = {
+    items: x => x.id, workouts: x => x.id, meals: x => x.id, learnedEntities: x => x.key,
+    weightLog: x => x.date, sleepLog: x => x.date, bodyDaily: x => x.date,
+    workoutLog: x => JSON.stringify(x), suggestions: x => JSON.stringify(x), declinedNames: x => JSON.stringify(x)
+  };
+  function merge3(base, mine, theirs, name) {
+    const b = JSON.stringify(base), m = JSON.stringify(mine), t = JSON.stringify(theirs);
+    if (m === t || t === b) return mine;
+    if (m === b) return theirs;
+    if (mine === undefined) return theirs;
+    if (theirs === undefined) return mine;
+    const plain = v => v && typeof v === 'object' && !Array.isArray(v);
+    if (plain(mine) && plain(theirs)) {
+      const bo = plain(base) ? base : {}, out = {};
+      new Set([...Object.keys(mine), ...Object.keys(theirs)]).forEach(k => {
+        const v = merge3(bo[k], mine[k], theirs[k], k);
+        if (v !== undefined) out[k] = v;
+      });
+      return out;
+    }
+    const keyOf = MERGE_KEYS[name];
+    if (!keyOf || !Array.isArray(mine) || !Array.isArray(theirs)) return mine;
+    /* Birebir aynı iki satır (aynı gün aynı set) tek satıra inmesin diye anahtara sıra eklenir. */
+    const index = arr => {
+      const seen = new Map(), out = new Map();
+      (Array.isArray(arr) ? arr : []).forEach(x => {
+        const k = String(keyOf(x)), n = seen.get(k) || 0;
+        seen.set(k, n + 1);
+        out.set(`${k}#${n}`, x);
+      });
+      return out;
+    };
+    const bi = index(base), mi = index(mine), ti = index(theirs), out = [];
+    mi.forEach((x, k) => { const v = merge3(bi.get(k), x, ti.get(k)); if (v !== undefined) out.push(v); });
+    ti.forEach((x, k) => {
+      if (mi.has(k)) return;
+      const v = merge3(bi.get(k), undefined, x);
+      if (v === undefined) return;
+      const pos = name === 'items' ? out.findIndex(i => i.id < v.id) : -1;
+      out.splice(pos < 0 ? out.length : pos, 0, v);
+    });
+    if (out.length && out[0].date) out.sort((a, c) => a.date.localeCompare(c.date));
+    return out;
+  }
+  /* Diğer pencerenin localStorage'daki kaydı; depolama doluysa oradaki eskidir, null döner. */
+  function readOtherLs() {
+    const rev = readRev();
+    try {
+      const d = JSON.parse(localStorage.getItem('memento_os_v6'));
+      return d && Array.isArray(d.items) && String(d.savedAt || 0) === rev.split('-')[0] ? d : null;
+    } catch { return null; }
+  }
+  function mergeOther(theirs) {
+    const rev = readRev();
+    const merged = merge3(JSON.parse(baseJson), JSON.parse(JSON.stringify(slimState())), theirs);
+    /* Var olan kayıt nesneleri korunur: o an çalışan işlem onlardan birini tutuyor olabilir. */
+    const old = new Map(state.items.map(i => [i.id, i]));
+    merged.items = merged.items.map(x => {
+      const o = old.get(x.id);
+      if (!o) return x;
+      const img = o.image;
+      Object.keys(o).forEach(k => { if (!(k in x)) delete o[k]; });
+      Object.assign(o, x);
+      if (x.hasImg && img) o.image = img;
+      return o;
+    });
+    Object.keys(state).forEach(k => { if (!(k in merged)) delete state[k]; });
+    Object.assign(state, merged);
+    baseJson = JSON.stringify(theirs);
+    lastRev = rev;
+    relatedIndex = null;
+    fillImages();
+  }
+  async function fillImages() {
+    const need = state.items.filter(i => i.hasImg && !i.image);
+    if (!need.length) return;
+    try {
+      await imgTx('readonly', st => need.forEach(it => {
+        st.get(it.id).onsuccess = e => { if (e.target.result) { it.image = e.target.result; storedImages.add(it.id); } };
+      }));
+      renderSynced();
+    } catch {}
+  }
+  let idbSync = null;
+  function syncFromIdb() {
+    if (!idbSync) idbSync = (async () => {
+      const rev = readRev();
+      try {
+        let json = null;
+        await imgTx('readonly', st => { st.get('__state__').onsuccess = e => { json = e.target.result || null; }; }, 'state');
+        const d = json ? JSON.parse(json) : null;
+        if (d && Array.isArray(d.items)) { mergeOther(d); renderSynced(); }
+      } catch {}
+      lastRev = rev;
+      idbSync = null;
+    })();
+    return idbSync;
+  }
+  /* Yazı yazılırken ekran baştan çizilmez, yarım kalan yazı silinirdi; kutudan çıkınca çizilir. */
+  let renderWaiting = false;
+  function renderSynced() {
+    const el = document.activeElement;
+    if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) { renderWaiting = true; return; }
+    renderWaiting = false;
+    applyFont(state.fontId);
+    renderAll();
+  }
+  document.addEventListener('focusout', () => setTimeout(() => { if (renderWaiting) renderSynced(); }, 200));
+  function syncFromOthers() {
+    if (IN_TEST || !idbReady || readRev() === lastRev) return;
+    const theirs = readOtherLs();
+    if (theirs) { mergeOther(theirs); renderSynced(); }
+    else syncFromIdb();
+  }
+  window.addEventListener('storage', e => { if (e.key === REV_KEY) syncFromOthers(); });
+  window.addEventListener('pageshow', syncFromOthers);
+  window.addEventListener('focus', syncFromOthers);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncFromOthers(); });
+
   /* Açılışta IndexedDB'deki kopya localStorage'dakinden yeniyse onu kullanır. */
   async function loadStateFromIdb() {
     if (IN_TEST || !('indexedDB' in window)) { idbReady = true; return; }
@@ -1266,6 +1409,7 @@
       if (d && Array.isArray(d.items) && (d.savedAt || 0) > (state.savedAt || 0)) {
         await imagesReady;
         state = normalizeState(d);
+        baseJson = JSON.stringify(slimState());
         storedImages.clear();
         idbReady = true;
         await loadImages();
@@ -3821,7 +3965,7 @@
     save(); renderSingleHub('beden');
     showInfo(`Uyku kaydedildi: ${Math.floor(sleepMinutes(entry) / 60)} sa ${sleepMinutes(entry) % 60} dk.`);
   }
-  /* Synchroption'ın ilk biçimi memento-uyku: ?uyku=<base64url JSON>, "memento-uyku:<base64url>" satırı ya da
+  /* Synchroption'ın ilk biçimi memento-uyku: #uyku=<base64url JSON>, "memento-uyku:<base64url>" satırı ya da
      {"tur":"memento-uyku"} dosyası. Artık ortak protokolün (PROTOKOL.md) uyku.gece türüne çevrilip okunur. */
   function decodeSleepB64(b64) {
     try {
@@ -3863,7 +4007,7 @@
   /* ==================== MEMENTO VERİ PROTOKOLÜ ====================
      Ekosistemdeki uygulamaların ortak zarfı; sözleşme PROTOKOL.md'de. Her kayıt "<uygulama>/<kimlik>" anahtarıyla
      (mv alanı) tutulur, aynı kayıt yeniden gelirse güncellenir. Tanınmayan tür atlanır, S4 hiç kaydedilmez,
-     sınır dışı sayı kullanılmaz. Aktarım: ?veri=<base64url>, "memento-veri:<base64url>" satırı, JSON Yükle. */
+     sınır dışı sayı kullanılmaz. Aktarım: #veri=<base64url>, "memento-veri:<base64url>" satırı, JSON Yükle. */
   const MV_TUR = 'memento-veri', MV_SURUM = 1, MV_MAX = 500;
   const mvIn = (v, lo, hi) => {
     if (typeof v !== 'number' && !(typeof v === 'string' && v.trim())) return null;
@@ -3914,23 +4058,18 @@
     state[list].sort((a, b) => a.date.localeCompare(b.date));
     return state[list].length <= before ? 'guncel' : 'yeni';
   }
-  function mvRemove(key) {
-    let n = state.items.length;
-    state.items = state.items.filter(i => i.mv !== key);
-    n -= state.items.length;
-    ['sleepLog', 'weightLog', 'workoutLog', 'bodyDaily'].forEach(k => {
-      const b = state[k].length;
-      state[k] = state[k].filter(x => x.mv !== key);
-      n += b - state[k].length;
-    });
-    return n;
+  /* Silme yalnız kendi türünün listesine uygulanır: kilo ve günlük beden özeti aynı kimliği (tarih) taşır. */
+  function mvRemove(key, list) {
+    const n = state[list].length;
+    state[list] = state[list].filter(x => x.mv !== key);
+    return n - state[list].length;
   }
   const MV_TYPES = {
-    'uyku.gece': { level: 'S2', put(v, key, c) {
+    'uyku.gece': { level: 'S2', list: 'sleepLog', put(v, key, c) {
       const e = cleanSleepEntry(v, c.name);
       return e ? mvPutDay('sleepLog', key, { ...e, level: c.level }) : null;
     } },
-    'beden.kilo': { level: 'S2', put(v, key, c) {
+    'beden.kilo': { level: 'S2', list: 'weightLog', put(v, key, c) {
       const date = mvDate(v.tarih), kg = mvIn(v.kg, 20, 400);
       if (!date || kg === null) return null;
       const e = { date, kg: Math.round(kg * 10) / 10, source: c.name, level: c.level };
@@ -3940,7 +4079,7 @@
       if (state.weightLog[state.weightLog.length - 1].date === date) state.bio.currentWeight = e.kg;
       return r;
     } },
-    'beden.antrenman': { level: 'S2', put(v, key, c) {
+    'beden.antrenman': { level: 'S2', list: 'workoutLog', put(v, key, c) {
       const date = mvDate(v.tarih);
       const moves = (Array.isArray(v.hareketler) ? v.hareketler.slice(0, 50) : [])
         .map(h => h && mvText(h.ad, 80) ? { ad: mvText(h.ad, 80), set: mvIn(h.set, 1, 50), tekrar: mvIn(h.tekrar, 1, 999), kg: mvIn(h.kg, 0, 999) } : null)
@@ -3958,7 +4097,7 @@
       state.workoutLog.sort((a, b) => a.date.localeCompare(b.date));
       return had ? 'guncel' : 'yeni';
     } },
-    'beden.gunluk': { level: 'S2', put(v, key, c) {
+    'beden.gunluk': { level: 'S2', list: 'bodyDaily', put(v, key, c) {
       const date = mvDate(v.tarih);
       if (!date) return null;
       const e = { date, source: c.name, level: c.level };
@@ -4041,7 +4180,7 @@
       const type = Object.prototype.hasOwnProperty.call(MV_TYPES, rec.tur) ? MV_TYPES[rec.tur] : null;
       if (!type) return skip('tanınmayan tür');
       const key = `${app}/${id}`;
-      if (rec.silindi === true) { if (mvRemove(key)) res.silinen++; else skip('silinecek kayıt yok'); return; }
+      if (rec.silindi === true) { if (mvRemove(key, type.list || 'items')) res.silinen++; else skip('silinecek kayıt yok'); return; }
       if (rec.gizlilik === 'S4') return skip('S4 cihazdan çıkmaz');
       if (rec.gizlilik !== undefined && !LEVEL_KEYS.includes(rec.gizlilik)) return skip('gizlilik seviyesi geçersiz');
       if (!rec.veri || typeof rec.veri !== 'object' || Array.isArray(rec.veri)) return skip('veri yok');
@@ -4061,12 +4200,22 @@
     }
     return res;
   }
+  /* Bağlantı ve Paylaş ile gelen veri sorulmadan yazılmaz: bağlantıyı herkes hazırlayabilir, kayıt silebilir ya da değiştirebilir. */
+  function receivePayload(d) {
+    const sleep = d?.tur === 'memento-uyku', list = sleep ? d.gece : d?.kayitlar;
+    if (Array.isArray(list) && list.length) {
+      const name = sleep ? 'Synchroption' : mvText(d.kaynak?.ad, 40) || mvText(d.kaynak?.uygulama, 40) || 'Bilinmeyen uygulama';
+      const del = list.filter(x => x?.silindi === true).length, put = list.length - del;
+      const what = [put && `${put} kayıt yazılacak`, del && `${del} kayıt silinecek`].filter(Boolean).join(', ');
+      if (!confirm(`${name} verisi alınsın mı? ${what}.\n\nBunu sen göndermediysen İptal'e bas.`)) { showInfo('Veri alınmadı.'); return; }
+    }
+    if (sleep) takeSleepPayload(d); else takeProtocolPayload(d);
+  }
   /* Paylaşılan metinde "memento-veri:" ya da eski "memento-uyku:" satırı varsa onu alır. */
   function takeProtocolText(text) {
     const m = String(text || '').match(/memento-(veri|uyku):([A-Za-z0-9_-]+)/);
     if (!m) return false;
-    const d = decodeSleepB64(m[2]);
-    if (m[1] === 'uyku') takeSleepPayload(d); else takeProtocolPayload(d);
+    receivePayload(decodeSleepB64(m[2]));
     return true;
   }
   function openSleep() {
@@ -4413,13 +4562,15 @@
 
   /* ==================== PAYLAŞ MENÜSÜNDEN GELEN ==================== */
   function takeSharedText() {
-    const p = new URLSearchParams(location.search);
-    if (!location.search) return;
+    /* Veri # kısmında gelir: tarayıcı orayı sunucuya göndermez. ?veri= ve ?uyku= eski uygulama sürümleri için okunur. */
+    const h = new URLSearchParams(location.hash.slice(1));
+    const p = ['veri', 'uyku', 'title', 'text', 'url'].some(k => h.has(k)) ? h : new URLSearchParams(location.search);
+    if (![...p.keys()].length) return;
     history.replaceState(null, '', location.pathname);
     if (p.has('z')) { openZ(); return; }
     if (p.has('ara')) { openSearch(); return; }
-    if (p.has('veri')) { takeProtocolPayload(decodeSleepB64(p.get('veri'))); return; }
-    if (p.has('uyku')) { takeSleepPayload(decodeSleepB64(p.get('uyku'))); return; }
+    if (p.has('veri')) { receivePayload(decodeSleepB64(p.get('veri'))); return; }
+    if (p.has('uyku')) { receivePayload(decodeSleepB64(p.get('uyku'))); return; }
     const text = [p.get('title'), p.get('text'), p.get('url')].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
     if (!text) return;
     if (takeProtocolText(text)) return;
@@ -4848,6 +4999,8 @@
   showDraft();
   const imagesReady = loadImages();
   loadStateFromIdb().then(() => { if (consolidate()) save(); takeSharedText(); backupReminder(); eveningNudge(); });
+  /* Memento zaten açıkken gelen #veri= bağlantısı sayfayı yeniden yüklemez. */
+  window.addEventListener('hashchange', () => { if (idbReady) takeSharedText(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) eveningNudge(); });
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
 </script>

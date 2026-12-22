@@ -42,7 +42,7 @@ Bu belge uygulamalar için sözleşmedir. Bir alan eklemek geriye uyumludur; bir
 | `kimlik` | evet | Gönderen uygulamanın bu kayda verdiği kalıcı kimlik, 1–120 karakter. Aynı kaydı ikinci kez yollamak onu **günceller**, yeni kayıt açmaz. |
 | `zaman` | hayır | Olayın anı, ISO 8601. Türün `veri` içinde kendi tarihi varsa o geçerlidir. |
 | `gizlilik` | hayır | `S0`–`S3`. Yoksa türün varsayılanı (bölüm 3). `S4` gönderilmez (bölüm 2). |
-| `silindi` | hayır | `true` ise Memento bu kimlikteki kaydı siler; `veri` gerekmez. |
+| `silindi` | hayır | `true` ise Memento bu kimlikteki kaydı siler (yalnız aynı `tur`dekini); `veri` gerekmez. |
 | `veri` | evet* | Türe özgü içerik. *`silindi: true` ise gerekmez. |
 
 ### Tekilleştirme
@@ -52,6 +52,7 @@ Memento her kaydı **`kaynak.uygulama` + `/` + `kimlik`** anahtarıyla tutar (ka
 - Aynı anahtar gelirse eski kaydın yerine yenisi geçer. Aynı zarfı iki kez yüklemek bir şey değiştirmez.
 - Farklı uygulamalar aynı `kimlik`i kullanabilir; anahtarda uygulama adı olduğu için çakışmaz.
 - Günde bir değeri olan türlerde (uyku gecesi, kilo, günlük beden özeti) aynı tarihin eski kaydı da yerine geçer, elle girilmiş olsa bile. Bir günün tek bir uyku kaydı olur.
+- Bir zarftaki kayıtlar sırayla işlenir: silmeleri yazmalardan önce koyun, yoksa silinip yeniden girilen kayıt da silinir.
 - `kimlik` için uygulamanın kendi veritabanındaki kimliği ya da `tarih` (günlük türlerde) önerilir. Rastgele kimliği her gönderişte yeniden üretmeyin, yoksa kayıtlar çoğalır.
 
 ### Sürümler
@@ -198,8 +199,8 @@ Serbest metin, kullanıcının Memento'ya yazdığı gibi.
 
 Aynı zarf (JSON, UTF-8) dört yoldan gider. Kodlama **base64url**, dolgu (`=`) olmadan.
 
-1. **Bağlantı:** `https://<memento adresi>/index.html?veri=<base64url zarf>`. Tek bir kayıt ya da küçük zarf için (bağlantı 8000 karakteri geçmesin). Memento açılır, kaydı alır ve adres çubuğunu temizler.
-2. **Paylaş menüsü:** Android'in Paylaş menüsüyle Memento'ya metin gönderilir. Metnin içinde bir satır `memento-veri:<base64url zarf>` olur; üstüne insanın okuyacağı özet yazılabilir. Memento satırı bulur, gerisini yok sayar.
+1. **Bağlantı:** `https://<memento adresi>/index.html#veri=<base64url zarf>`. `#` şart: tarayıcı o kısmı sunucuya göndermez, `?` ile yazılan veri sunucu kayıtlarına düşer. (Eski `?veri=` hâlâ okunur, yeni uygulama kullanmasın.) Tek bir kayıt ya da küçük zarf için (bağlantı 8000 karakteri geçmesin). Memento açılır, kullanıcıya sorar, kaydı alır ve adres çubuğunu temizler.
+2. **Paylaş menüsü:** Android'in Paylaş menüsüyle Memento'ya metin gönderilir. Metnin içinde bir satır `memento-veri:<base64url zarf>` olur; üstüne insanın okuyacağı özet yazılabilir. Memento satırı bulur, gerisini yok sayar ve yazmadan önce sorar.
 3. **Dosya:** Zarf `.json` dosyası olarak kaydedilir, Memento'da menü › JSON Yükle ile açılır. Toplu geçmiş aktarımı için (500 kayda kadar).
 4. **Eşitleme sunucusu (ileride, henüz yok):** Uygulamalar zarfı sunucuya `POST /v1/zarf` ile bırakır, Memento kendi cihazında çeker. Sunucu zarfın içini okumaz: S2 ve üstü kayıtlar uçtan uca şifreli gider. Bu bölüm şifreleme ve eşitleme işinde ayrıntılanacak; zarfın kendisi değişmeyecek.
 
@@ -212,7 +213,7 @@ Synchroption'ın ilk biçimi çalışmaya devam eder. Memento onu okurken kendi 
 | Eski | Protokolde |
 |---|---|
 | `{"tur":"memento-uyku","v":1,"gece":[...]}` | `kaynak.uygulama: "synchroption"`, her gece bir `uyku.gece` kaydı, `kimlik` = gecenin `date`'i |
-| `?uyku=<base64url>` | `?veri=` ile aynı yoldan |
+| `#uyku=<base64url>` (eskiden `?uyku=`) | `#veri=` ile aynı yoldan |
 | `memento-uyku:<base64url>` satırı | `memento-veri:` satırıyla aynı yoldan |
 
 Synchroption'ın bir sonraki sürümü `memento-veri` göndermeye geçebilir; Memento ikisini de süresiz kabul eder.
@@ -232,7 +233,7 @@ val zarf = buildJsonObject {
     }
 }.toString()
 val b64 = Base64.getUrlEncoder().withoutPadding().encodeToString(zarf.toByteArray(Charsets.UTF_8))
-val link = "https://akedos7.github.io/memento-os/index.html?veri=$b64"
+val link = "https://akedos7.github.io/memento-os/index.html#veri=$b64"
 val paylas = "Kilo: 56,4 kg\n\nmemento-veri:$b64"
 ```
 

@@ -68,11 +68,11 @@ Süre bitince ses, titreşim ve (izin verdiysen) bildirim gelir. Sayaç çalış
 
 ## Diğer uygulamalardan veri
 
-Synchroption ve ileride gelecek spor, odak ve finans uygulamaları Memento'ya aynı biçimde veri yollar: **Memento veri protokolü** ([PROTOKOL.md](PROTOKOL.md)). Bağlantı (`?veri=`), Paylaş menüsü (`memento-veri:` satırı) ve JSON Yükle üçü de çalışır. Aynı kayıt iki kez gelirse çoğalmaz, güncellenir. S4 bilgi (şifre, IBAN, kart numarası) hiç kaydedilmez.
+Synchroption ve ileride gelecek spor, odak ve finans uygulamaları Memento'ya aynı biçimde veri yollar: **Memento veri protokolü** ([PROTOKOL.md](PROTOKOL.md)). Bağlantı (`#veri=`), Paylaş menüsü (`memento-veri:` satırı) ve JSON Yükle üçü de çalışır. Bağlantı ve Paylaş ile gelen veri yazılmadan önce sorulur. Aynı kayıt iki kez gelirse çoğalmaz, güncellenir. S4 bilgi (şifre, IBAN, kart numarası) hiç kaydedilmez.
 
 ## Synchroption ile uyku
 
-Gece takibi ve akıllı alarm ayrı Android uygulaması **Synchroption**'da (github.com/akedos7/synchroption). Sabah özet ekranında "Memento'ya gönder"e basınca Memento `?uyku=…` bağlantısıyla açılır ve o günün uyku kaydını kendisi yazar (aynı günün eski kaydı güncellenir). Üç yol da çalışır:
+Gece takibi ve akıllı alarm ayrı Android uygulaması **Synchroption**'da (github.com/akedos7/synchroption). Sabah özet ekranında "Memento'ya gönder"e basınca Memento `#uyku=…` bağlantısıyla açılır, onayını alır ve o günün uyku kaydını yazar (aynı günün eski kaydı güncellenir). Üç yol da çalışır:
 
 - **Bağlantı:** Synchroption › Ayarlar › Memento adresi, Memento'yu açtığın adres olmalı (GitHub Pages ya da kendi sunucun).
 - **Paylaş:** Synchroption'da Paylaş › Memento. Metindeki `memento-uyku:` satırı tanınır.

@@ -36,7 +36,8 @@
   ],
   "share_target": {
     "action": "./index.html",
-    "method": "GET",
+    "method": "POST",
+    "enctype": "multipart/form-data",
     "params": {
       "title": "title",
       "text": "text",
