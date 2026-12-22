@@ -470,7 +470,7 @@ function run(w) {
       'a>talamus/ideas': { w: 2, n: 1, days: 1, last: ${Date.now()}, lt: false }, 'b>talamus/ideas': { w: 2, n: 5, days: 5, last: ${Date.now()}, lt: true } } }`, () => {
     w.consolidate(Date.now(), true);
     const s = w.eval('state.synapses');
-    return (Math.abs(s['a>talamus/ideas'].w - 1.7) < 1e-6 && s['b>talamus/ideas'].w === 2) || s;
+    return (Math.abs(s['a>talamus/ideas'].w - 1.7) < 1e-6 && Math.abs(s['b>talamus/ideas'].w - 2) < 1e-6) || s;
   }));
 
   // Yayılan aktivasyon
@@ -534,6 +534,97 @@ function run(w) {
     w.takeSuggestions({ tur: 'memento-oneriler', hedefler: [{ ad: 'Midas uygulamasını yayınlamak', neden: 'Ben.md' }] });
     w.applyAllSuggestions(); w.closeSuggest();
     return w.eval("state.items.some(i => i.folder === 'goals' && i.title === 'Midas uygulamasını yayınlamak')");
+  }));
+
+  // Para: işaret ve toplam
+  check('Fatura, kargo, sigorta primi ve Prime gider; gerçek gelir gelir kalır', () => {
+    const neg = ['fatura geldi 900 TL', 'elektrik faturası geldi 900 TL', 'amazon prime 60 TL', 'sigorta primi 2.000 TL', 'kargo geldi 350 TL', 'hesap geldi 800 TL'];
+    const pos = ['maaş 40.000 TL yattı', 'Ali\'den 500 TL geldi', 'yıl sonu primi 5.000 TL', 'fatura iadesi 200 TL', 'sigortadan 5.000 TL geldi', 'hesaba 3.000 TL geldi'];
+    const bad = [...neg.filter(t => !(w.parseAmount(t) < 0)), ...pos.filter(t => !(w.parseAmount(t) > 0))];
+    return bad.length === 0 || bad;
+  });
+  check('Başka klasöre düşen harcama toplama girer; alınacak, istek, fren ve abonelik girmez', () => withState(`{ items: [
+      { id: ${Date.now()}, hub: 'envanter', folder: 'kitchen', title: 'kahve süt ekmek 120 TL', amount: -120, status: 'Yeterli' },
+      { id: ${Date.now() - 1}, hub: 'envanter', folder: 'kitchen', title: 'deterjan 90 TL', amount: -90, status: 'Kritik' },
+      { id: ${Date.now() - 2}, hub: 'odak', folder: 'brake', title: 'kulaklık 5000 TL', amount: -5000 },
+      { id: ${Date.now() - 3}, hub: 'envanter', folder: 'tech', title: 'spotify 60 TL', amount: -60, status: 'Aktif' },
+      { id: ${Date.now() - 4}, hub: 'finans', folder: 'cashflow', title: 'market 450 TL', amount: -450 }] }`, () => {
+    const a = w.zData(w.localISO()).expense, b = w.weekData(w.eval('state.items')).expense;
+    return (a === -570 && b === -570 && w.renderCashflowTool().includes('kahve süt ekmek')) || [a, b];
+  }));
+  check('Eski "fatura geldi" kaydı düzelir; elle Gelir seçilen ve uygulamadan gelen kalır', () => withState(`{ schema: 8, items: [
+      { id: 4, hub: 'finans', folder: 'cashflow', title: 'fatura geldi 900 TL', amount: 900 },
+      { id: 3, hub: 'finans', folder: 'cashflow', title: 'Ali 500 TL', amount: 500 },
+      { id: 2, hub: 'finans', folder: 'cashflow', title: 'maaş 100 TL yattı', amount: 100 },
+      { id: 1, hub: 'finans', folder: 'cashflow', title: 'fatura geldi 70 TL', amount: 70, mv: 'finans/1' }] }`, () => {
+    w.migrate();
+    const r = w.eval('state.items.map(i => i.amount).join()');
+    return r === '-900,500,100,70' || r;
+  }));
+
+  // Takvim: yılsız ve göreli tarihler
+  check('25.12, 25/12, "3 gün sonra", "ayın 28\'i", hafta sonu doğru güne düşer', () => {
+    const want = { '25.12 14:30 dişçi': '2026-12-25', '25/12 dişçi': '2026-12-25', '05.01 vize': '2027-01-05', '3 gün sonra 10:00 dişçi': '2026-12-26', 'iki hafta sonra kontrol': '2027-01-06',
+      "ayın 28'i 10:00 kira": '2026-12-28', "ayın 5'i kira": '2027-01-05', 'hafta sonu 10:00 temizlik': '2026-12-26', 'ay sonu rapor': '2026-12-31' };
+    const bad = Object.entries(want).filter(([t, d]) => ymd(when(t)?.date) !== d).map(([t]) => [t, ymd(when(t)?.date)]);
+    const slot = ymd(w.eventWhen({ id: base, title: 'dişçi', timeSlot: '25.12 14:30' })?.date);
+    return (!bad.length && slot === '2026-12-25') || [bad, slot];
+  });
+  check('Tutar, ölçü ve saat tarih sanılmaz', () => {
+    const bad = ['12.10 TL kahve', '3.10 kg un', 'saat 10.10 toplantı', '1.250,05 TL', '2.05 m kumaş'].filter(t => { const r = when(t); return r && r.explicit; });
+    return bad.length === 0 || bad;
+  });
+  check('Başka klasöre düşen plan takvime girer; anlatı, S4 ve geçmiş girmez', () => {
+    const now = Date.now();
+    return withState(`{ items: [
+      { id: ${now}, hub: 'odak', folder: 'projects', title: 'yarın 10:00 proje sunumu teslim', timeSlot: '10:00' },
+      { id: ${now - 1}, hub: 'hafiza', folder: 'people', title: 'cuma Ali ile konuştum', timeSlot: '' },
+      { id: ${now - 2}, hub: 'hafiza', folder: 'people', title: 'yarın 10:00 parola değiştir', timeSlot: '10:00' },
+      { id: ${now - 9 * 864e5}, hub: 'odak', folder: 'projects', title: 'yarın 10:00 eski sunum', timeSlot: '10:00' },
+      { id: ${now - 3}, hub: 'beden', folder: 'workout', title: '10:00 spor', timeSlot: '10:00' }] }`, () => {
+      const t = w.buildICS().text.match(/SUMMARY:.*/g) || [];
+      const z = w.zData(w.localISO()).tomorrow.length;
+      return (t.length === 1 && t[0].includes('proje sunumu') && z === 1) || [t, z];
+    });
+  });
+
+  // Taşı ve öğrenme
+  const MARKET = `{ items: [
+      { id: 9, hub: 'envanter', folder: 'kitchen', title: 'Market alışverişi', tag: '' },
+      { id: 8, hub: 'talamus', folder: 'inbox', title: 'Market listesi', tag: '#gelen' },
+      { id: 7, hub: 'finans', folder: 'cashflow', title: 'Market 450 TL', amount: -450, tag: '' }] }`;
+  const places = () => w.eval("state.items.map(i => i.hub + '/' + i.folder).join()");
+  check('Taşı yalnız o kaydı taşır; öğren kutusu kapalı gelir', () => withState(MARKET, () => {
+    w.openRoute(9);
+    const off = !w.document.getElementById('learnMoveCheck').checked;
+    w.document.getElementById('rHub').value = 'hafiza'; w.fillRouteFolders(); w.confirmRoute();
+    return (off && places() === 'hafiza/people,talamus/inbox,finans/cashflow') || [off, places()];
+  }));
+  check('Öğren işaretlenince para kaydı yerinde kalır, Geri al hepsini döndürür', () => withState(MARKET, () => {
+    const start = places();
+    w.openRoute(9);
+    w.document.getElementById('learnMoveCheck').checked = true;
+    w.document.getElementById('rHub').value = 'hafiza'; w.fillRouteFolders(); w.confirmRoute();
+    const moved = places();
+    [...w.document.querySelectorAll('#infoToast button')].find(b => b.textContent === 'Geri al').click();
+    const left = w.eval('state.learnedEntities.length + Object.keys(state.synapses).length');
+    return (moved === 'hafiza/people,hafiza/people,finans/cashflow' && places() === start && left === 0) || [moved, places(), left];
+  }));
+  check('"cumartesi annem" Cumartesi\'yi öğretmez, "Eylül benim arkadaşım" öğretir', () => withState('{ items: [] }', () =>
+    w.detectAndLearnContext('cumartesi annem') === null && !!w.detectAndLearnContext('Eylül benim arkadaşım')));
+
+  // S4 sızıntısı
+  check('IBAN ve kart numarası S4 olur, sıradan sayılar olmaz', () => {
+    const lv = t => w.itemLevel({ hub: 'talamus', folder: 'inbox', title: t });
+    const r = ['TR33 0006 1005 1978 6457 8413 26 ev sahibi', '4111 1111 1111 1111 kart', '4111111111111111', '1200 1300 1400 1500', 'tel 0532 123 45 67', '12.500 TL'].map(lv).join();
+    return r === 'S4,S4,S4,S1,S1,S1' || r;
+  });
+  check('S4 kelimeleri Hafiza.md\'ye girmez: ne yeni, ne eskiden öğrenilmiş, ne silinmiş', () => withState(`{ items: [
+      { id: 2, hub: 'talamus', folder: 'inbox', title: 'wifi şifre gizliev' }, { id: 1, hub: 'talamus', folder: 'inbox', title: 'bahçe domates' }] }`, () => {
+    w.learnCooccurrence('wifi şifre gizliev'); w.learnCooccurrence('silinmiş parola mavikapı'); w.learnCooccurrence('bahçe domates');
+    w.learnRoute(w.eval('state.items[0]'), 'hafiza/people', 1);
+    const md = w.memoryMarkdown();
+    return (!/gizlie|mavika|wifi/.test(md) && md.includes('bahçe') && w.eval('Object.keys(state.synapses).length') === 0) || md;
   }));
 
   check('weekKey pazartesiyi verir', () => w.weekKey(new Date(2026, 11, 27)) === '2026-12-21' || w.weekKey(new Date(2026, 11, 27)));

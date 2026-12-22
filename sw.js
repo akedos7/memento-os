@@ -1,4 +1,4 @@
-const CACHE_NAME = 'memento-os-v20';
+const CACHE_NAME = 'memento-os-v21';
 const ASSETS = [
   './',
   './index.html',
@@ -55,15 +55,31 @@ self.addEventListener('fetch', (event) => {
   }
   // Yalnızca kendi dosyalarımızın GET isteklerini önbelleğe al.
   if (event.request.method !== 'GET' || url.origin !== self.location.origin) return;
-  event.respondWith(
-    fetch(event.request)
-      .then((response) => {
-        if (response.ok) {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        }
-        return response;
-      })
-      .catch(() => caches.match(event.request, { ignoreSearch: true }))
-  );
+  // Sorgu kısmı (?z=1) ayrı kopya açmasın diye adres sorgusuz saklanır.
+  const key = url.origin + url.pathname;
+  const network = fetch(event.request).then(async (response) => {
+    if (response.ok) {
+      const clone = response.clone();
+      await caches.open(CACHE_NAME).then((cache) => cache.put(key, clone)).catch(() => {});
+    }
+    return response;
+  });
+  event.waitUntil(network.catch(() => {}));
+  // "Uygulamayı Güncelle" gerçekten sunucuya ulaşıldı mı bilmek ister; ona eldeki kopya verilmez.
+  if (event.request.headers.get('X-Memento-Guncelle')) { event.respondWith(network); return; }
+  event.respondWith(networkOrCache(network, key));
 });
+
+// Sunucu hata verirse, ulaşılamazsa ya da 3 saniyede yanıt vermezse eldeki kopya açılır.
+const NETWORK_WAIT = 3000;
+let slowUntil = 0;
+async function networkOrCache(network, key) {
+  const fresh = network.catch(() => null);
+  // Sayfa beklediyse yazı tipi, resim gibi parçalar için yeniden 3 saniye beklenmez.
+  const wait = Date.now() < slowUntil ? 200 : NETWORK_WAIT;
+  const first = await Promise.race([fresh, new Promise((res) => setTimeout(() => res('late'), wait))]);
+  if (first === 'late') slowUntil = Date.now() + 15000;
+  else if (first && first.ok) return first;
+  const cached = await caches.match(key, { ignoreSearch: true });
+  return cached || network;
+}

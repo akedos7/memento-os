@@ -24,7 +24,7 @@ Talamus & Zihin, Odak & Fren, Akış & Takvim, Beden & Spor, Envanter & Alan, Fi
 ## Yazım
 
 - **Tutar:** `1.500 TL`, `12.500,50 TL`, `₺2.000`, `12,5 bin TL`
-- **Tarih:** `yarın 14:30`, `cuma`, `haftaya salı`, `25 Aralık`, `12.01.2027`, `her pazartesi 10:00`
+- **Tarih:** `yarın 14:30`, `cuma`, `haftaya salı`, `hafta sonu`, `3 gün sonra 10:00`, `25 Aralık`, `25.12 14:30`, `ayın 28'i`, `12.01.2027`, `her pazartesi 10:00`
 - **Öğretme:** `Karamel benim kedim`, `Boncuk kedim`, `Midas bir uygulama`, `Evo mikrofondur`. Öğretme cümlesi not olarak da kaydedilir. Yanlış öğrenileni menüden silebilirsin.
 
 ## Gizlilik seviyesi
@@ -37,7 +37,7 @@ Her kaydın altında yazar, dokununca değişir.
 | S1 | Kişisel | Diğer her şey |
 | S2 | Hassas | Beden & Spor |
 | S3 | Çok hassas | Finans, insanlar, psikoloji, evrak |
-| S4 | Obsidian çıktısına girmez | İçinde şifre, parola ya da IBAN geçenler |
+| S4 | Obsidian çıktısına girmez | İçinde şifre, parola ya da IBAN geçenler, IBAN ve kart numarası yazılanlar |
 
 S4 şifreleme değildir: kayıt tarayıcıda, JSON yedeğinde ve takvim çıktısında düz metin olarak durur. Şifrelerini buraya yazma.
 
@@ -47,13 +47,15 @@ Her kayıt **Ham** başlar. Kasada kalıcı nota çevirdiğinde kaydın altında
 
 ## Para
 
-Yazdığın tutar artık varsayılan olarak **gider** sayılır: `kira 15.000 TL`, `market 450 TL`. Gelir için `maaş`, `prim`, `yattı`, `geldi`, `kazandım`, `iade` gibi bir sözcük ya da `+500 TL` yaz. Elle eklerken Gelir/Gider seçilir. Eski kayıtlarda yanlış gelir yazılanlar ilk açılışta bir kez düzeltilir.
+Yazdığın tutar artık varsayılan olarak **gider** sayılır: `kira 15.000 TL`, `market 450 TL`. Gelir için `maaş`, `prim`, `yattı`, `geldi`, `kazandım`, `iade` gibi bir sözcük ya da `+500 TL` yaz. `fatura geldi 900 TL` ve `sigorta primi 2.000 TL` giderdir: `geldi`, `yattı` ve `prim`, yanında bir ödeme sözcüğü varsa gelir sayılmaz. Elle eklerken Gelir/Gider seçilir. Eski kayıtlarda yanlış gelir yazılanlar ilk açılışta bir kez düzeltilir.
+
+Harcama konusu yüzünden başka klasöre düşse de (`kahve süt ekmek 120 TL` → Mutfak) toplama girer; Gelir & Gider'de ayrı listede görünür. Alınacaklar, istekler, dürtü freni ve abonelik ücretleri girmez.
 
 Gelir & Gider klasöründe bu ayın özeti, kategoriler ve istersen aylık bütçe görünür. Borç / Alacak klasörü açık borcu ve alacağı toplar.
 
 ## Hatırlatmalar
 
-Uygulama telefona kendi alarmını kuramaz; hatırlatmalar **Takvim (.ics)** çıktısı üzerinden gelir. Çıktıyı telefonun takvimine aktarınca şunlar alarmlı girer: saatli planlar (15 dk önce), abonelik yenilemeleri (1 gün önce), evrak bitişleri (1 hafta önce), doğum günleri ve dürtü freni bitişleri. Abonelik, evrak ve insan kayıtlarının altına tarih yazabilirsin.
+Uygulama telefona kendi alarmını kuramaz; hatırlatmalar **Takvim (.ics)** çıktısı üzerinden gelir. Çıktıyı telefonun takvimine aktarınca şunlar alarmlı girer: saatli planlar (15 dk önce; `yarın 10:00 proje sunumu` gibi başka klasöre düşenler de), abonelik yenilemeleri (1 gün önce), evrak bitişleri (1 hafta önce), doğum günleri ve dürtü freni bitişleri. Abonelik, evrak ve insan kayıtlarının altına tarih yazabilirsin.
 
 ## Odak sayacı
 
