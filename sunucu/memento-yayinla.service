@@ -1,0 +1,16 @@
+[Unit]
+Description=Memento'nun son sürümünü yayına al
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=memento
+EnvironmentFile=/etc/memento.conf
+ExecStart=/usr/local/bin/memento-yayinla
+TimeoutStartSec=120
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/srv/memento
