@@ -1,0 +1,9 @@
+[Unit]
+Description=Memento'da yeni sürüm var mı diye dakikada bir bak
+
+[Timer]
+OnBootSec=30
+OnUnitActiveSec=60
+
+[Install]
+WantedBy=timers.target

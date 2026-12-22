@@ -1,0 +1,18 @@
+# Memento'nun Caddy ayarı. kur.sh ALAN_ADI yerine gerçek adresi yazar.
+# HTTPS sertifikasını Caddy kendisi alır ve yeniler.
+# Erişim günlüğü bilerek yok: istek adresleri kişisel veri taşıyabilir.
+ALAN_ADI {
+	root * /srv/memento/yayin
+	encode gzip
+	file_server
+
+	header {
+		# Tarayıcı her açılışta yeni sürüm var mı diye sorsun; dosya değişmediyse yeniden inmez.
+		Cache-Control "no-cache"
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+}
