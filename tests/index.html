@@ -33,6 +33,7 @@ function check(name, fn) {
 const ymd = d => d && `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 function run(w) {
+  w.confirm = () => true;
   // Sesli komutlar
   const vc = t => JSON.stringify(w.parseVoiceCommand(t));
   check('ses: "market 200 lira bunu sil" → bu cümle silinir', () => vc('market 200 lira bunu sil') === '{"cmd":"deleteLast","body":"market 200 lira"}' || vc('market 200 lira bunu sil'));
@@ -272,7 +273,34 @@ function run(w) {
     const left = w.eval('state.items.map(i => i.mv)');
     return (two === 2 && r.silinen === 1 && left.join() === 'finans/1' && w.eval('state.items[0].folder') !== undefined) || [two, r, left];
   }));
-  check('Protokol: ?veri= bağlantısı ve memento-veri satırı tanınır', () => withState('{ items: [] }', () => {
+  check('Protokol: kilo silmek aynı günün hareketini silmez', () => withState('{ items: [] }', () => {
+    const d = '2026-12-21', kilo = kg => ({ tur: 'beden.kilo', kimlik: d, veri: { tarih: d, kg } });
+    mvq(zarf('spor', [kilo(80), { tur: 'beden.gunluk', kimlik: d, veri: { tarih: d, adim: 9000 } }]));
+    const r = mvq(zarf('spor', [{ tur: 'beden.kilo', kimlik: d, silindi: true }, kilo(79)]));
+    const got = w.eval('[state.weightLog.map(x => x.kg).join(), state.bodyDaily.map(x => x.steps).join()].join("|")');
+    return (got === '79|9000' && r.silinen === 1) || [got, r];
+  }));
+  check('Protokol: #veri= alınır, onay verilmezse yazılmaz', () => withState('{ items: [] }', () => {
+    const z = kg => b64(zarf('spor', [{ tur: 'beden.kilo', kimlik: 'u', veri: { tarih: '2026-12-21', kg } }]));
+    w.history.replaceState(null, '', w.location.pathname + '#veri=' + z(61));
+    w.takeSharedText();
+    w.confirm = () => false;
+    w.history.replaceState(null, '', w.location.pathname + '#veri=' + z(99));
+    w.takeSharedText();
+    w.confirm = () => true;
+    const kg = w.eval('state.weightLog.map(x => x.kg).join()');
+    return (kg === '61' && !w.location.hash) || kg;
+  }));
+  check('İki pencere: eklenen, silinen ve değişen kayıtlar birleşir', () => {
+    const it = (id, title) => ({ id, title });
+    const base = { items: [it(3, 'c'), it(2, 'b'), it(1, 'a')], budget: 0, dayLog: { x: { waterMl: 0 } }, workoutLog: [] };
+    const mine = { items: [it(5, 'ben'), it(3, 'c'), it(2, 'b2')], budget: 0, dayLog: { x: { waterMl: 250 } }, workoutLog: [{ date: 'x' }, { date: 'x' }] };
+    const theirs = { items: [it(4, 'o'), it(2, 'b'), it(1, 'a')], budget: 9, dayLog: { x: { waterMl: 0 }, y: { waterMl: 1 } }, workoutLog: [] };
+    const m = w.merge3(base, mine, theirs);
+    const got = [m.items.map(i => i.id + i.title).join(), m.budget, m.dayLog.x.waterMl, m.dayLog.y.waterMl, m.workoutLog.length].join('|');
+    return got === '5ben,4o,2b2|9|250|1|2' || got;
+  });
+  check('Protokol: eski ?veri= bağlantısı ve memento-veri satırı tanınır', () => withState('{ items: [] }', () => {
     const z = b64(zarf('spor', [{ tur: 'beden.kilo', kimlik: 'u', veri: { tarih: '2026-12-21', kg: 61 } }]));
     w.history.replaceState(null, '', w.location.pathname + '?veri=' + z);
     w.takeSharedText();
