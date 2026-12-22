@@ -44,8 +44,8 @@ if [ -n "$(ss -Hltn "( sport = :$YEREL_KAPI )")" ] && ! systemctl is-active --qu
 fi
 
 # --- Kurulum ---
-id memento >/dev/null 2>&1 || useradd --system --home-dir /srv/memento --shell /usr/sbin/nologin memento
-install -d -o memento -g memento -m 755 /srv/memento /srv/memento/surumler
+id memento >/dev/null 2>&1 || useradd --system --home-dir /opt/memento --shell /usr/sbin/nologin memento
+install -d -o memento -g memento -m 755 /opt/memento /opt/memento/surumler
 install -D -m 755 "$BURASI/yayinla.sh" /usr/local/lib/memento/yayinla.sh
 install -m 644 "$BURASI/sun.py" /usr/local/lib/memento/sun.py
 [ -f /etc/memento.conf ] || printf 'DEPO=%s\nDAL=main\nYEREL_KAPI=%s\n' "$DEPO" "$YEREL_KAPI" > /etc/memento.conf

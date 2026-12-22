@@ -34,7 +34,7 @@ class Sunucu(http.server.SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    klasor = os.environ.get("YAYIN", "/srv/memento/yayin")
+    klasor = os.environ.get("YAYIN", "/opt/memento/yayin")
     kapi = int(os.environ.get("YEREL_KAPI", "8474"))
     http.server.ThreadingHTTPServer(
         ("127.0.0.1", kapi), functools.partial(Sunucu, directory=klasor)
