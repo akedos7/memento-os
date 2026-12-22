@@ -3,7 +3,7 @@
 # Yalnızca uygulamanın dosyaları (sw.js içindeki liste) yayınlanır; testler, kasa/ ve belgeler yayına girmez.
 set -euo pipefail
 
-KOK="${KOK:-/srv/memento}"
+KOK="${KOK:-/opt/memento}"
 DEPO="${DEPO:?DEPO tanımlı değil (/etc/memento.conf)}"
 DAL="${DAL:-main}"
 

@@ -44,7 +44,7 @@ Synchroption, Pusula, Kese ve Nabız'da **Ayarlar › Memento adresi** alanına 
 |---|---|
 | Adres açılmıyor | `tailscale serve status` ve `journalctl -u memento-web -n 50` |
 | Yeni sürüm yayına çıkmadı | `journalctl -u memento-yayinla -n 50` |
-| Hangi sürüm yayında | `readlink /srv/memento/yayin` |
+| Hangi sürüm yayında | `readlink /opt/memento/yayin` |
 | Hemen yayınla | `sudo systemctl start memento-yayinla` |
 
 Depo başka bir yere taşınırsa `/etc/memento.conf` içindeki `DEPO` satırını değiştirmek yeter.
