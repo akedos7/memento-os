@@ -243,6 +243,25 @@ function run(w) {
     const r = w.eventWhen(w.eval('state.items[0]'));
     return (ymd(r?.date) === ymd(at(2)) && w.buildICS().text.includes('RRULE:FREQ=DAILY;INTERVAL=3')) || r;
   }));
+  check('Protokol: belirli günlere kurulan hatırlatma sıradaki seçili güne düşer ve takvimde o günlerde tekrarlar', () => {
+    const n = new Date(), at = k => new Date(n.getFullYear(), n.getMonth(), n.getDate() + k), iso = d => d.getDay() || 7;
+    const dene = (gunler, saat = '23:59') => withState('{ items: [] }', () => {
+      mvq(zarf('odak', [{ tur: 'hatirlatma', kimlik: 'd1', veri: { baslik: 'İlaç', zaman: `2026-12-21T${saat}:00`, tekrar: 'gunler', gunler } }]));
+      const it = w.eval('state.items[0]'), r = w.eventWhen(it);
+      return { slot: it.timeSlot, gun: ymd(r?.date), ics: (w.buildICS().text.match(/RRULE:[^\r\n]*/) || [''])[0], yarin: w.zData(ymd(n)).tomorrow.length };
+    });
+    const sirada = (gunler, k = 0) => { while (!gunler.includes(iso(at(k)))) k++; return ymd(at(k)); };
+    const a = dene('1,3,5'), b = dene('1,2,3,4,5'), c = dene('6,7'), d = dene('1,2,3,4,5,6,7'), e = dene('2'), f = dene('1,9'), g = dene('');
+    // Bugün ve yarın seçili: saat geçmediyse bugüne düşer, yarının planında da görünür.
+    const h = dene([iso(at(0)), iso(at(1))].sort().join(',')), gecti = dene('1,4', '00:00');
+    return (a.slot === 'her pazartesi, çarşamba, cuma 23:59' && a.gun === sirada([1, 3, 5]) && a.ics === 'RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR'
+      && b.slot === 'hafta içi her gün 23:59' && b.gun === sirada([1, 2, 3, 4, 5]) && b.ics === 'RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR'
+      && c.slot === 'hafta sonu her gün 23:59' && c.gun === sirada([6, 7]) && c.ics === 'RRULE:FREQ=WEEKLY;BYDAY=SA,SU'
+      && d.slot === 'her gün 23:59' && d.ics === 'RRULE:FREQ=DAILY'
+      && e.slot === 'her salı 23:59' && e.ics === 'RRULE:FREQ=WEEKLY'
+      && f.slot === '21.12.2026 23:59' && f.ics === '' && g.slot === f.slot
+      && h.gun === ymd(n) && h.yarin === 1 && gecti.gun === sirada([1, 4], n.getHours() || n.getMinutes() ? 1 : 0)) || [a, b, c, d, e, f, g, h, gecti];
+  });
   check('Protokol: hatırlatma takvimde o tarihte görünür', () => withState('{ items: [] }', () => {
     mvq(zarf('odak', [{ tur: 'hatirlatma', kimlik: 'h1', veri: { baslik: 'Dişçi', zaman: '2027-01-12T14:30:00' } }]));
     const it = w.eval('state.items[0]');

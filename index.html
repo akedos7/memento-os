@@ -1600,6 +1600,22 @@
     const x = new Date(y, m, d);
     return x.getMonth() === m && x.getDate() === d ? x : null;
   }
+  /* Protokolün belirli günleri: "1,3,5" (1 = pazartesi) ↔ "her pazartesi, çarşamba, cuma". Tek gün "her pazartesi" haftalıktır, eventWhen onu zaten bilir. */
+  function daysLabel(raw) {
+    const n = [...new Set(String(raw ?? '').split(',').map(Number))].sort((a, b) => a - b);
+    if (!n.every(g => Number.isInteger(g) && g >= 1 && g <= 7)) return '';
+    const key = n.join('');
+    return key === '1234567' ? 'her gün' : key === '12345' ? 'hafta içi her gün' : key === '67' ? 'hafta sonu her gün' : `her ${n.map(g => DAYS[g % 7]).join(', ')}`;
+  }
+  /* Saat alanındaki belirli günler, Date.getDay() sayılarıyla; yoksa null. */
+  function slotDays(slot) {
+    const t = fold(slot);
+    if (/^hafta içi her gün(?![a-zçğöşü])/.test(t)) return [1, 2, 3, 4, 5];
+    if (/^hafta sonu her gün(?![a-zçğöşü])/.test(t)) return [6, 0];
+    const names = DAYS.map(fold), m = t.match(/^her ([a-zçğöşü]+(?:, [a-zçğöşü]+)+)(?![a-zçğöşü])/);
+    const n = m ? m[1].split(', ').map(x => names.indexOf(x)) : [-1];
+    return n.includes(-1) ? null : n;
+  }
   /* Kaydın yazıldığı ana göre tarihi çözer; tarih de saat de yoksa null döner. */
   function eventWhen(item) {
     const made = new Date(item.id);
@@ -1607,6 +1623,14 @@
     const text = `${item.timeSlot || ''} ${item.title}`;
     const t = fold(text);
     const time = parseTime(text);
+    const days = slotDays(item.timeSlot);
+    if (days) {
+      /* Belirli günlerde tekrarlanan: her gün gibi, bugünün saatine göre sıradaki seçili gün. */
+      const now = new Date();
+      let date = plusDays(now, time && time < hm(now) ? 1 : 0);
+      while (!days.includes(date.getDay())) date = plusDays(date, 1);
+      return { date, time, weekly: false, daily: false, days };
+    }
     // "pazartesi" önce aranır; yoksa "pazar" + ek sanılır.
     const day = hasTerm(t, 'pazartesi') ? 1 : DAYS.findIndex(d => hasTerm(t, d));
     let date = null;
@@ -1680,7 +1704,7 @@
     const w = eventWhen(it);
     if (!w || it.hub === 'akis') return w;
     if (it.mv || it.dueDate || itemLevel(it) === 'S4' || isPastTalk(it.title)) return null;
-    if (w.weekly || w.daily || w.monthDay || w.every) return w.time ? w : null;
+    if (w.weekly || w.daily || w.monthDay || w.every || w.days) return w.time ? w : null;
     if (!w.explicit || w.date < isoToDate(localISO())) return null;
     const made = new Date(it.id), day0 = plusDays(made, 0);
     return w.date > day0 || (w.time && w.time > hm(made)) ? w : null;
@@ -4343,8 +4367,10 @@
       if (!title || at === null) return null;
       const d = new Date(at);
       const monthDay = mvIn(v.ayGunu, 1, 31) ?? d.getDate(), every = mvIn(v.aralikGun, 1, 365);
+      const days = v.tekrar === 'gunler' ? daysLabel(v.gunler) : '';
       const timeSlot = v.tekrar === 'aylik' ? `her ayın ${Math.round(monthDay)}. günü ${hm(d)}`
         : v.tekrar === 'aralik' && every ? `${mvDots(d)} ${hm(d)} · ${Math.round(every)} günde bir`
+        : days ? `${days} ${hm(d)}`
         : v.tekrar === 'haftalik' ? `her ${DAYS[d.getDay()]} ${hm(d)}` : v.tekrar === 'gunluk' ? `her gün ${hm(d)}` : `${mvDots(d)} ${hm(d)}`;
       const done = v.tamamlandi === true;
       const old = state.items.find(i => i.mv === key);
@@ -4816,7 +4842,7 @@
     const tomorrow = localISO(plusDays(isoToDate(iso), 1));
     const tmr = isoToDate(tomorrow);
     const plans = items.filter(i => !i.done).map(i => ({ i, w: plannedAt(i) }))
-      .filter(x => x.w && (localISO(x.w.date) === tomorrow || (x.w.weekly && x.w.date < tmr && x.w.date.getDay() === tmr.getDay())));
+      .filter(x => x.w && (localISO(x.w.date) === tomorrow || (x.w.weekly && x.w.date < tmr && x.w.date.getDay() === tmr.getDay()) || (x.w.days && x.w.date < tmr && x.w.days.includes(tmr.getDay()))));
     return {
       iso,
       added,
@@ -5151,6 +5177,7 @@
       }
       if (w.weekly) lines.push('RRULE:FREQ=WEEKLY');
       if (w.daily) lines.push('RRULE:FREQ=DAILY');
+      if (w.days) lines.push(`RRULE:FREQ=WEEKLY;BYDAY=${w.days.map(d => ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][d]).join(',')}`);
       if (w.every) lines.push(`RRULE:FREQ=DAILY;INTERVAL=${w.every}`);
       /* 29-31 kısa aylarda atlanmasın: ayın o güne kadarki son günü. */
       if (w.monthDay) lines.push(w.monthDay > 28
