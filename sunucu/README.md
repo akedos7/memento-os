@@ -36,7 +36,7 @@ Memento'yu kullandığın her cihaz ve tarayıcı için:
 
 ## Diğer uygulamalar
 
-Synchroption, Pusula, Kese ve Nabız'da **Ayarlar › Memento adresi** alanına kurulumun yazdığı adresi (`:8444/index.html` ile biten) yaz. Yazmazsan eski adresi açmaya devam ederler.
+Theta, Azimuth, Parity ve Kinesis'te **Ayarlar › Memento adresi** alanına kurulumun yazdığı adresi (`:8444/index.html` ile biten) yaz. Yazmazsan eski adresi açmaya devam ederler.
 
 ## Sorun olursa
 

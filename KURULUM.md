@@ -66,19 +66,19 @@ Süre bitince ses, titreşim ve (izin verdiysen) bildirim gelir. Sayaç çalış
 - **Spor:** yaptığın hareketleri işaretle, **Antrenmanı kaydet** de. Geçmiş, haftalık sıklık ve kişisel rekorlar tutulur.
 - **Beslenme:** plan öğünlerinden yediklerini işaretle, plan dışını ayrıca ekle. Her gün sıfırdan başlar, son 7 gün grafikte.
 - **Kilo:** her ölçüm tarihiyle saklanır, hedef çizgisiyle grafik çizilir.
-- **Uyku:** sabah yatış ve kalkış saatini, kaliteyi kaydet. 14 gecelik grafik, ortalama ve yatış düzeni görünür. **Döngü hesaplayıcı** 90 dakikalık döngülere göre kalkış ya da yatış saati önerir; saate dokununca alarmlı takvim kaydı iner. Tarayıcı uygulaması gece boyunca sesini dinleyemez ve kendi başına alarm çalamaz; gece takibi ve akıllı alarm Synchroption uygulamasında (aşağıda).
+- **Uyku:** sabah yatış ve kalkış saatini, kaliteyi kaydet. 14 gecelik grafik, ortalama ve yatış düzeni görünür. **Döngü hesaplayıcı** 90 dakikalık döngülere göre kalkış ya da yatış saati önerir; saate dokununca alarmlı takvim kaydı iner. Tarayıcı uygulaması gece boyunca sesini dinleyemez ve kendi başına alarm çalamaz; gece takibi ve akıllı alarm Theta uygulamasında (aşağıda).
 
 ## Diğer uygulamalardan veri
 
-Synchroption ve ileride gelecek spor, odak ve finans uygulamaları Memento'ya aynı biçimde veri yollar: **Memento veri protokolü** ([PROTOKOL.md](PROTOKOL.md)). Bağlantı (`#veri=`), Paylaş menüsü (`memento-veri:` satırı) ve JSON Yükle üçü de çalışır. Bağlantı ve Paylaş ile gelen veri yazılmadan önce sorulur. Aynı kayıt iki kez gelirse çoğalmaz, güncellenir. S4 bilgi (şifre, IBAN, kart numarası) hiç kaydedilmez.
+Theta ve ileride gelecek spor, odak ve finans uygulamaları Memento'ya aynı biçimde veri yollar: **Memento veri protokolü** ([PROTOKOL.md](PROTOKOL.md)). Bağlantı (`#veri=`), Paylaş menüsü (`memento-veri:` satırı) ve JSON Yükle üçü de çalışır. Bağlantı ve Paylaş ile gelen veri yazılmadan önce sorulur. Aynı kayıt iki kez gelirse çoğalmaz, güncellenir. S4 bilgi (şifre, IBAN, kart numarası) hiç kaydedilmez.
 
-## Synchroption ile uyku
+## Theta ile uyku
 
-Gece takibi ve akıllı alarm ayrı Android uygulaması **Synchroption**'da (github.com/akedos7/synchroption). Sabah özet ekranında "Memento'ya gönder"e basınca Memento `#uyku=…` bağlantısıyla açılır, onayını alır ve o günün uyku kaydını yazar (aynı günün eski kaydı güncellenir). Üç yol da çalışır:
+Gece takibi ve akıllı alarm ayrı Android uygulaması **Theta**'da (github.com/akedos7/synchroption). Sabah özet ekranında "Memento'ya gönder"e basınca Memento `#uyku=…` bağlantısıyla açılır, onayını alır ve o günün uyku kaydını yazar (aynı günün eski kaydı güncellenir). Üç yol da çalışır:
 
-- **Bağlantı:** Synchroption › Ayarlar › Memento adresi, Memento'yu açtığın adres olmalı (GitHub Pages ya da kendi sunucun).
-- **Paylaş:** Synchroption'da Paylaş › Memento. Metindeki `memento-uyku:` satırı tanınır.
-- **Dosya:** Synchroption › Ayarlar › "Tüm geceleri dışa aktar", sonra Memento'da menü › JSON Yükle. Eski geceleri toplu almak için.
+- **Bağlantı:** Theta › Ayarlar › Memento adresi, Memento'yu açtığın adres olmalı (GitHub Pages ya da kendi sunucun).
+- **Paylaş:** Theta'da Paylaş › Memento. Metindeki `memento-uyku:` satırı tanınır.
+- **Dosya:** Theta › Ayarlar › "Tüm geceleri dışa aktar", sonra Memento'da menü › JSON Yükle. Eski geceleri toplu almak için.
 
 Uyku aracında son gecenin skoru, derin uyku payı, horlama ve evre şeridi görünür; Z raporuna ve Obsidian notuna skor da yazılır.
 

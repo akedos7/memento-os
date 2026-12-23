@@ -4029,13 +4029,13 @@
       </div>`;
   }
 
-  /* ==================== GÜNLÜK HAREKET (Nabız / Health Connect) ==================== */
+  /* ==================== GÜNLÜK HAREKET (Kinesis / Health Connect) ==================== */
   function renderBodyDaily() {
     const log = state.bodyDaily.slice(-30);
     if (!log.length) return `
       <div class="card">
         <div class="card-head"><span>Günlük hareket</span></div>
-        <div style="font-size:11.5px; color:var(--muted);">Adım, dinlenme nabzı ve aktif kalori Nabız uygulamasından gelir. Nabız'da "Memento'ya gönder" dediğinde burada görünür.</div>
+        <div style="font-size:11.5px; color:var(--muted);">Adım, dinlenme nabzı ve aktif kalori Kinesis uygulamasından gelir. Kinesis'te "Memento'ya gönder" dediğinde burada görünür.</div>
       </div>`;
     const last = log[log.length - 1];
     const week = log.filter(d => daysUntil(d.date) > -7);
@@ -4045,7 +4045,7 @@
     const hr = log.filter(d => d.restingHr != null).map(d => ({ v: d.restingHr, label: shortDate(d.date) }));
     return `
       <div class="card">
-        <div class="card-head"><span>Günlük hareket</span><span style="font-size:11px; color:var(--muted);">${esc(shortDate(last.date))} · ${esc(last.source || 'Nabız')}</span></div>
+        <div class="card-head"><span>Günlük hareket</span><span style="font-size:11px; color:var(--muted);">${esc(shortDate(last.date))} · ${esc(appName(last.source) || 'Kinesis')}</span></div>
         <div class="week-stats">
           <div class="week-stat"><b>${n(last.steps)}</b><span>Adım</span></div>
           <div class="week-stat"><b>${n(avg('steps'))}</b><span>7 gün ort. adım</span></div>
@@ -4111,7 +4111,7 @@
     save(); renderSingleHub('beden');
     showInfo(`Uyku kaydedildi: ${Math.floor(sleepMinutes(entry) / 60)} sa ${sleepMinutes(entry) % 60} dk.`);
   }
-  /* Synchroption'ın ilk biçimi memento-uyku: #uyku=<base64url JSON>, "memento-uyku:<base64url>" satırı ya da
+  /* Theta'nın ilk biçimi memento-uyku: #uyku=<base64url JSON>, "memento-uyku:<base64url>" satırı ya da
      {"tur":"memento-uyku"} dosyası. Artık ortak protokolün (PROTOKOL.md) uyku.gece türüne çevrilip okunur. */
   function decodeSleepB64(b64) {
     try {
@@ -4120,7 +4120,11 @@
       return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
     } catch { return null; }
   }
-  function cleanSleepEntry(g, source = 'Synchroption') {
+  /* Uygulamaların 22 Ara 2026'dan önceki adları. Eski kayıtlarda ve güncellenmemiş uygulamalardan gelen veride
+     bunlar yazar; ekranda yeni ad görünür. Kayıt anahtarı kaynak koduyla kurulur, ad değişince bozulmaz. */
+  const ESKI_ADLAR = { Dalga: 'Theta', Synchroption: 'Theta', Pusula: 'Azimuth', 'Nabız': 'Kinesis', Kese: 'Parity', Sicil: 'Strata', Mutfak: 'Maillard', Pati: 'Felid', 'Stüdyo': 'Overtone', Komuta: 'Pulsar' };
+  const appName = n => (Object.prototype.hasOwnProperty.call(ESKI_ADLAR, n) ? ESKI_ADLAR[n] : n);
+  function cleanSleepEntry(g, source = 'Theta') {
     if (!g || typeof g !== 'object') return null;
     const okDate = /^\d{4}-\d{2}-\d{2}$/.test(g.date), okT = t => /^\d{2}:\d{2}$/.test(t) && toMin(t) < 1440;
     if (!okDate || !okT(g.bed) || !okT(g.wake)) return null;
@@ -4138,15 +4142,15 @@
     let n = 0, lastDate = null;
     for (let k = 0; k < d.gece.length; k += MV_MAX) {
       const kayitlar = d.gece.slice(k, k + MV_MAX).map(g => ({ tur: 'uyku.gece', kimlik: g && typeof g.date === 'string' ? g.date : '', veri: g }));
-      const r = takeProtocolPayload({ tur: MV_TUR, v: 1, kaynak: { uygulama: 'synchroption', ad: 'Synchroption' }, kayitlar }, { quiet: true });
+      const r = takeProtocolPayload({ tur: MV_TUR, v: 1, kaynak: { uygulama: 'synchroption', ad: 'Theta' }, kayitlar }, { quiet: true });
       n += r.yeni + r.guncel;
       const ok = kayitlar.filter((_, i) => !r.atlanan.some(a => a.sira === i));
       if (ok.length) lastDate = ok[ok.length - 1].kimlik;
     }
     if (!n) { showError('Uyku verisinde geçerli gece yok.'); return 0; }
     const e = n === 1 && state.sleepLog.find(s => s.date === lastDate);
-    if (e) showInfo(`Synchroption'dan uyku alındı: ${Math.floor((e.asleepMin ?? sleepMinutes(e)) / 60)} sa ${(e.asleepMin ?? sleepMinutes(e)) % 60} dk${e.score != null ? `, skor ${e.score}` : ''}.`, 'Gör', openSleep);
-    else showInfo(`Synchroption'dan ${n} gece alındı.`);
+    if (e) showInfo(`Theta'dan uyku alındı: ${Math.floor((e.asleepMin ?? sleepMinutes(e)) / 60)} sa ${(e.asleepMin ?? sleepMinutes(e)) % 60} dk${e.score != null ? `, skor ${e.score}` : ''}.`, 'Gör', openSleep);
+    else showInfo(`Theta'dan ${n} gece alındı.`);
     return n;
   }
 
@@ -4380,7 +4384,7 @@
     if (typeof app !== 'string' || !/^[a-z0-9-]{1,40}$/.test(app)) return fail('Verinin hangi uygulamadan geldiği belli değil.');
     if (!Array.isArray(d.kayitlar) || !d.kayitlar.length) return fail('Veride kayıt yok.');
     if (d.kayitlar.length > MV_MAX) return fail(`Bir seferde en çok ${MV_MAX} kayıt alınır.`);
-    const name = mvText(d.kaynak.ad, 40) || app;
+    const name = appName(mvText(d.kaynak.ad, 40)) || app;
     d.kayitlar.forEach((rec, k) => {
       const skip = neden => { res.atlanan.push({ sira: k, kimlik: rec?.kimlik ?? null, neden }); };
       if (!rec || typeof rec !== 'object') return skip('kayıt değil');
@@ -4415,7 +4419,7 @@
   function receivePayload(d) {
     const sleep = d?.tur === 'memento-uyku', list = sleep ? d.gece : d?.kayitlar;
     if (Array.isArray(list) && list.length) {
-      const name = sleep ? 'Synchroption' : mvText(d.kaynak?.ad, 40) || mvText(d.kaynak?.uygulama, 40) || 'Bilinmeyen uygulama';
+      const name = sleep ? 'Theta' : appName(mvText(d.kaynak?.ad, 40)) || mvText(d.kaynak?.uygulama, 40) || 'Bilinmeyen uygulama';
       const del = list.filter(x => x?.silindi === true).length, put = list.length - del;
       const what = [put && `${put} kayıt yazılacak`, del && `${del} kayıt silinecek`].filter(Boolean).join(', ');
       if (!confirm(`${name} verisi alınsın mı? ${what}.\n\nBunu sen göndermediysen İptal'e bas.`)) { showInfo('Veri alınmadı.'); return; }
@@ -4473,7 +4477,7 @@
           <div class="week-stat"><b>${avgMin ? fmtH(avgMin) : '–'}</b><span>7 gün ort.</span></div>
           <div class="week-stat"><b>${avgQ || '–'}${avgQ ? '/5' : ''}</b><span>Kalite ort.</span></div>
         </div>
-        ${['Dalga', 'Synchroption'].includes(last?.source) ? `<div class="week-sec"><h4>Son gece · Synchroption</h4>
+        ${appName(last?.source) === 'Theta' ? `<div class="week-sec"><h4>Son gece · Theta</h4>
           <div class="week-stats">
             <div class="week-stat"><b>${last.score ?? '–'}</b><span>Skor</span></div>
             <div class="week-stat"><b>${last.asleepMin != null ? fmtH(last.asleepMin) : '–'}</b><span>Uyku</span></div>
@@ -4503,7 +4507,7 @@
           <div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:5px;">
             ${bedFor.map(s => `<span class="chip">${hm(s.t)} · ${s.n} döngü</span>`).join('')}
           </div>
-          <div style="font-size:11.5px; color:var(--muted); margin-top:8px;">Saat düğmesine dokununca alarmlı takvim kaydı iner; telefonunun takvimi o saatte bildirim verir. Tarayıcı uygulaması gece boyunca sesini ya da hareketini dinleyemez ve kendi başına alarm çalamaz. Gece takibi ve akıllı alarm için Synchroption uygulamasını kullan; sabah özetini "Memento'ya gönder" ile buraya yollar.</div>
+          <div style="font-size:11.5px; color:var(--muted); margin-top:8px;">Saat düğmesine dokununca alarmlı takvim kaydı iner; telefonunun takvimi o saatte bildirim verir. Tarayıcı uygulaması gece boyunca sesini ya da hareketini dinleyemez ve kendi başına alarm çalamaz. Gece takibi ve akıllı alarm için Theta uygulamasını kullan; sabah özetini "Memento'ya gönder" ile buraya yollar.</div>
         </div>
       </div>`;
   }
@@ -4895,7 +4899,7 @@
       (z.sleep ? `uyku_dk: ${z.sleep.asleepMin ?? sleepMinutes(z.sleep)}\nuyku_kalite: ${z.sleep.q}\n` + (z.sleep.score != null ? `uyku_skor: ${z.sleep.score}\n` : '') : '') + (z.weight ? `kilo: ${z.weight.kg}\n` : '') +
       `kcal: ${z.food.kcal}\nprotein: ${z.food.protein}\n---\n\n# Gün sonu ${iso}\n` +
       `\n- Yeni kayıt: ${z.added.length}\n- Tamamlanan: ${z.done.length}\n- Giriş: ${fmtAmount(z.income)} ₺\n- Çıkış: ${fmtAmount(Math.abs(z.expense))} ₺\n- Odak: ${z.focus} dk\n` +
-      `- Uyku: ${z.sleep ? `${fmtH(z.sleep.asleepMin ?? sleepMinutes(z.sleep))}, kalite ${z.sleep.q}/5 (${z.sleep.bed}–${z.sleep.wake})${z.sleep.score != null ? `, Synchroption skoru ${z.sleep.score}, derin %${z.sleep.deep ?? '–'}` : ''}` : 'kaydedilmedi'}\n` +
+      `- Uyku: ${z.sleep ? `${fmtH(z.sleep.asleepMin ?? sleepMinutes(z.sleep))}, kalite ${z.sleep.q}/5 (${z.sleep.bed}–${z.sleep.wake})${z.sleep.score != null ? `, Theta skoru ${z.sleep.score}, derin %${z.sleep.deep ?? '–'}` : ''}` : 'kaydedilmedi'}\n` +
       `- Spor: ${z.workout.length ? z.workout.map(w => `${w.move} ${w.sets} ${w.weight}`).join(', ') : 'yok'}\n` +
       `- Beslenme: ${z.food.kcal} kcal, ${z.food.protein} g protein, ${z.food.water} ml su\n` +
       (z.byHub.length ? `- Alanlar: ${z.byHub.map(x => `${x.name} ${x.n}`).join(', ')}\n` : '') +

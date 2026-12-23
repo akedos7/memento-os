@@ -113,28 +113,28 @@ function run(w) {
     return (r[0].n === 6 && t.getHours() === 8 && t.getMinutes() === 14) || r.map(x => x.t.toString());
   });
 
-  // Synchroption'dan gelen uyku özeti
+  // Theta'dan gelen uyku özeti
   const DALGA = 'eyJ0dXIiOiJtZW1lbnRvLXV5a3UiLCJ2IjoxLCJnZWNlIjpbeyJkYXRlIjoiMjAyNi0xMi0yMSIsImJlZCI6IjIzOjMwIiwid2FrZSI6IjA3OjEyIiwicSI6NSwid2FrZXMiOjEsIm5vdGUiOiJ1eWFuxLHFnzogaXlpIMK3IGthaHZlIiwic2tvciI6ODYsInV5a3VEayI6NDMxLCJkYWxtYURrIjoxMiwiZGVyaW4iOjI0LCJoYWZpZiI6NjYsInV5YW5payI6MTAsImhvcmxhbWFEayI6Nywia29udXNtYSI6MSwicnVoIjoiaXlpIiwiZXRpa2V0bGVyIjpbImthaHZlIl0sImV2cmUiOiJVVUhIRERESEhVPHg-Iiwia2F5bmFrIjoiRGFsZ2EifV19';
   const withSleep = fn => {
     w.eval('window.__saved = state');
     try { w.eval("state = normalizeState({ items: [], sleepLog: [{ date: '2026-12-21', bed: '00:00', wake: '06:00', q: 2, wakes: 0, note: 'elle' }] });"); return fn(); }
     finally { w.eval('state = window.__saved'); }
   };
-  check('Synchroption bağlantısı çözülür (base64url, Türkçe harfler)', () => { const d = w.decodeSleepB64(DALGA); return (d?.tur === 'memento-uyku' && d.gece[0].note === 'uyanış: iyi · kahve') || d; });
-  check('Synchroption özeti aynı günün kaydının yerine geçer, değerler süzülür', () => withSleep(() => {
+  check('Theta bağlantısı çözülür (base64url, Türkçe harfler)', () => { const d = w.decodeSleepB64(DALGA); return (d?.tur === 'memento-uyku' && d.gece[0].note === 'uyanış: iyi · kahve') || d; });
+  check('Theta özeti aynı günün kaydının yerine geçer, değerler süzülür', () => withSleep(() => {
     const n = w.takeSleepPayload(w.decodeSleepB64(DALGA));
     const log = w.eval('state.sleepLog');
     const e = log[0];
-    return (n === 1 && log.length === 1 && e.source === 'Synchroption' && e.score === 86 && e.asleepMin === 431 && e.phases === 'UUHHDDDHHU' && e.q === 5) || log;
+    return (n === 1 && log.length === 1 && e.source === 'Theta' && e.score === 86 && e.asleepMin === 431 && e.phases === 'UUHHDDDHHU' && e.q === 5) || log;
   }));
-  check('Bozuk Synchroption verisi kayıt eklemez', () => withSleep(() => {
+  check('Bozuk Theta verisi kayıt eklemez', () => withSleep(() => {
     w.takeSleepPayload({ tur: 'memento-uyku', gece: [{ date: '21.12.2026', bed: '23:30', wake: '07:00' }, { date: '2026-12-22', bed: '25:00', wake: '07:00' }] });
     return w.eval('state.sleepLog.length') === 1 || w.eval('state.sleepLog');
   }));
   check('Paylaşılan metindeki memento-uyku satırı tanınır', () => withSleep(() => {
-    w.history.replaceState(null, '', w.location.pathname + '?text=' + encodeURIComponent('Synchroption uyku özeti\nmemento-uyku:' + DALGA));
+    w.history.replaceState(null, '', w.location.pathname + '?text=' + encodeURIComponent('Theta uyku özeti\nmemento-uyku:' + DALGA));
     w.takeSharedText();
-    return w.eval("state.sleepLog[0].source") === 'Synchroption' || w.eval('state.sleepLog');
+    return w.eval("state.sleepLog[0].source") === 'Theta' || w.eval('state.sleepLog');
   }));
 
   // Tarihli kayıtlar
@@ -257,7 +257,17 @@ function run(w) {
     const want = ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() + (now.getHours() * 60 + now.getMinutes() > 23 * 60 + 59 ? 1 : 0)));
     return (it.timeSlot === 'her gün 23:59' && r?.daily === true && r.time === '23:59' && ymd(r.date) === want && w.buildICS().text.includes('RRULE:FREQ=DAILY')) || [it, r];
   }));
-  check('Beden: günlük hareket kartı Nabız verisini gösterir', () => withState('{ items: [] }', () => {
+  check('Eski adla kayıtlı uyku ve hareket yeni adla görünür, anahtar aynı kalır', () => withState('{ items: [] }', () => {
+    const eski = zarf('spor', [{ tur: 'beden.gunluk', kimlik: '2026-12-21', veri: { tarih: '2026-12-21', adim: 100 } }]);
+    eski.kaynak.ad = 'Nabız'; mvq(eski);
+    const yeni = JSON.parse(JSON.stringify(eski)); yeni.kaynak.ad = 'Kinesis'; yeni.kayitlar[0].veri.adim = 200;
+    const r = mvq(yeni), b = w.eval('state.bodyDaily');
+    w.eval("state.bodyDaily[0].source = 'Nabız'");
+    const html = w.renderBodyDaily();
+    return (r.guncel === 1 && b.length === 1 && b[0].steps === 200 && html.includes('Kinesis') && !html.includes('Nabız')
+      && w.eval("['Dalga', 'Synchroption', 'Theta'].every(n => appName(n) === 'Theta') && appName('Başka') === 'Başka' && appName('') === ''")) || [r, b, html];
+  }));
+  check('Beden: günlük hareket kartı Kinesis verisini gösterir', () => withState('{ items: [] }', () => {
     mvq(zarf('spor', [{ tur: 'beden.gunluk', kimlik: '2026-12-21', veri: { tarih: '2026-12-21', adim: 8450, dinlenmeNabiz: 58, aktifKcal: 420 } }]));
     const html = w.renderBodyDaily();
     return (html.includes('8.450') && html.includes('58') && html.includes('420')) || html;
@@ -618,7 +628,7 @@ function run(w) {
   check('"cumartesi annem" Cumartesi\'yi öğretmez, "Eylül benim arkadaşım" öğretir', () => withState('{ items: [] }', () =>
     w.detectAndLearnContext('cumartesi annem') === null && !!w.detectAndLearnContext('Eylül benim arkadaşım')));
 
-  // Yeni uygulamalar: Mutfak, Sicil, Stüdyo, Pati, Komuta
+  // Yeni uygulamalar: Maillard, Strata, Overtone, Felid, Pulsar
   check('Protokol beden.ogun: günün toplamına girer, yeniden gelince çoğalmaz, silinir', () => withState('{ dayLog: {} }', () => {
     const o = (tarih, kcal) => ({ tur: 'beden.ogun', kimlik: 'log_1', veri: { tarih, ad: 'Tavuklu Pilav', kcal, protein: 50 } });
     const a = mvq(zarf('mutfak', [o('2026-12-22', 800)])), b = mvq(zarf('mutfak', [o('2026-12-23', 1600)]));

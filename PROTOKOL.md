@@ -1,6 +1,6 @@
 # Memento veri protokolü (sürüm 1)
 
-Memento ekosistemindeki her uygulama (Synchroption, spor/beden, hatırlatıcı/odak, finans ve ileride gelecekler) Memento'ya veriyi **aynı zarfla** gönderir. Memento bu zarfı tek bir alıcıyla (`takeProtocolPayload`, `index.html`) okur. Eşitleme sunucusu kurulduğunda da aynı zarf kullanılacak; uygulamaların biçimi değiştirmesi gerekmeyecek.
+Memento ekosistemindeki her uygulama (Theta, spor/beden, hatırlatıcı/odak, finans ve ileride gelecekler) Memento'ya veriyi **aynı zarfla** gönderir. Memento bu zarfı tek bir alıcıyla (`takeProtocolPayload`, `index.html`) okur. Eşitleme sunucusu kurulduğunda da aynı zarf kullanılacak; uygulamaların biçimi değiştirmesi gerekmeyecek.
 
 Bu belge uygulamalar için sözleşmedir. Bir alan eklemek geriye uyumludur; bir alanın anlamını değiştirmek ya da kaldırmak yeni sürüm (`v: 2`) ister.
 
@@ -10,7 +10,7 @@ Bu belge uygulamalar için sözleşmedir. Bir alan eklemek geriye uyumludur; bir
 {
   "tur": "memento-veri",
   "v": 1,
-  "kaynak": { "uygulama": "synchroption", "ad": "Synchroption", "surum": "1.3.0" },
+  "kaynak": { "uygulama": "synchroption", "ad": "Theta", "surum": "1.3.0" },
   "zaman": "2026-12-21T07:14:05+03:00",
   "kayitlar": [
     {
@@ -28,11 +28,25 @@ Bu belge uygulamalar için sözleşmedir. Bir alan eklemek geriye uyumludur; bir
 |---|---|---|
 | `tur` | evet | Her zaman `"memento-veri"`. |
 | `v` | evet | Protokol sürümü, tam sayı. Memento kendi bildiğinden büyük sürümü **reddeder** ve "Memento'yu güncelle" der. |
-| `kaynak.uygulama` | evet | Gönderen uygulamanın kısa adı: küçük harf, rakam, tire; 1–40 karakter (`synchroption`, `spor`, `odak`, `finans`, `mutfak`, `envanter`, `pati`, `studyo`, `komuta`). Bir kez seçilir, değişmez: tekilleştirme buna dayanır. |
-| `kaynak.ad` | hayır | Kullanıcıya gösterilen ad (`"Synchroption"`). Yoksa `uygulama` gösterilir. |
+| `kaynak.uygulama` | evet | Gönderen uygulamanın kısa adı: küçük harf, rakam, tire; 1–40 karakter (`synchroption`, `spor`, `odak`, `finans`, `mutfak`, `envanter`, `pati`, `studyo`, `komuta`). Bir kez seçilir, uygulamanın adı değişse de değişmez: tekilleştirme buna dayanır. Hangi kodun hangi uygulama olduğu aşağıda. |
+| `kaynak.ad` | hayır | Kullanıcıya gösterilen ad (`"Theta"`). Yoksa `uygulama` gösterilir. |
 | `kaynak.surum` | hayır | Gönderen uygulamanın sürümü; hata ayıklamak için. |
 | `zaman` | hayır | Zarfın oluşturulduğu an, ISO 8601, saat dilimiyle. |
 | `kayitlar` | evet | 1–500 kayıt. Daha fazlası birden çok zarfa bölünür. |
+
+Uygulamaların görünen adı 22 Aralık 2026'da değişti; kodları ve Android paketleri aynı kaldı:
+
+| `kaynak.uygulama` | Görünen ad | Eski ad | Paket |
+|---|---|---|---|
+| `synchroption` | Theta | Synchroption | `app.synchroption` |
+| `odak` | Azimuth | Pusula | `app.pusula` |
+| `spor` | Kinesis | Nabız | `app.nabiz` |
+| `finans` | Parity | Kese | `app.kese` |
+| `envanter` | Strata | Sicil | `app.sicil` |
+| `mutfak` | Maillard | Mutfak | `app.mutfak` |
+| `pati` | Felid | Pati | `app.pati` |
+| `studyo` | Overtone | Stüdyo | `app.studyo` |
+| `komuta` | Pulsar | Komuta | `app.komuta` |
 
 ### Kayıt
 
@@ -78,7 +92,7 @@ Gönderen, türün varsayılanından **daha sıkı** bir seviye seçebilir (bede
 
 Ortak kurallar: tarih `YYYY-MM-DD` (yerel gün), saat `HH:MM` (24 saat), an ISO 8601 (`2026-12-21T07:12:00+03:00`). Sınır dışı sayı kullanılmaz: isteğe bağlı alansa yok sayılır, zorunlu alansa kayıt atlanır. (`uyku.gece` eski biçimle uyumlu kalmak için sayıları sınıra çeker.) Metinler uzunluk sınırında kesilir.
 
-### `uyku.gece` · Synchroption · varsayılan S2
+### `uyku.gece` · Theta · varsayılan S2
 
 Bir gecenin özeti. `veri`, eski `memento-uyku` biçimindeki gece nesnesinin aynısıdır.
 
@@ -134,7 +148,7 @@ Günün toplamları. Gün içinde birkaç kez gönderilebilir, son gelen geçerl
 
 En az bir sayı olmalı. Memento'da: `bodyDaily` (günde bir); `suMl` varsa o günün su toplamı da güncellenir.
 
-### `beden.ogun` · Mutfak · varsayılan S2
+### `beden.ogun` · Maillard · varsayılan S2
 
 Yenen bir öğün.
 
@@ -146,7 +160,7 @@ Yenen bir öğün.
 
 Memento'da: Beden › Beslenme, "Plan dışı yediklerin" (`dayLog.extra`); günün kalori ve protein toplamına girer.
 
-### `envanter.cihaz` · Sicil · varsayılan S1
+### `envanter.cihaz` · Strata · varsayılan S1
 
 | Alan | Zorunlu | Anlamı |
 |---|---|---|
@@ -159,7 +173,7 @@ Memento'da: Beden › Beslenme, "Plan dışı yediklerin" (`dayLog.extra`); gün
 
 **Seri numarası gönderilmez.** Memento'da: Envanter & Alan.
 
-### `envanter.bakim` · Sicil · varsayılan S1
+### `envanter.bakim` · Strata · varsayılan S1
 
 | Alan | Zorunlu | Anlamı |
 |---|---|---|
@@ -173,7 +187,7 @@ Memento'da: Beden › Beslenme, "Plan dışı yediklerin" (`dayLog.extra`); gün
 
 Cihaz ve bakım kayıtları Memento'da aynı listededir; silinen kaydın türü bilinmiyorsa ikisinden biri yazılabilir.
 
-### `muzik.fikir` · Stüdyo · varsayılan S1
+### `muzik.fikir` · Overtone · varsayılan S1
 
 Bir fikir ya da şarkı taslağı. Ses dosyası gönderilmez.
 
@@ -233,7 +247,7 @@ Memento'da: Odak › Dürtü Freni.
 
 Memento'da: Akış › Günlük Bloklar; takvim ve ajanda bu tarihte gösterir.
 
-Pusula aynı zarfı başka uygulamalardan da alır (yalnız `hatirlatma`; pusula README › Dışarıdan içe alma). Hatırlatmayı Pusula'ya veren uygulama onu Memento'ya ayrıca göndermez: Pusula kendi adıyla gönderir, yoksa iki kez görünür.
+Azimuth aynı zarfı başka uygulamalardan da alır (yalnız `hatirlatma`; pusula README › Dışarıdan içe alma). Hatırlatmayı Azimuth'a veren uygulama onu Memento'ya ayrıca göndermez: Azimuth kendi adıyla gönderir, yoksa iki kez görünür.
 
 ### `finans.islem` · finans · varsayılan S3
 
@@ -259,9 +273,9 @@ Serbest metin, kullanıcının Memento'ya yazdığı gibi.
 |---|---|---|
 | `metin` | evet | En çok 1000 karakter. |
 | `alan`, `klasor` | hayır | Memento'daki hedef (`finans` / `cashflow` gibi). İkisi de geçerliyse oraya gider; yoksa Memento'nun sınıflandırıcısı karar verir. |
-| `tamamlandi` | hayır | `true` ise yapılmış olarak yazılır (Pati'nin "kum temizlendi" kaydı gibi). |
+| `tamamlandi` | hayır | `true` ise yapılmış olarak yazılır (Felid'in "kum temizlendi" kaydı gibi). |
 
-Pati (`envanter` / `home`) ve Komuta (`finans` / `market`, günde bir özet) bu türü kullanır.
+Felid (`envanter` / `home`) ve Pulsar (`finans` / `market`, günde bir özet) bu türü kullanır.
 
 ## 4. Aktarım yolları
 
@@ -276,7 +290,7 @@ Memento her alımdan sonra kısa bir özet gösterir: kaç kayıt eklendi, kaç�
 
 ## 5. Geriye uyumluluk: `memento-uyku`
 
-Synchroption'ın ilk biçimi çalışmaya devam eder. Memento onu okurken kendi içinde protokol zarfına çevirir:
+Theta'nın ilk biçimi çalışmaya devam eder. Memento onu okurken kendi içinde protokol zarfına çevirir:
 
 | Eski | Protokolde |
 |---|---|
@@ -284,7 +298,7 @@ Synchroption'ın ilk biçimi çalışmaya devam eder. Memento onu okurken kendi 
 | `#uyku=<base64url>` (eskiden `?uyku=`) | `#veri=` ile aynı yoldan |
 | `memento-uyku:<base64url>` satırı | `memento-veri:` satırıyla aynı yoldan |
 
-Synchroption'ın bir sonraki sürümü `memento-veri` göndermeye geçebilir; Memento ikisini de süresiz kabul eder.
+Theta'nın bir sonraki sürümü `memento-veri` göndermeye geçebilir; Memento ikisini de süresiz kabul eder.
 
 ## 6. Gönderen için örnek (Kotlin)
 
@@ -305,4 +319,4 @@ val link = "https://akedos7.github.io/memento-os/index.html#veri=$b64"
 val paylas = "Kilo: 56,4 kg\n\nmemento-veri:$b64"
 ```
 
-Synchroption'daki `core/.../Memento.kt` eski biçimin başvuru kodudur; yeni uygulamalar bu belgedeki zarfı kullanır.
+Theta'daki `core/.../Memento.kt` eski biçimin başvuru kodudur; yeni uygulamalar bu belgedeki zarfı kullanır.
