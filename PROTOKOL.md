@@ -238,9 +238,10 @@ Memento'da: Odak › Dürtü Freni.
 |---|---|---|
 | `baslik` | evet | En çok 200 karakter. |
 | `zaman` | evet | Hatırlatmanın anı. |
-| `tekrar` | hayır | `yok` (varsayılan), `gunluk` (her gün aynı saatte), `haftalik` (her hafta aynı gün ve saatte), `aylik` (her ay `ayGunu`nde) ya da `aralik` (`zaman`dan başlayıp `aralikGun` günde bir). Tekrarda `zaman` ilk ya da sıradaki an olabilir; Memento saatini alır. |
+| `tekrar` | hayır | `yok` (varsayılan), `gunluk` (her gün aynı saatte), `haftalik` (her hafta aynı gün ve saatte), `aylik` (her ay `ayGunu`nde), `aralik` (`zaman`dan başlayıp `aralikGun` günde bir) ya da `gunler` (haftanın `gunler`deki günlerinde). Tekrarda `zaman` ilk ya da sıradaki an olabilir; Memento saatini alır. |
 | `ayGunu` | hayır | 1–31, yalnız `aylik`ta (yoksa `zaman`ın günü). Kısa aylarda ayın son günü. |
 | `aralikGun` | hayır* | 1–365. *`aralik`ta zorunlu. |
+| `gunler` | hayır* | Virgülle ayrılmış gün numaraları, 1 = pazartesi, 7 = pazar: `"1,3,5"`. *`tekrar: "gunler"`de zorunlu; boş ya da geçersizse tek seferlik gibi görünür. |
 | `tamamlandi` | hayır | `true` ise yapıldı. |
 
 `kategori`, `sonuc`, `cesit`, `tetikleyici` ve `tekrar`ın tanınmayan değeri yok sayılır; tanınmayan tekrar tek seferlik gibi görünür.
