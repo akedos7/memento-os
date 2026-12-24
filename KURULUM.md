@@ -107,7 +107,7 @@ Menüden **Gün Sonu (Z Raporu)**: bugünün kayıtları, tamamlananlar, para, o
   - **"bunu sil"**: aynı cümlede söylediysen o cümleyi, tek başına söylediysen bir önceki cümleyi siler.
   - **"hepsini sil"** / **"temizle"**: taslağı boşaltır.
   - **"geri al"**: son silmeyi geri getirir.
-  - **"kaydet"** / **"gönder"**: taslağı kayıt olarak gönderir, dinlemeye devam eder.
+  - **"kaydet"** ya da tek başına **"gönder"**: taslağı kayıt olarak gönderir, dinlemeye devam eder. "Ali'ye maili gönder" gibi bir cümle komut sayılmaz, olduğu gibi yazılır.
   - **"bitir"** / **"kaydı bitir"**: dinlemeyi durdurur.
 
 ## Yedek ve depolama

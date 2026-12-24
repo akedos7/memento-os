@@ -3786,7 +3786,8 @@
     if (focusOn) {
       focusSec = Math.max(0, Math.ceil((focusEnd - Date.now()) / 1000));
       focusOn = false; focusEnd = 0;
-    } else if (focusSec > 0) {
+    } else {
+      if (focusSec <= 0) focusSec = focusInit; // biten sayaç baştan başlar
       focusOn = true; focusEnd = Date.now() + focusSec * 1000;
       unlockAudio(); askNotify(); holdWake();
     }
@@ -3803,8 +3804,21 @@
   function delWorkout(i) { state.workouts.splice(i, 1); save(); renderSingleHub('beden'); }
 
   function addMeal() { state.meals.push({ id: Date.now(), slot: 'Öğün', food: 'Besin', kcal: 300, protein: 20 }); save(); renderSingleHub('beden'); }
-  function editMeal(i, k, v) { state.meals[i][k] = (k === 'kcal' || k === 'protein') ? Number(v) : v; save(); renderSingleHub('beden'); }
-  function delMeal(i) { state.meals.splice(i, 1); save(); renderSingleHub('beden'); }
+  function editMeal(i, k, v) {
+    const m = state.meals[i];
+    freezePastMeals(m);
+    m[k] = (k === 'kcal' || k === 'protein') ? Number(v) : v;
+    const L = state.dayLog[localISO()];
+    if (L?.eaten.includes(m.id)) keepMeal(L, m); // bugünün işareti planla birlikte güncellenir
+    save(); renderSingleHub('beden');
+  }
+  function delMeal(i) {
+    const m = state.meals[i], L = state.dayLog[localISO()];
+    freezePastMeals(m);
+    if (L) L.eaten = L.eaten.filter(x => x !== m.id);
+    state.meals.splice(i, 1);
+    save(); renderSingleHub('beden');
+  }
   function editBio(k, v) { state.bio[k] = Number(v); save(); renderSingleHub('beden'); }
   function addWater(ml) { const L = today(); L.waterMl = (L.waterMl || 0) + ml; state.bio.waterMl = L.waterMl; save(); renderSingleHub('beden'); }
 
@@ -3934,12 +3948,16 @@
   const DATED = { tech: 'Yenileme tarihi', docs: 'Bitiş tarihi', people: 'Doğum günü' };
   function nextDue(it) {
     if (!it.dueDate) return null;
-    let d = isoToDate(it.dueDate);
+    const first = isoToDate(it.dueDate);
+    let d = first;
     const today = isoToDate(localISO());
     const step = it.folder === 'people' ? 'yil' : it.folder === 'tech' ? (it.period || 'ay') : it.period;
     if (!step) return d;
-    let guard = 0;
-    while (d < today && guard++ < 500) d = step === 'yil' ? new Date(d.getFullYear() + 1, d.getMonth(), d.getDate()) : new Date(d.getFullYear(), d.getMonth() + 1, d.getDate());
+    /* Her dönem ilk tarihten sayılır: 31'i kısa ayda ayın son gününe düşer, sonraki ayda yine 31 olur. */
+    for (let n = 1; d < today && n <= 500; n++) {
+      const y = first.getFullYear() + (step === 'yil' ? n : 0), mo = first.getMonth() + (step === 'yil' ? 0 : n);
+      d = new Date(y, mo, Math.min(first.getDate(), new Date(y, mo + 1, 0).getDate()));
+    }
     return d;
   }
   function effStatus(it) {
@@ -4358,16 +4376,25 @@
     if (!state.dayLog[d]) state.dayLog[d] = { eaten: [], extra: [], waterMl: 0 };
     return state.dayLog[d];
   }
+  /* Yenen öğünün o günkü değeri günün kaydında (ate) durur; plan sonradan değişince geçmiş değişmez. */
+  function keepMeal(L, m) { (L.ate = L.ate || {})[m.id] = { kcal: Number(m.kcal) || 0, protein: Number(m.protein) || 0 }; }
+  /* Değeri saklanmamış eski günler, plan değişmeden hemen önce o anki değerle sabitlenir. */
+  function freezePastMeals(m) {
+    const t = localISO();
+    Object.entries(state.dayLog).forEach(([d, L]) => { if (d !== t && L.eaten?.includes(m.id) && !L.ate?.[m.id]) keepMeal(L, m); });
+  }
   function dayTotals(iso) {
     const L = state.dayLog[iso];
     if (!L) return { kcal: 0, protein: 0, water: 0 };
-    const meals = state.meals.filter(m => L.eaten.includes(m.id));
+    const meals = L.eaten.map(id => L.ate?.[id] || state.meals.find(m => m.id === id)).filter(Boolean);
     const all = [...meals, ...L.extra];
     return { kcal: all.reduce((t, m) => t + (Number(m.kcal) || 0), 0), protein: all.reduce((t, m) => t + (Number(m.protein) || 0), 0), water: L.waterMl || 0 };
   }
   function toggleEaten(mealId) {
     const L = today();
-    L.eaten = L.eaten.includes(mealId) ? L.eaten.filter(x => x !== mealId) : [...L.eaten, mealId];
+    const m = state.meals.find(x => x.id === mealId);
+    if (L.eaten.includes(mealId)) { L.eaten = L.eaten.filter(x => x !== mealId); if (L.ate) delete L.ate[mealId]; }
+    else { L.eaten = [...L.eaten, mealId]; if (m) keepMeal(L, m); }
     save(); renderSingleHub('beden');
   }
   function addExtraFood() {
@@ -4926,7 +4953,8 @@
     { cmd: 'clear', re: /(hepsini|tümünü|tamamını|hepsi) sil$|^temizle$/ },
     { cmd: 'undoDelete', re: /^geri al$/ },
     { cmd: 'deleteLast', re: /(bunu|sonuncuyu|son cümleyi|sonu) sil$|^sil$/ },
-    { cmd: 'save', re: /(kaydet|gönder)$/ },
+    /* "gönder" yalnız tek başına komuttur: "Ali'ye maili gönder" yapılacak bir iştir. */
+    { cmd: 'save', re: /(^| )kaydet$|^gönder$/ },
     { cmd: 'stop', re: /(kaydı bitir|dinlemeyi bitir|kaydı durdur|dur artık)$|^(bitir|dur|tamam bitti)$/ }
   ];
   function parseVoiceCommand(text) {
@@ -5441,6 +5469,12 @@
     }
     return out;
   }
+  /* 29-31 kısa aylarda atlanmasın: ayın o güne kadarki son günü. */
+  const monthlyRule = day => day > 28
+    ? `RRULE:FREQ=MONTHLY;BYMONTHDAY=${[28, 29, 30, 31].filter(d => d <= day).join(',')};BYSETPOS=-1`
+    : `RRULE:FREQ=MONTHLY;BYMONTHDAY=${day}`;
+  /* 29 Şubat, artık olmayan yılda 28 Şubat'a düşer. */
+  const yearlyRule = iso => 'RRULE:FREQ=YEARLY' + (iso.endsWith('-02-29') ? ';BYMONTH=2;BYMONTHDAY=28,29;BYSETPOS=-1' : '');
   function buildICS() {
     const stamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
     const ymd = d => localISO(d).replace(/-/g, '');
@@ -5462,10 +5496,7 @@
       if (w.daily) lines.push('RRULE:FREQ=DAILY');
       if (w.days) lines.push(`RRULE:FREQ=WEEKLY;BYDAY=${w.days.map(d => ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][d]).join(',')}`);
       if (w.every) lines.push(`RRULE:FREQ=DAILY;INTERVAL=${w.every}`);
-      /* 29-31 kısa aylarda atlanmasın: ayın o güne kadarki son günü. */
-      if (w.monthDay) lines.push(w.monthDay > 28
-        ? `RRULE:FREQ=MONTHLY;BYMONTHDAY=${[28, 29, 30, 31].filter(d => d <= w.monthDay).join(',')};BYSETPOS=-1`
-        : `RRULE:FREQ=MONTHLY;BYMONTHDAY=${w.monthDay}`);
+      if (w.monthDay) lines.push(monthlyRule(w.monthDay));
       lines.push(`SUMMARY:${icsText(ev.title)}`);
       if (ev.note) lines.push(`DESCRIPTION:${icsText(ev.note)}`);
       lines.push(...valarm(ev.title, w.time ? '-PT15M' : 'PT9H'));
@@ -5473,9 +5504,9 @@
     });
     /* Tarihli kayıtlar: abonelik yenilemesi, evrak bitişi, doğum günü. */
     const RULES = {
-      tech: { pre: 'Yenileme: ', alarm: '-P1D', rrule: it => it.period === 'yil' ? 'RRULE:FREQ=YEARLY' : 'RRULE:FREQ=MONTHLY' },
+      tech: { pre: 'Yenileme: ', alarm: '-P1D', rrule: it => it.period === 'yil' ? yearlyRule(it.dueDate) : monthlyRule(+it.dueDate.slice(8, 10)) },
       docs: { pre: 'Bitiyor: ', alarm: '-P7D', rrule: () => '' },
-      people: { pre: 'Doğum günü: ', alarm: 'PT9H', rrule: () => 'RRULE:FREQ=YEARLY' }
+      people: { pre: 'Doğum günü: ', alarm: 'PT9H', rrule: it => yearlyRule(it.dueDate) }
     };
     state.items.filter(i => i.dueDate && RULES[i.folder] && i.status !== 'İptal / Pasif' && itemLevel(i) !== 'S4').forEach(it => {
       const r = RULES[it.folder];
