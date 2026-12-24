@@ -1,4 +1,4 @@
-const CACHE_NAME = 'memento-os-v25';
+const CACHE_NAME = 'memento-os-v27';
 const ASSETS = [
   './',
   './index.html',
@@ -22,7 +22,28 @@ const ASSETS = [
   './fonts/plus-jakarta-sans-latin-ext.woff2',
   './fonts/plus-jakarta-sans-latin.woff2',
   './fonts/quicksand-latin-ext.woff2',
-  './fonts/quicksand-latin.woff2'
+  './fonts/quicksand-latin.woff2',
+  './gorunum.css',
+  './gorunum.js',
+  './manifest-iz.json',
+  './manifest-sinaps.json',
+  './manifest-ufuk.json',
+  './icons/iz-192.png',
+  './icons/iz-512.png',
+  './icons/iz-maskable-512.png',
+  './icons/sinaps-192.png',
+  './icons/sinaps-512.png',
+  './icons/sinaps-maskable-512.png',
+  './icons/ufuk-192.png',
+  './icons/ufuk-512.png',
+  './icons/ufuk-maskable-512.png',
+  './fonts/inter-400.woff2',
+  './fonts/inter-600.woff2',
+  './fonts/newsreader-400.woff2',
+  './fonts/newsreader-400i.woff2',
+  './fonts/newsreader-500.woff2',
+  './fonts/schibsted-400.woff2',
+  './fonts/schibsted-600.woff2'
 ];
 
 self.addEventListener('install', (event) => {

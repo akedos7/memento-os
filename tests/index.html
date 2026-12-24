@@ -690,6 +690,30 @@ function run(w) {
     return (!/gizlie|mavika|wifi/.test(md) && md.includes('bahçe') && w.eval('Object.keys(state.synapses).length') === 0) || md;
   }));
 
+  check('Ekranda olmayan bir alan yenilenince sayfa yana kaymaz (aramadan kayda gidince boş ekran)', () => {
+    const shell = w.document.getElementById('viewportShell');
+    w.goToScreen(0, false); w.selectSubfolder('finans', 'debts'); w.goToScreen(6, false);
+    const s = shell.scrollLeft; shell.scrollLeft = 0; w.goToScreen(0, false);
+    return s === 0 || s;
+  });
+
+  // Görünümler
+  const look = (v, fn) => { const old = w.localStorage.getItem('memento_gorunum'); try { w.localStorage.setItem('memento_gorunum', v); w.gvRead(); w.gvApply(); w.renderAll(); return fn(w.document); } finally { old === null ? w.localStorage.removeItem('memento_gorunum') : w.localStorage.setItem('memento_gorunum', old); w.gvRead(); w.gvApply(); w.gvNav(); w.renderAll(); } };
+  check('Görünüm sırası: İz, Nöron, Sinaps, Ufuk', () => { const r = w.eval('GV_LOOKS.map(l => l.id).join()'); return r === 'iz,noron,sinaps,ufuk' || r; });
+  check('Seçim yoksa ya da bozuksa özgün tasarım açılır, ekranına dokunulmaz', () => ['', 'bilinmeyen/x'].every(v => look(v, d => !d.documentElement.dataset.gorunum && !d.getElementById('gvNav') && !!d.querySelector('.capture-slide .idle-dots'))));
+  check('Yeni görünümde yazılan metin ekran yenilenince kaybolmaz ve bir kez kaydedilir', () => withState('{ items: [] }', () => look('iz', d => {
+    const el = d.getElementById('captureInput'); el.value = 'dişçi randevusu al '; w.onCaptureInput({ target: el });
+    w.renderAll();
+    d.getElementById('captureInput').value = 'yarın'; w.submitCapture();
+    const t = w.eval('state.items.map(i => i.title).join("|")');
+    return t === 'dişçi randevusu al yarın' || t;
+  })));
+  check('Yeni ana ekranda S4 başlığı görünmez, sesli özette S3 ve S4 okunmaz', () => withState(`{ items: [
+      { id: Date.now(), hub: 'talamus', folder: 'inbox', title: 'wifi şifre gizliev', amount: null }, { id: Date.now() - 1, hub: 'hafiza', folder: 'people', title: 'yarın 10:00 Leylaya uğra', amount: null }, { id: Date.now() - 2, hub: 'akis', folder: 'daily', title: 'yarın 11:00 dişçi', timeSlot: '', amount: null }] }`, () => {
+    const seen = ['iz', 'sinaps', 'ufuk/gece'].map(v => look(v, d => d.getElementById('captureSlide').textContent)), said = w.gvSpeech();
+    return (seen.every(t => !t.includes('gizliev') && t.includes('Gizli kayıt')) && !/gizliev|Leyla/.test(said) && said.includes('dişçi')) || [said, seen[0].slice(0, 200)];
+  }));
+
   check('weekKey pazartesiyi verir', () => w.weekKey(new Date(2026, 11, 27)) === '2026-12-21' || w.weekKey(new Date(2026, 11, 27)));
 }
 

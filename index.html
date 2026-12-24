@@ -9,6 +9,17 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <meta name="theme-color" content="#08090d" />
   <link href="fonts/fonts.css" rel="stylesheet">
+  <script>
+    /* Seçili görünüm ilk boyamadan önce okunur; gerisi gorunum.js'te. Seçim yoksa özgün tasarım (Nöron) açılır. */
+    try {
+      const [g, i] = (localStorage.getItem('memento_gorunum') || '').split('/');
+      if (['iz', 'sinaps', 'ufuk'].includes(g)) {
+        const mode = i || (g === 'ufuk' ? 'gunduz' : 'gece');
+        document.documentElement.dataset.gorunum = g;
+        if (mode === 'gunduz' || (mode === 'sistem' && !matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.dataset.gun = '1';
+      }
+    } catch (e) {}
+  </script>
   <style>
     :root {
       /* Logo paleti: gece mavisi zemin, indigo → mor vurgu, lavanta beyazı metin */
@@ -761,6 +772,7 @@
       padding: 16px;
     }
   </style>
+  <link href="gorunum.css" rel="stylesheet">
 </head>
 <body>
 
@@ -2669,7 +2681,8 @@
     isPullingDown = false;
 
     if (screenIndex === 0) {
-      startedAtTop = true;
+      const home = document.getElementById('captureSlide');
+      startedAtTop = !home || home.scrollTop <= 1;
     } else {
       const hub = HUBS[screenIndex - 1];
       const slideEl = document.getElementById(`hubSlide-${hub.id}`);
@@ -2721,7 +2734,8 @@
       lastPullDist = Math.max(0, Math.min(115, dy * 0.5));
       updatePtrUI(lastPullDist);
     } else if (gestureLock === 'vertical') {
-      if (screenIndex === 0) {
+      // Özgün ana ekran sabittir; diğer görünümlerde ana ekran kayar.
+      if (screenIndex === 0 && !document.documentElement.dataset.gorunum) {
         e.preventDefault();
       }
     }
@@ -3210,7 +3224,10 @@
       newBar.scrollLeft = savedSubScroll;
       const activePill = newBar.querySelector('.folder-pill.active');
       if (activePill) {
-        activePill.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'nearest' });
+        // scrollIntoView burada olmaz: alan ekran dışındayken kabuğu da yana kaydırır, sayfa boş görünür
+        const bar = newBar.getBoundingClientRect(), pill = activePill.getBoundingClientRect();
+        if (pill.left < bar.left) newBar.scrollLeft -= bar.left - pill.left;
+        else if (pill.right > bar.right) newBar.scrollLeft += pill.right - bar.right;
       }
     }
   }
@@ -5272,5 +5289,6 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) eveningNudge(); });
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
 </script>
+<script src="gorunum.js"></script>
 </body>
 </html>
