@@ -57,11 +57,18 @@ Gelir & Gider klasöründe bu ayın özeti, kategoriler ve istersen aylık büt�
 
 Uygulama telefona kendi alarmını kuramaz; hatırlatmalar **Takvim (.ics)** çıktısı üzerinden gelir. Çıktıyı telefonun takvimine aktarınca şunlar alarmlı girer: saatli planlar (15 dk önce; `yarın 10:00 proje sunumu` gibi başka klasöre düşenler de), abonelik yenilemeleri (1 gün önce), evrak bitişleri (1 hafta önce), doğum günleri ve dürtü freni bitişleri. Abonelik, evrak ve insan kayıtlarının altına tarih yazabilirsin.
 
+## Sekmeler ve yan uygulamalar
+
+Yan uygulamaların yaptığı işler Memento'da birer özet sekmesidir: **Odak Özeti** (Azimuth), **Beden Özeti** (Theta, Kinesis, Maillard), **Cihaz & Abonelik** (Strata), **Alınacaklar**. Kayıtlar eski klasörlerinde durur; sekme yalnız birkaç klasörü birlikte gösterir, Obsidian'daki klasör adları da değişmez. Elle giriş, o işi yapan uygulamadan ilk veri gelene kadar kapalı bir bölümde kalır, sonra kalkar.
+
 ## Odak sayacı
 
+Sayaç Odak Özeti'ndeki "Sayacı burada çalıştır" bölümündedir.
 Süre bitince ses, titreşim ve (izin verdiysen) bildirim gelir. Sayaç çalışırken ekran açık kalır; ekranı kilitlersen Android sayfayı uyutur ve uyarı gecikebilir. Kartın altında bugünkü ve haftalık odak süresi ile seri görünür.
 
 ## Beden
+
+Hepsi Beden Özeti sekmesindedir.
 
 - **Spor:** yaptığın hareketleri işaretle, **Antrenmanı kaydet** de. Geçmiş, haftalık sıklık ve kişisel rekorlar tutulur.
 - **Beslenme:** plan öğünlerinden yediklerini işaretle, plan dışını ayrıca ekle. Her gün sıfırdan başlar, son 7 gün grafikte.

@@ -989,6 +989,40 @@
     }
   ];
 
+  /* Ekrandaki sekmeler. Kayıt HUBS'taki klasöründe kalır (öğrenme, protokol, takvim, eşitleme ve Obsidian yolları ona bağlı);
+     sekme yalnız bir ya da birkaç klasörü birlikte gösterir. Burada adı geçmeyen klasör kendi başına bir sekmedir.
+     add: elle yeni kayıt açılabilen ve "Taşı"da seçilebilen klasörler. */
+  const TABS = {
+    odak: [{ id: 'ozet', name: 'Odak Özeti', folders: ['brake', 'timer'], add: ['brake'] }],
+    akis: [{ id: 'daily', name: 'Günlük Bloklar', folders: ['daily', 'weekly'], add: ['daily'] }],
+    beden: [{ id: 'ozet', name: 'Beden Özeti', folders: ['workout', 'nutrition', 'weight', 'sleep'] }],
+    envanter: [
+      { id: 'kitchen', name: 'Alınacaklar', folders: ['kitchen'] },
+      { id: 'cihaz', name: 'Cihaz & Abonelik', folders: ['tech', 'studio'] }
+    ]
+  };
+  function hubTabs(hub) {
+    const merged = TABS[hub.id] || [], out = [];
+    hub.folders.forEach(f => {
+      const t = merged.find(x => x.folders.includes(f.id)) || { id: f.id, name: f.name, folders: [f.id] };
+      if (!out.some(x => x.id === t.id)) out.push({ add: t.folders, ...t });
+    });
+    return out;
+  }
+  /* Klasör kimliğinden de sekme kimliğinden de sekmeyi bulur. */
+  function tabOf(hubId, id) {
+    const hub = HUBS.find(h => h.id === hubId);
+    if (!hub) return null;
+    const tabs = hubTabs(hub);
+    return tabs.find(t => t.folders.includes(id)) || tabs.find(t => t.id === id) || null;
+  }
+  /* Ekranda görünen yer adı: "Alınacaklar", "Beden Özeti · Uyku & Enerji". */
+  function placeName(hubId, folderId) {
+    const f = HUBS.find(h => h.id === hubId)?.folders.find(x => x.id === folderId), t = f && tabOf(hubId, folderId);
+    if (!t) return folderId;
+    return t.add.length > 1 && t.add.includes(folderId) ? `${t.name} · ${f.name}` : t.name;
+  }
+
   const DEFAULT_STATE = {
     fontId: 'jakarta',
     items: [],
@@ -1083,7 +1117,21 @@
 
   let screenIndex = 0;
   const hubActiveFolders = {};
-  HUBS.forEach(h => { hubActiveFolders[h.id] = h.folders[0].id; });
+  HUBS.forEach(h => { hubActiveFolders[h.id] = hubTabs(h)[0].id; });
+  /* Birleşik sekmede yeni kaydın açılacağı klasör. */
+  const hubAddFolder = {};
+  function addFolderOf(hubId) {
+    const t = tabOf(hubId, hubActiveFolders[hubId]);
+    return t.add.includes(hubAddFolder[hubId]) ? hubAddFolder[hubId] : t.add[0];
+  }
+  function setAddFolder(hubId, folderId) { hubAddFolder[hubId] = folderId; renderSingleHub(hubId); }
+  /* Elle giriş bölümleri: işi yapan uygulamadan ilk veri gelince kalkar. */
+  const foldOpen = {};
+  const fromApp = (list, app) => list.some(x => String(x.mv || '').startsWith(app + '/'));
+  function manualFold(key, title, hidden, html, open = false) {
+    if (hidden) return '';
+    return `<details class="week-sec" ${open || foldOpen[key] ? 'open' : ''} ontoggle="foldOpen['${key}']=this.open"><summary style="cursor:pointer; font-size:12px; color:var(--muted);">${title}</summary>${html}</details>`;
+  }
   let tagFilter = '';
   let whisperTimer = null;
   let whisperHtml = '';
@@ -2133,8 +2181,7 @@
     return Object.entries(state.synapses).map(([k, syn]) => {
       const [s, to] = k.split('>');
       const [hub, folder] = to.split('/');
-      const h = HUBS.find(x => x.id === hub);
-      return { k, s, to, hub, folder, name: h?.folders.find(x => x.id === folder)?.name || folder, w: synStrength(syn, now), lt: !!syn.lt, n: syn.n, days: syn.days };
+      return { k, s, to, hub, folder, name: placeName(hub, folder), w: synStrength(syn, now), lt: !!syn.lt, n: syn.n, days: syn.days };
     }).filter(x => x.w >= 0.15).sort((a, b) => b.w - a.w).slice(0, limit);
   }
   function forgetSynapse(k) { delete state.synapses[k]; save(); openDrawer(); }
@@ -2576,9 +2623,9 @@
       const text = (committedPrefix + (el ? el.value : '')).trim();
       if (text.split(/\s+/).length < 2) return;
       const r = classifyInput(text);
-      const h = HUBS.find(x => x.id === r.hub), f = h?.folders.find(x => x.id === r.folder);
+      const h = HUBS.find(x => x.id === r.hub);
       const sure = r.folder === 'inbox' ? 'henüz bilmiyorum' : r.unsure ? 'emin değilim' : 'tahmin';
-      showWhisper(`${sure}: <span>${esc(h?.name || '')} · ${esc(f?.name || '')}</span>`);
+      showWhisper(`${sure}: <span>${esc(h?.name || '')} · ${esc(placeName(r.hub, r.folder))}</span>`);
     }, 250);
   }
 
@@ -2620,7 +2667,6 @@
     const taught = assimilateSchema(fullText) || detectAndLearnContext(fullText);
     const route = classifyInput(fullText);
     const hubObj = HUBS.find(h => h.id === route.hub);
-    const folderObj = hubObj.folders.find(f => f.id === route.folder);
 
     const newItem = {
       id: newId(),
@@ -2650,8 +2696,8 @@
     if (taught) {
       const movedNote = taught.movedCount > 0 ? ` · <span>${taught.movedCount} önceki kayıt taşındı</span>` : '';
       const rel = taught.schema ? ` (${esc(taught.schema)} şemasına: ${esc(taught.role)})` : '';
-      if (taught.movedCount) showInfo(`"${taught.rule.display}" öğrenildi, ${taught.movedCount} önceki kayıt ${folderLabel(taught.rule.hub, taught.rule.folder)} klasörüne taşındı.`, 'Geri al', () => undoLearning(taught));
-      showWhisper(`↳ Kaydedildi ve öğrenildi: <span>${esc(taught.rule.display)}</span>${rel} → ${hubObj.name} · ${folderObj.name}${movedNote}`);
+      if (taught.movedCount) showInfo(`"${taught.rule.display}" öğrenildi, ${taught.movedCount} önceki kayıt ${placeLabel(taught.rule.hub, taught.rule.folder)} sekmesine taşındı.`, 'Geri al', () => undoLearning(taught));
+      showWhisper(`↳ Kaydedildi ve öğrenildi: <span>${esc(taught.rule.display)}</span>${rel} → ${placeLabel(route.hub, route.folder)}${movedNote}`);
       return;
     }
 
@@ -2660,7 +2706,7 @@
     const linkText = links.length > 0 ? ` · <span>${links.length} notla bağlandı</span>` : '';
     const unsure = route.unsure || route.folder === 'inbox' ? ' · emin değilim' : '';
     const goalText = attended ? ` · <span>hedefe değiyor: ${esc(attended.goal.title.slice(0, 40))}</span>` : '';
-    showWhisper(`↳ <span>${hubObj.name}</span> · ${folderObj.name}${learnedTag}${linkText}${goalText}${unsure} <button class="btn btn-xs" style="margin-left:6px;" onclick="openRoute(${newItem.id})">Değiştir</button>`, 6000);
+    showWhisper(`↳ <span>${hubObj.name}</span> · ${placeName(route.hub, route.folder)}${learnedTag}${linkText}${goalText}${unsure} <button class="btn btn-xs" style="margin-left:6px;" onclick="openRoute(${newItem.id})">Değiştir</button>`, 6000);
   }
 
   /* ==================== LAUNCHER CAROUSEL + PULL-TO-REFRESH PHYSICS ==================== */
@@ -2860,11 +2906,9 @@
       learnedEl.innerHTML = `<div style="font-size:11px; color:var(--muted); padding:4px 4px;">Henüz öğretilen bağlam yok.</div>`;
     } else {
       learnedEl.innerHTML = state.learnedEntities.map((le, idx) => {
-        const h = HUBS.find(x => x.id === le.hub);
-        const f = h?.folders.find(x => x.id === le.folder);
         return `
           <div class="learned-chip">
-            <span><strong style="color:var(--accent);">${esc(le.display)}</strong> → ${esc(f?.name || '')}${le.rel ? ` <span style="color:var(--muted);">· ${esc(le.rel.of)}: ${esc(le.rel.role)}</span>` : ''}</span>
+            <span><strong style="color:var(--accent);">${esc(le.display)}</strong> → ${esc(placeName(le.hub, le.folder))}${le.rel ? ` <span style="color:var(--muted);">· ${esc(le.rel.of)}: ${esc(le.rel.role)}</span>` : ''}</span>
             <button class="btn btn-xs" onclick="deleteLearnedEntity(${idx})">✕</button>
           </div>
         `;
@@ -2946,20 +2990,32 @@
     `;
   }
 
-  function renderSpecialTool(hub, activeFolder) {
-    return renderBaseTool(hub, activeFolder) + renderExtraTool(hub, activeFolder);
+  function renderSpecialTool(hub, tab) {
+    if (tab.id === 'ozet' && hub.id === 'odak') return renderFocusTool() + renderBrakeTool();
+    if (tab.id === 'ozet' && hub.id === 'beden') return renderSleepTool() + renderWeightTool() + renderBodyDaily() + renderWorkoutHistory() + renderNutritionTool();
+    return tab.folders.map(f => renderBaseTool(hub, f) + renderExtraTool(hub, f)).join('');
   }
-  function renderBaseTool(hub, activeFolder) {
-    if (hub.id === 'odak' && activeFolder === 'timer') {
+  function renderFocusTool() {
       return `
         <div class="card">
-          <div class="card-head">
-            <span>Odak Sayacı</span>
-            <div style="display:flex; gap:5px;">
-              <button class="btn btn-xs" onclick="setFocus(25)">25d</button>
-              <button class="btn btn-xs" onclick="setFocus(50)">50d</button>
-              <button class="btn btn-xs" onclick="setFocus(90)">90d</button>
-            </div>
+          <div class="card-head"><span>Odak</span></div>
+          ${(() => {
+            const days = Array.from({ length: 7 }, (_, k) => plusDays(new Date(), k - 6));
+            const mins = days.map(d => focusMinutesOn(localISO(d)));
+            const week = mins.reduce((a, b) => a + b, 0);
+            return `
+              <div class="week-stats">
+                <div class="week-stat"><b>${mins[6]} dk</b><span>Bugün</span></div>
+                <div class="week-stat"><b>${Math.round(week / 6) / 10} sa</b><span>Son 7 gün</span></div>
+                <div class="week-stat"><b>${focusStreak()} gün</b><span>Seri</span></div>
+              </div>
+              ${miniBars(mins, days.map(d => DAY_SHORT[d.getDay()]))}`;
+          })()}
+          ${manualFold('odak', 'Sayacı burada çalıştır (Azimuth\'tan ilk odak gelene kadar)', !focusOn && fromApp(state.items.filter(i => i.folder === 'timer'), 'odak'), `
+          <div style="display:flex; gap:5px; justify-content:flex-end; margin:6px 0;">
+            <button class="btn btn-xs" onclick="setFocus(25)">25d</button>
+            <button class="btn btn-xs" onclick="setFocus(50)">50d</button>
+            <button class="btn btn-xs" onclick="setFocus(90)">90d</button>
           </div>
           <input type="text" ${NO_AUTOFILL} value="${esc(focusTopic)}" onchange="focusTopic=this.value; saveTimer()" placeholder="Konu..." />
           <div class="clock-box" id="clockVal">${fmtClock(focusSec)}</div>
@@ -2967,28 +3023,13 @@
             <button class="btn btn-accent" onclick="toggleFocus()">${focusOn ? 'Duraklat' : 'Başlat'}</button>
             <button class="btn" onclick="resetFocus()">Sıfırla</button>
           </div>
-          ${(() => {
-            const days = Array.from({ length: 7 }, (_, k) => plusDays(new Date(), k - 6));
-            const mins = days.map(d => focusMinutesOn(localISO(d)));
-            const week = mins.reduce((a, b) => a + b, 0);
-            return `
-              <div class="week-stats" style="margin-top:10px;">
-                <div class="week-stat"><b>${mins[6]} dk</b><span>Bugün</span></div>
-                <div class="week-stat"><b>${Math.round(week / 6) / 10} sa</b><span>Son 7 gün</span></div>
-                <div class="week-stat"><b>${focusStreak()} gün</b><span>Seri</span></div>
-              </div>
-              ${miniBars(mins, days.map(d => DAY_SHORT[d.getDay()]))}
-              <div style="font-size:11.5px; color:var(--muted); margin-top:6px;">Bitince ses, titreşim ve bildirim gelir. Sayaç çalışırken ekran açık kalır; ekranı kilitlersen uyarı gecikebilir.</div>`;
-          })()}
+          <div style="font-size:11.5px; color:var(--muted); margin-top:6px;">Bitince ses, titreşim ve bildirim gelir. Sayaç çalışırken ekran açık kalır; ekranı kilitlersen uyarı gecikebilir.</div>`, focusOn)}
         </div>
       `;
-    }
-
-    if (hub.id === 'beden' && activeFolder === 'workout') {
+  }
+  function workoutPlanHTML() {
       return `
-        <div class="card">
-          <div class="card-head">
-            <span>Spor Programı</span>
+          <div class="row-flex" style="justify-content:flex-end; margin-top:6px;">
             <div style="display:flex; gap:4px; align-items:center;">
               <span id="restVal" class="chip chip-gold">${restSec > 0 ? restSec + 's' : 'Hazır'}</span>
               <button class="btn btn-xs" onclick="startRest(60)">60s</button>
@@ -3020,23 +3061,27 @@
               `).join('')}
             </tbody>
           </table>
-        </div>
+          <div style="font-size:11.5px; color:var(--muted); margin-top:6px;">Yaptıklarını işaretle, sonra "Antrenmanı kaydet". İşaretler sıfırlanır, geçmiş kalır.</div>
+          <div class="row-flex" style="justify-content:flex-end;"><button class="btn btn-xs btn-accent" onclick="finishWorkout()">Antrenmanı kaydet</button></div>
       `;
-    }
-
-    if (hub.id === 'beden' && activeFolder === 'nutrition') {
+  }
+  function renderNutritionTool() {
+      const viaApp = Object.values(state.dayLog).some(d => fromApp(d.extra || [], 'mutfak') || fromApp(d.extra || [], 'spor'));
+      const waterViaApp = state.bodyDaily.some(d => d.waterMl != null);
       const L = state.dayLog[localISO()] || { eaten: [], extra: [], waterMl: 0 };
       const t = dayTotals(localISO());
       const week = Array.from({ length: 7 }, (_, k) => localISO(plusDays(new Date(), k - 6)));
       return `
         <div class="card">
           <div class="card-head">
-            <span>Bugün (${t.kcal}/${state.bio.targetKcal} kcal · ${t.protein}/${state.bio.targetProtein}g)</span>
-            <button class="btn btn-xs" onclick="addWater(250)">+250ml (${L.waterMl || 0}ml)</button>
+            <span>Beslenme · bugün (${t.kcal}/${state.bio.targetKcal} kcal · ${t.protein}/${state.bio.targetProtein}g)</span>
+            ${waterViaApp ? `<span style="font-size:11px; color:var(--muted);">Su ${L.waterMl || 0} ml</span>` : `<button class="btn btn-xs" onclick="addWater(250)">+250ml (${L.waterMl || 0}ml)</button>`}
           </div>
           <div class="prog-track"><div class="prog-bar" style="width:${Math.min(100, (t.kcal / state.bio.targetKcal) * 100)}%"></div></div>
           <div class="prog-track" style="margin-top:4px;"><div class="prog-bar" style="width:${Math.min(100, (t.protein / state.bio.targetProtein) * 100)}%; opacity:0.6;"></div></div>
           ${week.some(d => dayTotals(d).kcal) ? miniBars(week.map(d => dayTotals(d).kcal), week.map(d => DAY_SHORT[isoToDate(d).getDay()]), { goal: state.bio.targetKcal }) : ''}
+          ${L.extra.length ? `<div class="week-sec"><h4>Bugün yediklerin</h4>${L.extra.map((x, k) => `<div class="week-row"><span class="t">${esc(x.food)}</span><span>${x.kcal} kcal · ${x.protein} g <button class="btn btn-xs" aria-label="Sil" onclick="delExtraFood(${k})">✕</button></span></div>`).join('')}</div>` : ''}
+          ${manualFold('ogun', 'Elle öğün gir (Maillard\'dan ilk öğün gelene kadar)', viaApp, `
           <div class="week-sec"><h4>Plan · yediklerini işaretle</h4></div>
           <table class="compact-table">
             <thead>
@@ -3064,22 +3109,21 @@
           </table>
           <div class="row-flex" style="justify-content:flex-end;"><button class="btn btn-xs" onclick="addMeal()">+ Plana öğün</button></div>
           <div class="week-sec"><h4>Plan dışı yediklerin</h4>
-            ${L.extra.map((x, k) => `<div class="week-row"><span class="t">${esc(x.food)}</span><span>${x.kcal} kcal · ${x.protein} g <button class="btn btn-xs" onclick="delExtraFood(${k})">✕</button></span></div>`).join('')}
             <div style="display:flex; gap:4px; margin-top:4px;">
               <input id="xFood" type="text" ${NO_AUTOFILL} placeholder="Ne yedin" style="flex:2;" />
               <input id="xKcal" type="number" ${NO_AUTOFILL} placeholder="kcal" style="flex:1;" />
               <input id="xPrt" type="number" ${NO_AUTOFILL} placeholder="prt" style="flex:1;" />
               <button class="btn btn-xs btn-accent" onclick="addExtraFood()">+</button>
             </div>
-          </div>
+          </div>`)}
           <div class="grid-2" style="margin-top:10px;">
             <div><span style="font-size:11.5px;color:var(--muted);">Hedef Kcal</span><input type="number" ${NO_AUTOFILL} value="${state.bio.targetKcal}" onchange="editBio('targetKcal',this.value)" /></div>
             <div><span style="font-size:11.5px;color:var(--muted);">Hedef Protein</span><input type="number" ${NO_AUTOFILL} value="${state.bio.targetProtein}" onchange="editBio('targetProtein',this.value)" /></div>
           </div>
         </div>
       `;
-    }
-
+  }
+  function renderBaseTool(hub, activeFolder) {
     if (hub.id === 'envanter' && activeFolder === 'wardrobe') {
       const clothes = state.items.filter(i => i.hub === 'envanter' && i.folder === 'wardrobe');
       return `
@@ -3125,9 +3169,14 @@
   }
 
   function buildHubInnerHTML(hub, idx) {
-    const activeFolder = hubActiveFolders[hub.id] || hub.folders[0].id;
-    const folder = hub.folders.find(f => f.id === activeFolder) || hub.folders[0];
-    let list = state.items.filter(i => i.hub === hub.id && i.folder === folder.id);
+    const tabs = hubTabs(hub);
+    const tab = tabOf(hub.id, hubActiveFolders[hub.id]) || tabs[0];
+    const folder = hub.folders.find(f => f.id === addFolderOf(hub.id));
+    let list = state.items.filter(i => i.hub === hub.id && tab.folders.includes(i.folder));
+    if (tab.folders.includes('brake')) {
+      const open = i => i.folder === 'brake' && !i.done;
+      list = [...list.filter(open), ...list.filter(i => !open(i))];
+    }
     if (tagFilter && screenIndex === idx + 1) {
       list = list.filter(i => (i.tag || '').toLowerCase().includes(tagFilter.toLowerCase()));
     }
@@ -3152,21 +3201,24 @@
       </div>
 
       <div class="hub-body">
-        <div class="subfolder-bar" id="subbar-${hub.id}">
-          ${hub.folders.map(f => {
-            const cnt = state.items.filter(i => i.hub === hub.id && i.folder === f.id).length;
-            return `<button type="button" class="folder-pill ${f.id === folder.id ? 'active' : ''}" onclick="selectSubfolder('${hub.id}', '${f.id}')">${f.name} (${cnt})</button>`;
+        ${tabs.length > 1 ? `<div class="subfolder-bar" id="subbar-${hub.id}">
+          ${tabs.map(t => {
+            const cnt = state.items.filter(i => i.hub === hub.id && t.folders.includes(i.folder)).length;
+            return `<button type="button" class="folder-pill ${t.id === tab.id ? 'active' : ''}" onclick="selectSubfolder('${hub.id}', '${t.id}')">${t.name} (${cnt})</button>`;
           }).join('')}
-        </div>
+        </div>` : ''}
 
-        ${renderSpecialTool(hub, folder.id)}
+        ${renderSpecialTool(hub, tab)}
 
         <div class="card" onkeydown="handleHubCardKey(event, '${hub.id}')">
+          ${tab.add.length > 1 ? `<select id="fFolder-${hub.id}" aria-label="Yeni kaydın türü" onchange="setAddFolder('${hub.id}', this.value)" style="margin-bottom:6px;">
+            ${tab.add.map(id => `<option value="${id}" ${id === folder.id ? 'selected' : ''}>${hub.folders.find(f => f.id === id).name}</option>`).join('')}
+          </select>` : ''}
           <div class="grid-2">
-            <input id="fTitle-${hub.id}" type="text" ${NO_AUTOFILL} placeholder="Yeni kayıt..." />
+            <input id="fTitle-${hub.id}" type="text" ${NO_AUTOFILL} placeholder="${folder.id === 'brake' ? 'Beklemeye alınacak istek...' : 'Yeni kayıt...'}" />
             ${(hub.id === 'envanter' || folder.statuses) && !(DATED[folder.id] && folder.id !== 'tech') ? `
               <select id="fStatus-${hub.id}">
-                ${(folder.id === 'tech' ? ['Aktif', 'İptal / Pasif'] : folderStatuses).map(s => `<option value="${s}">${s}</option>`).join('')}
+                ${(folder.id === 'tech' ? ['Aktif', 'İptal / Pasif'] : folderStatuses).map(s => `<option value="${s}" ${folder.id === 'kitchen' && s === 'Azaldı' ? 'selected' : ''}>${s}</option>`).join('')}
               </select>
             ` : ''}
             ${hub.id === 'finans' ? `<input id="fAmount-${hub.id}" type="number" step="0.01" min="0" ${NO_AUTOFILL} placeholder="Tutar (₺)" />
@@ -3195,7 +3247,7 @@
 
         ${(tagFilter && screenIndex === idx + 1) ? `<div style="margin-bottom:10px; font-size:12px; color:var(--muted);">Filtre: <span class="chip chip-gold">${esc(tagFilter)}</span> <button class="btn btn-xs" onclick="tagFilter='';renderSingleHub('${hub.id}');">Temizle</button></div>` : ''}
 
-        ${list.length === 0 ? `<div class="empty-msg">Bu klasörde henüz kayıt yok.</div>` : `
+        ${list.length === 0 ? `<div class="empty-msg">Bu sekmede henüz kayıt yok.</div>` : `
           <div class="items-list">
             ${list.map(it => {
               let brakeChip = '';
@@ -3253,7 +3305,7 @@
                   <div class="item-actions">
                     <div style="display:flex; gap:5px;">
                       <button class="btn btn-xs" onclick="toggleDone(${it.id})">${it.done ? 'Geri Al' : '✓'}</button>
-                      ${(it.status || folder.statuses) && !(it.dueDate && it.folder === 'docs') ? `<button class="btn btn-xs" onclick="cycleStatus(${it.id})">Durum</button>` : ''}
+                      ${(it.status || hub.folders.find(f => f.id === it.folder)?.statuses) && !(it.dueDate && it.folder === 'docs') ? `<button class="btn btn-xs" onclick="cycleStatus(${it.id})">Durum</button>` : ''}
                       <button class="btn btn-xs" onclick="openRoute(${it.id})">Taşı</button>
                     </div>
                     <button class="btn btn-xs" onclick="delItem(${it.id})">Sil</button>
@@ -3519,6 +3571,8 @@
      Kasada Claude Code, 01-Ham/_beyin/Hafiza.md dosyasını okur, 02-Bilgi/Ben.md profilini günceller
      ve kuralların yerleştiremediği kayıtlar için 02-Bilgi/_oneriler.json yazar. Bu dosya Memento'ya
      "JSON Yükle" ile alınır; onaylanan her öneri bir düzeltme gibi öğrenilir. Sunucu gerekmez. */
+  const placeLabel = (hub, folder) => `${HUBS.find(x => x.id === hub)?.name || hub} · ${placeName(hub, folder)}`;
+  /* Kasaya yazılan ad: dosya yolları değişmesin diye klasörün kendi adı. */
   function folderLabel(hub, folder) {
     const h = HUBS.find(x => x.id === hub);
     return `${h?.name || hub} · ${h?.folders.find(x => x.id === folder)?.name || folder}`;
@@ -3615,11 +3669,11 @@
       ${state.suggestions.map((s, k) => {
         const it = s.kind === 'tasi' ? state.items.find(i => i.id === s.id) : null;
         const head = s.kind === 'tasi' ? `${esc(it?.title || '(silinmiş kayıt)')}` : s.kind === 'hedef' ? `Hedef ekle: <strong style="color:var(--accent);">${esc(s.name)}</strong>` : `Öğren: <strong style="color:var(--accent);">${esc(s.name)}</strong>`;
-        const from = it ? `${esc(folderLabel(it.hub, it.folder))} → ` : '';
+        const from = it ? `${esc(placeLabel(it.hub, it.folder))} → ` : '';
         return `<div class="week-sec" style="margin-top:10px;">
           <div class="week-row" style="flex-direction:column; align-items:flex-start; gap:3px;">
             <span class="t">${head}</span>
-            <span style="font-size:11px; color:var(--muted);">${from}${esc(folderLabel(s.hub, s.folder))}${s.why ? ` · ${esc(s.why)}` : ''}</span>
+            <span style="font-size:11px; color:var(--muted);">${from}${esc(placeLabel(s.hub, s.folder))}${s.why ? ` · ${esc(s.why)}` : ''}</span>
             <span style="display:flex; gap:6px; margin-top:3px;">
               <button class="btn btn-xs btn-accent" onclick="applySuggestion(${k}, true)">Uygula</button>
               <button class="btn btn-xs" onclick="applySuggestion(${k}, false)">Geç</button>
@@ -3667,7 +3721,7 @@
       if (titleEl) titleEl.focus();
       return;
     }
-    const activeFolder = hubActiveFolders[hubId];
+    const activeFolder = addFolderOf(hubId);
     const note = document.getElementById(`fNote-${hubId}`)?.value.trim() || '';
     const tag = document.getElementById(`fTag-${hubId}`)?.value.trim() || '';
     const status = document.getElementById(`fStatus-${hubId}`)?.value || '';
@@ -3781,7 +3835,7 @@
   }
   function fillRouteFolders() {
     const h = HUBS.find(x => x.id === document.getElementById('rHub').value);
-    document.getElementById('rFolder').innerHTML = h.folders.map(f => `<option value="${f.id}">${f.name}</option>`).join('');
+    document.getElementById('rFolder').innerHTML = hubTabs(h).flatMap(t => t.add).map(f => `<option value="${f}">${placeName(h.id, f)}</option>`).join('');
   }
   function confirmRoute() {
     const it = state.items.find(i => i.id === routingItemId);
@@ -3809,7 +3863,7 @@
       save();
       if (learnedRes?.movedCount) renderAll(); else { renderSingleHub(oldHub); renderSingleHub(targetHub); }
       const changed = Object.keys({ ...synBefore, ...state.synapses }).filter(k => JSON.stringify(synBefore[k]) !== JSON.stringify(state.synapses[k]));
-      showInfo(`${1 + (learnedRes?.movedCount || 0)} kayıt taşındı: ${folderLabel(targetHub, targetFolder)}.`, 'Geri al', () => {
+      showInfo(`${1 + (learnedRes?.movedCount || 0)} kayıt taşındı: ${placeLabel(targetHub, targetFolder)}.`, 'Geri al', () => {
         changed.forEach(k => { if (synBefore[k]) state.synapses[k] = synBefore[k]; else delete state.synapses[k]; });
         undoLearning(learnedRes, [beforeMove]);
       });
@@ -4167,12 +4221,19 @@
       else { await navigator.clipboard.writeText(text); showInfo('Liste kopyalandı.'); }
     } catch (e) {}
   }
+  /* Alınan şey listeden düşer: durumu klasörünün "var" anlamındaki ilk durumuna döner. */
+  function markBought(id) {
+    const it = state.items.find(i => i.id === id);
+    if (!it) return;
+    it.status = HUBS.find(h => h.id === it.hub).folders.find(f => f.id === it.folder).statuses[0];
+    save(); renderSingleHub(it.hub);
+  }
   function renderShoppingTool() {
     const list = shoppingList();
     return `
       <div class="card">
         <div class="card-head"><span>Alışveriş listesi (${list.length})</span>${list.length ? '<button class="btn btn-xs" onclick="shareShopping()">Paylaş</button>' : ''}</div>
-        ${list.length ? list.map(i => `<div class="week-row"><span class="t">${esc(i.title)}</span>${renderStatusBadge(i.status)}</div>`).join('') : '<div class="week-row" style="color:var(--muted);">"Azaldı", "Kritik" ya da "Alınacak" olan kayıtlar burada toplanır.</div>'}
+        ${list.length ? list.map(i => `<div class="week-row"><span class="t">${esc(i.title)}</span><span>${renderStatusBadge(i.status)} <button class="btn btn-xs" onclick="markBought(${i.id})">Alındı</button></span></div>`).join('') : '<div class="week-row" style="color:var(--muted);">"Azaldı", "Kritik" ya da "Alınacak" olan kayıtlar burada toplanır.</div>'}
       </div>`;
   }
 
@@ -4199,8 +4260,8 @@
     });
     return `
       <div class="card">
-        <div class="card-head"><span>Antrenman geçmişi</span><button class="btn btn-xs btn-accent" onclick="finishWorkout()">Antrenmanı kaydet</button></div>
-        <div style="font-size:11.5px; color:var(--muted);">Yaptıklarını işaretle, sonra "Antrenmanı kaydet". İşaretler sıfırlanır, geçmiş kalır.</div>
+        <div class="card-head"><span>Antrenman</span></div>
+        ${log.length ? '' : '<div style="font-size:11.5px; color:var(--muted);">Henüz antrenman yok. Kinesis\'te bitirip "Memento\'ya gönder" dediğinde burada görünür.</div>'}
         ${log.length ? `
           ${lbl('Haftalık antrenman günü (son 8 hafta)')}
           ${miniBars(weeks.map(w => w.n), weeks.map(w => w.label), { max: 4 })}
@@ -4210,6 +4271,7 @@
           <div class="week-sec"><h4>Kişisel rekorlar</h4>
             ${Object.values(best).filter(b => kgOf(b.weight) > 0).slice(0, 8).map(b => `<div class="week-row"><span class="t">${esc(b.move)}</span><span>${esc(b.weight)} · ${shortDate(b.date)}</span></div>`).join('') || '<div class="week-row" style="color:var(--muted);">Kilo yazılan hareket yok</div>'}
           </div>` : ''}
+        ${manualFold('antrenman', 'Programı burada tut (Kinesis\'ten ilk antrenman gelene kadar)', fromApp(log, 'spor'), workoutPlanHTML())}
       </div>`;
   }
 
@@ -4240,7 +4302,7 @@
         </div>
         ${sparkline(log.map(w => ({ v: w.kg, label: shortDate(w.date) })), { target: state.bio.targetWeight })}
         <div class="grid-2" style="margin-top:8px;">
-          <div>${lbl('Bugünkü ölçüm (kg)')}<input type="number" step="0.1" ${NO_AUTOFILL} placeholder="${last?.kg ?? ''}" onchange="logWeight(this.value)" /></div>
+          ${fromApp(state.weightLog, 'spor') ? '' : `<div>${lbl('Bugünkü ölçüm (kg)')}<input type="number" step="0.1" ${NO_AUTOFILL} placeholder="${last?.kg ?? ''}" onchange="logWeight(this.value)" /></div>`}
           <div>${lbl('Hedef kilo')}<input type="number" step="0.1" ${NO_AUTOFILL} value="${state.bio.targetWeight}" onchange="editBio('targetWeight',this.value)" /></div>
         </div>
       </div>`;
@@ -4437,6 +4499,8 @@
     });
     return n;
   }
+  /* Öğün not olarak da gelmiş olabilir (Kinesis eskiden öyle yollardı); silinen ya da türü değişen iki yerden de kalkar. */
+  const mvRemoveMealAndNote = key => mvRemoveMeal(key) + mvRemove(key, 'items');
   /* Silme yalnız kendi türünün listesine uygulanır: kilo ve günlük beden özeti aynı kimliği (tarih) taşır. */
   function mvRemove(key, list) {
     const n = state[list].length;
@@ -4500,11 +4564,11 @@
       }
       return r;
     } },
-    'beden.ogun': { level: 'S2', remove: mvRemoveMeal, put(v, key, c) {
+    'beden.ogun': { level: 'S2', remove: mvRemoveMealAndNote, put(v, key, c) {
       const date = mvDate(v.tarih), food = mvText(v.ad, 120);
       const kcal = mvIn(v.kcal, 0, 20000), protein = mvIn(v.protein, 0, 2000);
       if (!date || !food || (kcal === null && protein === null)) return null;
-      const had = mvRemoveMeal(key) > 0;
+      const had = mvRemoveMealAndNote(key) > 0;
       if (!state.dayLog[date]) state.dayLog[date] = { eaten: [], extra: [], waterMl: 0 };
       state.dayLog[date].extra.push({ food, kcal: Math.round(kcal || 0), protein: Math.round(protein || 0), source: c.name, level: c.level, mv: key });
       return had ? 'guncel' : 'yeni';
@@ -4585,13 +4649,15 @@
         amount: cur === 'TRY' ? amt : null, level: c.level, source: c.name
       });
     } },
-    'not': { level: null, put(v, key, c, rec) {
+    'not': { level: null, remove: mvRemoveMealAndNote, put(v, key, c, rec) {
       const text = mvText(v.metin, 1000);
       if (!text) return null;
+      const wasMeal = mvRemoveMeal(key) > 0;
       const hub = HUBS.find(h => h.id === v.alan), folder = hub?.folders.find(f => f.id === v.klasor);
       const r = folder ? { hub: hub.id, folder: folder.id } : classifyInput(text);
       const done = v.tamamlandi === true ? { done: true, doneAt: mvTime(rec.zaman) ?? Date.now() } : {};
-      return mvPutItem(key, mvTime(rec.zaman) ?? Date.now(), { hub: r.hub, folder: r.folder, title: text, tag: r.tag || '', status: r.status || '', timeSlot: r.timeSlot || '', amount: r.amount ?? null, cooldownUntil: r.cooldownUntil || null, ...done, level: c.level, source: c.name });
+      const res = mvPutItem(key, mvTime(rec.zaman) ?? Date.now(), { hub: r.hub, folder: r.folder, title: text, tag: r.tag || '', status: r.status || '', timeSlot: r.timeSlot || '', amount: r.amount ?? null, cooldownUntil: r.cooldownUntil || null, ...done, level: c.level, source: c.name });
+      return wasMeal ? 'guncel' : res;
     } }
   };
   function takeProtocolPayload(d, opts = {}) {
@@ -4656,7 +4722,7 @@
     return true;
   }
   function openSleep() {
-    hubActiveFolders.beden = 'sleep';
+    hubActiveFolders.beden = tabOf('beden', 'sleep').id;
     renderSingleHub('beden');
     goToScreen(HUBS.findIndex(h => h.id === 'beden') + 1);
   }
@@ -4710,6 +4776,7 @@
         </div>` : ''}
         ${log.length ? miniBars(hours, last14.map((d, k) => k % 2 ? '' : shortDate(d).split(' ')[0]), { max: 10, goal: 8 }) : ''}
         ${beds.length > 1 ? `<div style="font-size:11px; color:var(--muted); margin-top:6px;">Yatış saatin bu hafta ortalama ±${spread} dk oynuyor${spread > 45 ? '; düzenli yatış uyku kalitesini en çok etkileyen şeylerden biri' : ', düzenli'}.</div>` : ''}
+        ${manualFold('uyku', 'Elle uyku gir (Theta\'dan ilk gece gelene kadar)', fromApp(log, 'synchroption'), `
         <div class="week-sec"><h4>Bu sabahı kaydet</h4>
           <div class="grid-2">
             <div>${lbl('Yattım')}<input id="sBed" type="time" value="${last?.bed || '23:30'}" /></div>
@@ -4730,7 +4797,7 @@
             ${bedFor.map(s => `<span class="chip">${hm(s.t)} · ${s.n} döngü</span>`).join('')}
           </div>
           <div style="font-size:11.5px; color:var(--muted); margin-top:8px;">Saat düğmesine dokununca alarmlı takvim kaydı iner; telefonunun takvimi o saatte bildirim verir. Tarayıcı uygulaması gece boyunca sesini ya da hareketini dinleyemez ve kendi başına alarm çalamaz. Gece takibi ve akıllı alarm için Theta uygulamasını kullan; sabah özetini "Memento'ya gönder" ile buraya yollar.</div>
-        </div>
+        </div>`)}
       </div>`;
   }
 
@@ -4738,10 +4805,6 @@
   function renderExtraTool(hub, folder) {
     if (hub.id === 'finans' && folder === 'cashflow') return renderCashflowTool();
     if (hub.id === 'finans' && folder === 'debts') return renderDebtsTool();
-    if (hub.id === 'odak' && folder === 'brake') return renderBrakeTool();
-    if (hub.id === 'beden' && folder === 'workout') return renderWorkoutHistory();
-    if (hub.id === 'beden' && folder === 'weight') return renderWeightTool() + renderBodyDaily();
-    if (hub.id === 'beden' && folder === 'sleep') return renderSleepTool();
     if (hub.id === 'envanter' && ['kitchen', 'home'].includes(folder)) return renderShoppingTool();
     if (hub.id === 'envanter' && folder === 'tech') {
       const list = state.items.filter(i => i.hub === 'envanter' && i.folder === 'tech');
@@ -4801,8 +4864,7 @@
     const box = document.getElementById('searchResults');
     if (!q.trim()) { box.innerHTML = '<div class="week-row" style="color:var(--muted);">Başlık, not, etiket ya da durumda arar.</div>'; return; }
     box.innerHTML = res.length ? res.slice(0, 40).map(it => {
-      const h = HUBS.find(x => x.id === it.hub), f = h?.folders.find(x => x.id === it.folder);
-      return `<div class="week-row" style="cursor:pointer;" onclick="jumpToItem(${it.id})"><span class="t">${it.done ? '✓ ' : ''}${esc(it.title)}</span><span style="color:var(--muted); font-size:11.5px; white-space:nowrap;">${esc(f?.name || '')}</span></div>`;
+      return `<div class="week-row" style="cursor:pointer;" onclick="jumpToItem(${it.id})"><span class="t">${it.done ? '✓ ' : ''}${esc(it.title)}</span><span style="color:var(--muted); font-size:11.5px; white-space:nowrap;">${esc(placeName(it.hub, it.folder))}</span></div>`;
     }).join('') + (res.length > 40 ? `<div class="week-row" style="color:var(--muted);">+${res.length - 40} sonuç daha</div>` : '')
       : '<div class="week-row" style="color:var(--muted);">Sonuç yok</div>';
   }
@@ -4812,7 +4874,7 @@
     recordRecall(it);
     save();
     closeSearch();
-    hubActiveFolders[it.hub] = it.folder;
+    hubActiveFolders[it.hub] = tabOf(it.hub, it.folder)?.id || it.folder;
     const idx = HUBS.findIndex(h => h.id === it.hub);
     renderSingleHub(it.hub);
     goToScreen(idx + 1);
