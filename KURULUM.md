@@ -1,6 +1,6 @@
 # MEMENTO OS — Kurulum ve Kullanım
 
-Telefonda ve bilgisayarda çalışan, çevrimdışı açılabilen kişisel kayıt uygulaması (PWA). Hesap ve sunucu yok: kayıtların yalnızca kullandığın tarayıcıda durur, cihazlar arasında kendiliğinden eşitlenmez.
+Telefonda ve bilgisayarda çalışan, çevrimdışı açılabilen kişisel kayıt uygulaması (PWA). Kayıtların kullandığın tarayıcıda durur. İstersen parolayla şifreler ve kendi sunucun üzerinden cihazların arasında eşitlersin (aşağıda **Şifreleme ve eşitleme**).
 
 ## Kurulum
 
@@ -39,7 +39,7 @@ Her kaydın altında yazar, dokununca değişir.
 | S3 | Çok hassas | Finans, insanlar, psikoloji, evrak |
 | S4 | Obsidian çıktısına girmez | İçinde şifre, parola ya da IBAN geçenler, IBAN ve kart numarası yazılanlar |
 
-S4 şifreleme değildir: kayıt tarayıcıda, JSON yedeğinde ve takvim çıktısında düz metin olarak durur. Şifrelerini buraya yazma.
+S4 kayıtlar eşitlemeye de girmez, yalnız yazıldığı cihazda kalır. Şifreleme kapalıyken tarayıcıda ve JSON yedeğinde düz metindir, açıkken ikisinde de şifrelidir. Şifrelerini buraya yazma, bir parola yöneticisi kullan.
 
 ## Ham / İşlendi
 
@@ -99,7 +99,23 @@ Menüden **Gün Sonu (Z Raporu)**: bugünün kayıtları, tamamlananlar, para, o
 
 ## Yedek ve depolama
 
-Kayıtlar artık tarayıcının büyük veritabanına (IndexedDB) da yazılır; 5 MB'lık hızlı depolama dolsa da kayıt kaybolmaz. Yine de kayıtlar yalnızca bu tarayıcıda durur: 7 günden uzun süre yedek almazsan uygulama hatırlatır.
+Kayıtlar artık tarayıcının büyük veritabanına (IndexedDB) da yazılır; 5 MB'lık hızlı depolama dolsa da kayıt kaybolmaz. 7 günden uzun süre yedek almazsan uygulama hatırlatır.
+
+## Şifreleme ve eşitleme
+
+Menüden **Şifreleme ve Eşitleme**. Kendiliğinden açılmaz; sen parola belirleyene kadar kayıtların eskisi gibi durur.
+
+**İlk cihaz** (kayıtlarının tam olduğu cihaz): parolanı belirle, "Cihazlarımla eşitle" işaretli kalsın, **Şifrele** de. Bir **kurtarma kodu** çıkar; bir kez gösterilir, Memento dışında bir yere yaz. **Diğer cihazlar:** aynı adresi aç, aynı menüye gir, aynı parolayı yaz. O cihazdaki kayıtlar silinmez, birleşir.
+
+- **Ne şifrelenir:** cihazdaki kayıtlar, resimler, yazılmakta olan taslak, JSON yedek ve sunucuya giden her şey (AES-256-GCM). Sunucu yalnız şifreli paketi görür. Obsidian ve takvim çıktıları şifresizdir.
+- **Parola unutulursa** kurtarma kodu açar ve yeni parola sorulur. İkisi de kaybolursa kayıtlar geri getirilemez. Eski bir yedek, alındığı günkü parolayla açılır.
+- **Parola ne zaman sorulur:** her açılışta ve 5 dakikadan uzun arka planda kalınca. "Bu cihazda açık kal" dersen sorulmaz; o zaman bu tarayıcıyı açabilen herkes kayıtları da görür.
+- **Ne zaman eşitlenir:** kayıttan birkaç saniye sonra, uygulama öne gelince ve açıkken dakikada bir. Tailscale kapalıysa kayıtlar cihazda birikir, bağlanınca gider.
+- **Aynı kayıt iki cihazda değişirse** farklı alanlar birleşir. Aynı alan değiştiyse sonra eşitlenen cihazınki kalır. Bir cihazda silinen kayıt diğerinde o arada değiştiyse silinmez.
+- **Eşitlenmeyenler:** S4 kayıtlar ve yazı tipi.
+- **JSON Yükle**, eşitleme açıkken bütün cihazları yedekteki hâle getirir.
+
+Eşitleme yalnız Memento'yu kendi sunucundan açtığında çalışır ([sunucu/README.md](sunucu/README.md)); GitHub Pages adresinde yalnız şifreleme vardır. Parolayı değiştirmek, eski parolayı bilen birinin daha önce kopyaladığı paketi açmasını engellemez.
 
 ## Haftalık gözden geçirme
 
@@ -151,4 +167,4 @@ Kasayı kontrol etmek için kasa kökünde `python3 kontrol.py` çalıştır. Hi
 
 ## Testler
 
-Repo klasöründe `python3 -m http.server 8000` çalıştır, tarayıcıda `http://localhost:8000/tests/` aç. Aynı testler GitHub'da her PR'da kendiliğinden çalışır.
+Repo klasöründe `python3 -m http.server 8000` çalıştır, tarayıcıda `http://localhost:8000/tests/` aç. Şifreleme ve eşitleme iki gerçek tarayıcı ve gerçek sunucuyla ayrıca denenir: `npm i --no-save playwright-core && node tests/esitleme.mjs` (Chrome başka yerdeyse `CHROME=/yol`). Aynı testler GitHub'da her PR'da kendiliğinden çalışır.

@@ -23,6 +23,11 @@ jobs:
           grep -oE '<li class="(ok|fail)">[^<]*' result.html | sed 's/<li class="[a-z]*">//'
           grep -q '<title>PASS' result.html
 
+      - name: Şifreleme ve eşitleme (iki tarayıcı, gerçek sunucu)
+        run: |
+          npm i --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1
+          CHROME="$(command -v google-chrome)" node tests/esitleme.mjs
+
       - name: Kasa kontrol script'i
         run: |
           python3 -m py_compile kasa/kontrol.py

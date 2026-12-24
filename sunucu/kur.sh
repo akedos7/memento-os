@@ -63,10 +63,15 @@ for _ in 1 2 3 4 5; do
 done
 [ -n "${tamam:-}" ] || dur "Yerel sunucu açılmadı. Görmek için: journalctl -u memento-web"
 
+basliklar="$(curl -sS -o /dev/null -D - --max-time 3 "http://127.0.0.1:$YEREL_KAPI/esit/kasa" || true)"
+grep -qi '^x-memento-esit:' <<<"$basliklar" ||
+  dur "Eşitleme açılmadı. Görmek için: journalctl -u memento-web"
+
 # Yalnızca bu kapıyı ekler; diğer kapıların ayarı olduğu gibi kalır.
 tailscale serve --bg --https="$KAPI" "http://127.0.0.1:$YEREL_KAPI"
 
 echo
 echo "Hazır: https://$ADRES:$KAPI/index.html"
+echo "Eşitleme hazır; şifreli paketler /var/lib/memento içinde."
 echo "Yalnızca Tailscale ağındaki cihazlardan açılır. Sunucudaki bütün yayınlar:"
 tailscale serve status
