@@ -3211,7 +3211,7 @@
       newBar.scrollLeft = savedSubScroll;
       const activePill = newBar.querySelector('.folder-pill.active');
       if (activePill) {
-        // scrollIntoView kullanma: ekran dışındaki sekmede bütün kabuğu da yana kaydırıp boş ekran bırakıyor.
+        // scrollIntoView burada olmaz: alan ekran dışındayken kabuğu da yana kaydırır, sayfa boş görünür
         const bar = newBar.getBoundingClientRect(), pill = activePill.getBoundingClientRect();
         if (pill.left < bar.left) newBar.scrollLeft -= bar.left - pill.left;
         else if (pill.right > bar.right) newBar.scrollLeft += pill.right - bar.right;
