@@ -1,6 +1,6 @@
 # Memento'yu kendi sunucunda yayınlamak
 
-Bu klasör Memento'yu GitHub Pages yerine Tailscale kurulu kendi sunucunda yayınlar. Alan adı gerekmez. Kayıtların sunucuya gitmez, yine yalnızca tarayıcında durur; sunucu yalnızca uygulamanın dosyalarını verir.
+Bu klasör Memento'yu GitHub Pages yerine Tailscale kurulu kendi sunucunda yayınlar. Alan adı gerekmez. Eşitlemeyi açmadıkça kayıtların sunucuya gitmez. Açarsan sunucu yalnızca şifreli paketi saklar; parolan ve anahtarın sunucuya hiç gitmez.
 
 Memento sunucudaki diğer projelerin yanına ayrı bir kapıyla (8444) eklenir: `https://<makine-adı>.<tailnet>.ts.net:8444/index.html`
 
@@ -21,6 +21,25 @@ Sonunda Memento'nun adresini yazar. 8444 doluysa hiçbir şey değiştirmeden du
 Kapıyı baştan kalıcı seç. Tarayıcı kayıtları adrese ve kapıya bağlı tutar; değişirse aşağıdaki veri taşımayı yeniden yapman gerekir.
 
 Sonrasında main dalına giren her değişiklik yaklaşık bir dakika içinde yayına çıkar. Yeni sürümde eksik dosya varsa eskisi yayında kalır.
+
+`sunucu/` klasöründeki dosyalar kendiliğinden güncellenmez. Değiştiklerinde (eşitlemenin gelmesi gibi) bir kez:
+
+```bash
+cd memento-os && git pull && sudo bash sunucu/kur.sh
+```
+
+## Eşitleme
+
+Şifreli paketler `/var/lib/memento` içinde: `kasa.json` son hâl, `gecmis/` son 20 hâl ve son 30 günün her gününden bir hâl, `resim/` şifreli resimler. Yer 512 MB'ın altına inerse sunucu yeni paket almaz, kayıtlar cihazlarda birikir.
+
+Eski bir hâle dönmek için önce Memento'yu bütün cihazlarda kapat. Cihazlarda duran yeni kayıtlar silinmez, dönülen hâlle birleşir:
+
+```bash
+sudo ls -l /var/lib/memento/gecmis
+sudo -u memento cp /var/lib/memento/gecmis/<dosya>.json /var/lib/memento/kasa.json
+```
+
+Ayrı bir parola sormaz: Tailscale ağındaki her cihaz şifreli paketi çekebilir ya da üstüne yazabilir, ama içini okuyamaz. Ağa yalnız kendi cihazlarını al.
 
 ## Kayıtları yeni adrese taşıma
 

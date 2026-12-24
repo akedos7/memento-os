@@ -1,6 +1,6 @@
 # Memento veri protokolü (sürüm 1)
 
-Memento ekosistemindeki her uygulama (Theta, spor/beden, hatırlatıcı/odak, finans ve ileride gelecekler) Memento'ya veriyi **aynı zarfla** gönderir. Memento bu zarfı tek bir alıcıyla (`takeProtocolPayload`, `index.html`) okur. Eşitleme sunucusu kurulduğunda da aynı zarf kullanılacak; uygulamaların biçimi değiştirmesi gerekmeyecek.
+Memento ekosistemindeki her uygulama (Theta, spor/beden, hatırlatıcı/odak, finans ve ileride gelecekler) Memento'ya veriyi **aynı zarfla** gönderir. Memento bu zarfı tek bir alıcıyla (`takeProtocolPayload`, `index.html`) okur. Uygulamalar ileride doğrudan sunucuya yollarsa da aynı zarf kullanılacak; biçimi değiştirmeleri gerekmeyecek.
 
 Bu belge uygulamalar için sözleşmedir. Bir alan eklemek geriye uyumludur; bir alanın anlamını değiştirmek ya da kaldırmak yeni sürüm (`v: 2`) ister.
 
@@ -83,7 +83,7 @@ Memento'daki seviyelerle aynı (`LEVELS`, `kasa/AGENTS.md`):
 | S0 | Açık | Serbestçe aktarılır. |
 | S1 | Kişisel | Aktarılır. |
 | S2 | Hassas | Aktarılır; kasa dışına çıkmaz. Beden verilerinin varsayılanı. |
-| S3 | Çok hassas | Aktarılır; Obsidian'a yalnızca başlık gider. Finansın varsayılanı. Eşitleme sunucusunda yalnızca uçtan uca şifreli taşınacak. |
+| S3 | Çok hassas | Aktarılır; Obsidian'a yalnızca başlık gider. Finansın varsayılanı. Eşitleme sunucusunda yalnızca uçtan uca şifreli taşınır. |
 | S4 | Dışarı çıkmaz | **Hiç gönderilmez.** Şifre, parola, IBAN, kart numarası, hesap numarası gibi bilgiler cihazdan çıkmaz. Memento S4 işaretli kaydı alsa bile kaydetmez ve atlanan olarak bildirir. Metin alanlarında IBAN, 16 haneli kart numarası ya da "şifre/parola" kelimesi geçen kayıt da aynı şekilde atlanır. |
 
 Gönderen, türün varsayılanından **daha sıkı** bir seviye seçebilir (beden kaydını S3 yapmak gibi). Memento gelen seviyeyi kaydın `level` alanına yazar; kullanıcı sonra Memento'da değiştirebilir.
@@ -285,7 +285,7 @@ Aynı zarf (JSON, UTF-8) dört yoldan gider. Kodlama **base64url**, dolgu (`=`) 
 1. **Bağlantı:** `https://<memento adresi>/index.html#veri=<base64url zarf>`. `#` şart: tarayıcı o kısmı sunucuya göndermez, `?` ile yazılan veri sunucu kayıtlarına düşer. (Eski `?veri=` hâlâ okunur, yeni uygulama kullanmasın.) Tek bir kayıt ya da küçük zarf için (bağlantı 8000 karakteri geçmesin). Memento açılır, kullanıcıya sorar, kaydı alır ve adres çubuğunu temizler.
 2. **Paylaş menüsü:** Android'in Paylaş menüsüyle Memento'ya metin gönderilir. Metnin içinde bir satır `memento-veri:<base64url zarf>` olur; üstüne insanın okuyacağı özet yazılabilir. Memento satırı bulur, gerisini yok sayar ve yazmadan önce sorar.
 3. **Dosya:** Zarf `.json` dosyası olarak kaydedilir, Memento'da menü › JSON Yükle ile açılır. Toplu geçmiş aktarımı için (500 kayda kadar).
-4. **Eşitleme sunucusu (ileride, henüz yok):** Uygulamalar zarfı sunucuya `POST /v1/zarf` ile bırakır, Memento kendi cihazında çeker. Sunucu zarfın içini okumaz: S2 ve üstü kayıtlar uçtan uca şifreli gider. Bu bölüm şifreleme ve eşitleme işinde ayrıntılanacak; zarfın kendisi değişmeyecek.
+4. **Eşitleme sunucusu:** Memento cihazları arasındaki eşitleme var (`sunucu/sun.py`, `/esit/`). Uygulamaların zarfı doğrudan sunucuya bırakması ise henüz yok; o eklenince zarfın kendisi değişmeyecek.
 
 Memento her alımdan sonra kısa bir özet gösterir: kaç kayıt eklendi, kaçı güncellendi, kaçı atlandı.
 

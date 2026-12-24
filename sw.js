@@ -74,6 +74,8 @@ self.addEventListener('fetch', (event) => {
     }));
     return;
   }
+  // Eşitleme istekleri önbelleğe girmez, sunucuya olduğu gibi gider.
+  if (url.origin === self.location.origin && url.pathname.includes('/esit/')) return;
   // Yalnızca kendi dosyalarımızın GET isteklerini önbelleğe al.
   if (event.request.method !== 'GET' || url.origin !== self.location.origin) return;
   // Sorgu kısmı (?z=1) ayrı kopya açmasın diye adres sorgusuz saklanır.
