@@ -7,6 +7,10 @@ ve önbellek başlığı göndermez, uygulamanın çevrimdışı çalışması b
 /esit/ altında cihazlar arası eşitleme durur. Sunucu yalnızca şifreli paketi saklar; anahtar
 cihazlardan çıkmadığı için içini okuyamaz. Bir cihaz ancak son hâli gördüyse üstüne yazabilir
 (If-Match), yoksa 412 alır, birleştirip yeniden dener.
+
+/esit/kutu/ altında uygulamaların (Theta, Parity...) Memento'ya bıraktığı şifreli zarflar bekler; Memento
+alınca siler. /esit/donus/ altında Memento'nun uygulamalara cevabı ("yapıldı") durur. İkisinin de içini
+sunucu okuyamaz; biçim PROTOKOL.md'de.
 """
 import functools
 import http.server
@@ -26,6 +30,10 @@ SON_KAC = 20
 KAC_GUN = 30
 KIMLIK = re.compile(r"[a-z0-9]{6,64}")
 RESIM = re.compile(r"[a-z0-9]{16,64}")
+EN_BUYUK_ZARF = 2 * 1024 * 1024
+EN_COK_ZARF = 500  # uygulama başına; Memento uzun süre açılmazsa kalanı uygulama kendinde bekletir
+UYGULAMA = r"[a-z0-9-]{1,40}"
+ANAHTAR = re.compile(r"[A-Za-z0-9_-]{87}")  # P-256 açık anahtarı, 65 bayt
 
 
 class Hata(Exception):
@@ -43,7 +51,10 @@ class Depo:
         self.gecmis = self.kok / "gecmis"
         self.resim = self.kok / "resim"
         self.kilit = threading.Lock()
-        for k in (self.gecmis, self.resim):
+        self.anahtar = self.kok / "anahtar.json"
+        self.kutu = self.kok / "kutu"
+        self.donus = self.kok / "donus"
+        for k in (self.gecmis, self.resim, self.kutu, self.donus):
             k.mkdir(parents=True, exist_ok=True)
 
     def yaz(self, hedef, veri):
@@ -94,6 +105,49 @@ class Depo:
             self.yaz(self.kasa, ham)
             self.supur()
         return [r for r in resimler if not (self.resim / r).exists()]
+
+    def anahtar_oku(self):
+        try:
+            return self.anahtar.read_bytes()
+        except FileNotFoundError:
+            return None
+
+    def anahtar_yaz(self, ham, beklenen):
+        """Kutuyu tek bir Memento açar: anahtar varsa ancak eskisini bilen değiştirebilir."""
+        yeni = self.paket(ham, "anahtar")["anahtar"]
+        if not ANAHTAR.fullmatch(yeni):
+            raise Hata(400, "Anahtar taninmadi")
+        with self.kilit:
+            eski = self.anahtar_oku()
+            if (json.loads(eski)["anahtar"] if eski else None) != beklenen:
+                raise Hata(412, "Kutunun baska bir anahtari var")
+            self.yaz(self.anahtar, json.dumps({"v": 1, "anahtar": yeni}).encode())
+
+    @staticmethod
+    def paket(ham, *alanlar):
+        try:
+            p = json.loads(ham)
+            if p["v"] == 1 and all(isinstance(p[a], str) for a in alanlar):
+                return p
+        except (ValueError, KeyError, TypeError):
+            pass
+        raise Hata(400, "Paket taninmadi")
+
+    def zarf_koy(self, uygulama, sira, ham):
+        self.paket(ham, "ct")
+        klasor = self.kutu / uygulama
+        with self.kilit:
+            klasor.mkdir(exist_ok=True)
+            if sum(1 for _ in klasor.iterdir()) >= EN_COK_ZARF:
+                raise Hata(507, "Kutu dolu")
+            self.yaz(klasor / sira, ham)
+
+    def zarflar(self):
+        return {
+            k.name: sorted((z.name for z in k.iterdir()), key=int)
+            for k in sorted(self.kutu.iterdir())
+            if any(k.iterdir())
+        }
 
     def supur(self):
         """Son 20 hâl ve son 30 günün her gününden birer hâl kalır; hiçbirinde geçmeyen resim silinir."""
@@ -174,11 +228,20 @@ class Sunucu(http.server.SimpleHTTPRequestHandler):
             else:
                 self.cevap(200, ham, kimlik)
             return
-        dosya = self.resim_yolu(yol)
+        if yol == "anahtar":
+            ham = self.depo.anahtar_oku()
+            if ham is None:
+                raise Hata(404, "Henuz anahtar yok")
+            self.cevap(200, ham)
+            return
+        if yol == "kutu":
+            self.cevap(200, json.dumps(self.depo.zarflar()).encode())
+            return
+        dosya = self.zarf_yolu(yol) or self.donus_yolu(yol) or self.resim_yolu(yol)
         try:
             self.cevap(200, dosya.read_bytes())
         except FileNotFoundError:
-            raise Hata(404, "Resim yok") from None
+            raise Hata(404, "Yok") from None
 
     def esit_al(self, yol):
         if yol == "kasa":
@@ -192,9 +255,36 @@ class Sunucu(http.server.SimpleHTTPRequestHandler):
             eksik = self.depo.kaydet(self.govde(EN_BUYUK_KASA), beklenen)
             self.cevap(200, json.dumps({"eksik": eksik}).encode())
             return
-        dosya = self.resim_yolu(yol)
-        self.depo.yaz(dosya, self.govde(EN_BUYUK_RESIM))
+        if yol == "anahtar":
+            m = re.fullmatch(r'"([A-Za-z0-9_-]+)"', self.headers.get("If-Match", ""))
+            if not m and self.headers.get("If-None-Match") != "*":
+                raise Hata(428, "If-Match gerekli")
+            self.depo.anahtar_yaz(self.govde(4096), m and m[1])
+        elif zarf := self.zarf_yolu(yol):
+            self.depo.zarf_koy(zarf.parent.name, zarf.name, self.govde(EN_BUYUK_ZARF))
+        elif donus := self.donus_yolu(yol):
+            ham = self.govde(EN_BUYUK_ZARF)
+            self.depo.paket(ham, "ct")
+            self.depo.yaz(donus, ham)
+        else:
+            self.depo.yaz(self.resim_yolu(yol), self.govde(EN_BUYUK_RESIM))
         self.cevap(200, b"{}")
+
+    def esit_sil(self, yol):
+        """Yalnız kutudaki zarf silinir; Memento onu kendi kayıtlarına yazdıktan sonra ister."""
+        zarf = self.zarf_yolu(yol)
+        if not zarf:
+            raise Hata(405, "Silinemez")
+        zarf.unlink(missing_ok=True)
+        self.cevap(200, b"{}")
+
+    def zarf_yolu(self, yol):
+        m = re.fullmatch(rf"kutu/({UYGULAMA})/([1-9]\d{{0,15}})", yol, re.ASCII)
+        return m and self.depo.kutu / m[1] / m[2]
+
+    def donus_yolu(self, yol):
+        m = re.fullmatch(rf"donus/({UYGULAMA})", yol)
+        return m and self.depo.donus / m[1]
 
     def resim_yolu(self, yol):
         m = re.fullmatch(r"resim/([a-z0-9]+)", yol)
@@ -223,6 +313,9 @@ class Sunucu(http.server.SimpleHTTPRequestHandler):
     def do_PUT(self):
         # Başka bir sitedeki sayfa buraya PUT atamaz: tarayıcı önce izin sorar (OPTIONS), izin verilmez.
         self.esit(self.esit_al) if self.esit_mi() else self.send_error(405)
+
+    def do_DELETE(self):
+        self.esit(self.esit_sil) if self.esit_mi() else self.send_error(405)
 
     def list_directory(self, path):
         self.send_error(404)
