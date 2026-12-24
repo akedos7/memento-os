@@ -148,7 +148,7 @@ Günün toplamları. Gün içinde birkaç kez gönderilebilir, son gelen geçerl
 
 En az bir sayı olmalı. Memento'da: `bodyDaily` (günde bir); `suMl` varsa o günün su toplamı da güncellenir.
 
-### `beden.ogun` · Maillard · varsayılan S2
+### `beden.ogun` · Maillard, Kinesis · varsayılan S2
 
 Yenen bir öğün.
 
@@ -158,7 +158,7 @@ Yenen bir öğün.
 | `ad` | evet | En çok 120 karakter. |
 | `kcal`, `protein` | en az biri | 0–20000 kcal, 0–2000 g; yenen porsiyonların toplamı. |
 
-Memento'da: Beden › Beslenme, "Plan dışı yediklerin" (`dayLog.extra`); günün kalori ve protein toplamına girer.
+Memento'da: Beden › Beden Özeti, "Bugün yediklerin" (`dayLog.extra`); günün kalori ve protein toplamına girer. Kalorisi de proteini de bilinmeyen öğün `not` olarak (`beden` / `nutrition`) gönderilir. Aynı kimlik öbür türle yeniden gelirse eskisinin yerine geçer; ikisinden birinin silmesi öğünü iki yerden de kaldırır.
 
 ### `envanter.cihaz` · Strata · varsayılan S1
 
@@ -215,7 +215,7 @@ Tamamlanmış bir odak oturumu.
 | `kategori` | hayır | `is`, `kod`, `muzik`, `oyun-ara`. |
 | `sonuc` | hayır | Nasıl geçtiği: `bitti`, `yarim` (yarım kaldı), `dagildi` (dikkati dağıldı). |
 
-Memento'da: Odak › Odak Sayacı'na tamamlanmış kayıt; günlük odak dakikası, seri ve Z raporu bunu sayar.
+Memento'da: Odak › Odak Özeti'ne tamamlanmış kayıt; günlük odak dakikası, seri ve Z raporu bunu sayar.
 
 ### `odak.fren` · hatırlatıcı/odak · varsayılan S1
 
@@ -230,7 +230,7 @@ Dürtü freni: bekletilen bir satın alma ya da istek.
 | `bitis` | hayır | Bekleme süresinin bittiği an (yoksa kaydın zamanından 24 saat sonra). |
 | `sonuc` | hayır | `vazgecti` ya da `aldi` (yemekte yedi, alışkanlıkta yaptı anlamında); karar verildiyse. |
 
-Memento'da: Odak › Dürtü Freni.
+Memento'da: Odak › Odak Özeti.
 
 ### `hatirlatma` · hatırlatıcı/odak · varsayılan S1
 

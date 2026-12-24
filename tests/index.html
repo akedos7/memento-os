@@ -765,6 +765,43 @@ function run(w) {
   }));
 
   check('weekKey pazartesiyi verir', () => w.weekKey(new Date(2026, 11, 27)) === '2026-12-21' || w.weekKey(new Date(2026, 11, 27)));
+
+  // Sekmeler: kayıt klasöründe kalır, ekranda birleşik sekmede görünür
+  check('29 klasör 23 sekmede görünür, hiçbiri dışarıda kalmaz', () => {
+    const r = w.eval("[HUBS.reduce((n, h) => n + h.folders.length, 0), HUBS.reduce((n, h) => n + hubTabs(h).length, 0), HUBS.every(h => h.folders.every(f => hubTabs(h).filter(t => t.folders.includes(f.id)).length === 1))]");
+    return r.join() === '29,23,true' || r;
+  });
+  check('Her klasördeki kayıt kendi sekmesinde çizilir ve klasörü değişmez', () => withState('{ items: [] }', () => {
+    const lost = w.eval(`HUBS.flatMap((h, idx) => h.folders.filter(f => {
+      state.items = [{ id: 77, hub: h.id, folder: f.id, title: 'x', tag: '', createdAt: '', amount: null, progress: null }];
+      hubActiveFolders[h.id] = tabOf(h.id, f.id).id;
+      return !buildHubInnerHTML(h, idx).includes('id="item-77"') || state.items[0].folder !== f.id;
+    }).map(f => f.id))`);
+    w.eval('HUBS.forEach(h => { hubActiveFolders[h.id] = hubTabs(h)[0].id; })');
+    return lost.length === 0 || lost;
+  }));
+  check('Elle giriş uygulamadan veri gelene kadar durur, gelince kalkar', () => withState('{ items: [] }', () => {
+    const before = w.renderSleepTool().includes('id="sBed"') && w.renderWorkoutHistory().includes('finishWorkout') && w.renderNutritionTool().includes('id="xFood"') && w.renderFocusTool().includes('id="clockVal"');
+    const at = '2026-12-21T08:30:00+03:00';
+    w.takeProtocolPayload({ tur: 'memento-veri', v: 1, kaynak: { uygulama: 'synchroption' }, kayitlar: [{ tur: 'uyku.gece', kimlik: 'a', veri: { date: '2026-12-21', bed: '23:30', wake: '07:12' } }] }, { quiet: true });
+    w.takeProtocolPayload({ tur: 'memento-veri', v: 1, kaynak: { uygulama: 'spor' }, kayitlar: [{ tur: 'beden.antrenman', kimlik: 'b', veri: { tarih: '2026-12-21', hareketler: [{ ad: 'Squat' }] } }] }, { quiet: true });
+    w.takeProtocolPayload({ tur: 'memento-veri', v: 1, kaynak: { uygulama: 'mutfak' }, kayitlar: [{ tur: 'beden.ogun', kimlik: 'c', veri: { tarih: '2026-12-21', ad: 'Pilav', kcal: 500 } }] }, { quiet: true });
+    w.takeProtocolPayload({ tur: 'memento-veri', v: 1, kaynak: { uygulama: 'odak' }, kayitlar: [{ tur: 'odak.oturum', kimlik: 'd', veri: { baslangic: at, dakika: 25 } }] }, { quiet: true });
+    const after = w.renderSleepTool().includes('id="sBed"') || w.renderWorkoutHistory().includes('finishWorkout') || w.renderNutritionTool().includes('id="xFood"') || w.renderFocusTool().includes('id="clockVal"');
+    return (before && !after) || [before, after];
+  }));
+  check('Kinesis öğünü nottan beden.ogun\'a geçince çoğalmaz, kaloriye girer, silinince kalkar', () => withState('{ items: [] }', () => {
+    const send = k => w.takeProtocolPayload({ tur: 'memento-veri', v: 1, kaynak: { uygulama: 'spor', ad: 'Kinesis' }, kayitlar: [{ kimlik: 'ogun-7', ...k }] }, { quiet: true });
+    send({ tur: 'not', veri: { metin: 'Öğün 08:30: Yumurta · 350 kcal', alan: 'beden', klasor: 'nutrition' } });
+    const r = send({ tur: 'beden.ogun', veri: { tarih: '2026-12-21', ad: 'Yumurta', kcal: 350, protein: 25 } });
+    const kcal = w.dayTotals('2026-12-21').kcal, notes = w.eval('state.items.length');
+    const d = send({ tur: 'not', silindi: true });
+    return (r.guncel === 1 && kcal === 350 && notes === 0 && d.silinen === 1 && w.dayTotals('2026-12-21').kcal === 0) || [r, kcal, notes, d];
+  }));
+  check('Alışverişte "Alındı" kaydı listeden düşürür', () => withState(`{ items: [{ id: 5, hub: 'envanter', folder: 'kitchen', title: 'süt', status: 'Kritik' }] }`, () => {
+    w.markBought(5);
+    return (w.shoppingList().length === 0 && w.eval('state.items[0].status') === 'Yeterli') || w.eval('state.items[0]');
+  }));
 }
 
 if (!LOCAL) {
