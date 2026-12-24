@@ -264,6 +264,8 @@ Bankadan, SMS'ten ya da bildirimden okunan bir para hareketi.
 | `kategori` | hayır | `market`, `kira`, `ulasim`... serbest, en çok 40 karakter. |
 | `hesap` | hayır | Hesabın kullanıcı verdiği kısa adı (`"Ziraat vadesiz"`). **Hesap ya da kart numarası yazılmaz** (S4). |
 
+Memento toplamları Parity ile aynı kuralla yapar: `kategori: "ic-transfer"` (kendi hesapları arası) gelire de gidere de girmez. Artı tutarlı kayıt `maas`, `gelir`, `transfer`, `nakit` ya da kategorisizse gelirdir; `diger`de yalnız açıklamasında "iade" geçiyorsa, öbür kategorilerde her zaman iadedir ve o kategorinin giderinden düşülür. Elle yazılmış aynı tutarlı, en çok bir gün aralı kayıt varsa Memento ikisinin aynı hareket olup olmadığını sorar.
+
 Memento'da: Finans › Gelir & Gider. Aynı banka işlemini iki kez okumamak için `kimlik`, bankanın işlem numarasından ya da `tarih+tutar+karsiTaraf`ın özetinden üretilmeli.
 
 ### `not` · her uygulama · varsayılan S1

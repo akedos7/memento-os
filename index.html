@@ -3141,6 +3141,7 @@
                     ${it.amount !== null && it.amount !== undefined ? `<span style="color:${it.amount >= 0 ? '#68b884' : '#cf6b6b'}; margin-left:6px;">${it.amount > 0 ? '+' : ''}${fmtAmount(it.amount)} ₺</span>` : ''}
                   </div>
                   ${it.note ? `<div class="item-n">${esc(it.note)}</div>` : ''}
+                  ${twinOf(it) ? `<div style="font-size:11px; color:var(--muted); margin-top:4px;">Parity'deki "${esc(twinOf(it).title)}" ile aynı, toplama girmez. <button class="btn btn-xs" onclick="splitTwin(${it.id})">Ayır</button></div>` : ''}
                   ${it.image ? `<img src="${esc(it.image)}" class="item-img" alt="" />` : ''}
                   ${(it.progress !== null && it.progress !== undefined) ? `
                     <div>
@@ -3210,7 +3211,10 @@
       newBar.scrollLeft = savedSubScroll;
       const activePill = newBar.querySelector('.folder-pill.active');
       if (activePill) {
-        activePill.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'nearest' });
+        // scrollIntoView kullanma: ekran dışındaki sekmede bütün kabuğu da yana kaydırıp boş ekran bırakıyor.
+        const bar = newBar.getBoundingClientRect(), pill = activePill.getBoundingClientRect();
+        if (pill.left < bar.left) newBar.scrollLeft -= bar.left - pill.left;
+        else if (pill.right > bar.right) newBar.scrollLeft += pill.right - bar.right;
       }
     }
   }
@@ -3286,15 +3290,14 @@
   function weekData(items, now = Date.now()) {
     const since = now - 7 * 864e5;
     const recent = items.filter(i => i.id >= since);
-    const money = recent.filter(isMoney);
-    const sum = fn => money.filter(i => fn(i.amount)).reduce((t, i) => t + i.amount, 0);
+    const money = moneyTotals(recent);
     const byHub = HUBS.map(h => ({ name: h.name, n: recent.filter(i => i.hub === h.id).length })).filter(x => x.n);
     return {
       since,
       recent,
       byHub,
-      income: sum(a => a > 0),
-      expense: sum(a => a < 0),
+      income: money.income,
+      expense: -money.expense,
       done: items.filter(i => i.done && i.doneAt >= since),
       inbox: items.filter(i => !i.done && i.hub === 'talamus' && i.folder === 'inbox'),
       waiting: items.filter(i => !i.done && i.folder === 'waiting'),
@@ -3859,8 +3862,25 @@
     ['Giyim', ['kıyafet', 'ayakkabı', 'mont', 'tişört', 'pantolon', 'ceket']],
     ['Borç & Kredi', ['kredi', 'taksit', 'borç', 'kart ekstresi', 'ekstre']]
   ];
+  /* Parity'nin kategorileri (kese › Categories). Parity'de kullanıcının eklediği kategori olduğu gibi yazılır. */
+  const PARITY_CATS = { market: 'Market & Yemek', yemek: 'Market & Yemek', ulasim: 'Ulaşım', fatura: 'Fatura', abonelik: 'Abonelik', alisveris: 'Alışveriş', saglik: 'Sağlık & Spor',
+    kira: 'Kira & Ev', egitim: 'Eğitim', eglence: 'Eğlence', nakit: 'Nakit çekim', transfer: 'Transfer', maas: 'Gelir', gelir: 'Gelir', diger: 'Diğer' };
+  const PARITY_INCOME = ['maas', 'gelir', 'transfer', 'ic-transfer', 'nakit'];
+  const OWN_TRANSFER = 'ic-transfer';
+  const fromParity = i => typeof i.mv === 'string' && i.mv.startsWith('finans/') && i.amount !== null && i.amount !== undefined;
+  /* Bu alandan önce alınan kayıtlarda kategori yalnız etikettedir. */
+  const parityCat = i => fromParity(i) ? (i.moneyCat ?? String(i.tag || '').replace(/^#/, '')) : '';
+  /* Parity'deki Txn.isRefund: gider kategorisine gelen para gelir değildir, o kategorinin giderini azaltır. */
+  function isRefund(i) {
+    const c = parityCat(i);
+    if (!c || !(i.amount > 0)) return false;
+    return c === 'diger' ? hasWord(i.title, ['iade']) : !PARITY_INCOME.includes(c);
+  }
   function catOf(it) {
     if (it.cat) return it.cat;
+    const pc = parityCat(it);
+    if (pc && ((it.amount || 0) < 0 || isRefund(it)) && !['gider', 'diger'].includes(pc)) return PARITY_CATS[pc] || pc[0].toLocaleUpperCase('tr-TR') + pc.slice(1);
+    if (pc && isRefund(it)) return PARITY_CATS.diger;
     if ((it.amount || 0) > 0) return 'Gelir';
     const t = `${it.title} ${it.note || ''}`;
     const hit = CATS.find(([, keys]) => hasWord(t, keys));
@@ -3873,9 +3893,111 @@
     'beden/workout', 'beden/nutrition', 'beden/weight', 'beden/sleep', 'akis/travel', 'hafiza/people', 'hafiza/media', 'hafiza/psych', 'hafiza/zettel']);
   function isMoney(i) {
     if (i.amount === null || i.amount === undefined || !MONEY_FOLDERS.has(`${i.hub}/${i.folder}`)) return false;
+    if (parityCat(i) === OWN_TRANSFER || twinOf(i)) return false;
     if (i.hub === 'finans') return true;
     if (!i.done && TO_BUY.includes(i.status)) return false;
     return !hasWord(i.title, ['istiyorum', 'lazım', 'alınacak', 'almalıyım']);
+  }
+  /* Gelir ve gider toplamı. İade kendi kategorisinin giderinden düşer ve onu sıfırın altına indirmez (Parity › Budgets.spentByCategory). */
+  function moneyTotals(list) {
+    const net = new Map();
+    let income = 0;
+    list.filter(isMoney).forEach(i => {
+      if (i.amount > 0 && !isRefund(i)) { income += i.amount; return; }
+      const label = catOf(i), key = parityCat(i) || label;
+      const e = net.get(key) || { sum: 0, by: {} };
+      e.sum -= i.amount;
+      e.by[label] = (e.by[label] || 0) - i.amount;
+      net.set(key, e);
+    });
+    const round = x => Math.round(x * 100) / 100;
+    const byCat = {};
+    let expense = 0;
+    net.forEach(({ sum, by }) => {
+      if (round(sum) <= 0) return;
+      expense += sum;
+      /* "diger"in giderleri başlığa göre ayrı adlar alabilir; iadesi en büyüğünden başlayarak düşülür. */
+      let back = -Object.values(by).filter(v => v < 0).reduce((t, v) => t + v, 0);
+      Object.entries(by).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).forEach(([label, v]) => {
+        const cut = Math.min(v, back);
+        back -= cut;
+        if (round(v - cut) > 0) byCat[label] = round((byCat[label] || 0) + v - cut);
+      });
+    });
+    return { income: round(income), expense: round(expense), byCat };
+  }
+
+  /* ---- Aynı hareket iki yoldan: Memento'ya yazılan ve Parity'nin bankadan okuduğu ----
+     Kendiliğinden birleştirilmez, sorulur: aynı gün aynı tutarda iki ayrı harcama olabilir. "Aynı" denince elle yazılan
+     kayıt durur ama toplama girmez (sameAs); "Ayrı" denince o ikisi bir daha sorulmaz (notSame).
+     Parity kaydı silinirse elle yazılan yeniden sayılır. */
+  function twinOf(i) {
+    return i.sameAs ? state.items.find(x => x.mv === i.sameAs) || null : null;
+  }
+  function moneyTwins(now = Date.now()) {
+    const money = state.items.filter(i => i.id >= now - 62 * 864e5 && i.amount && isMoney(i));
+    const taken = new Set(state.items.map(i => i.sameAs).filter(Boolean));
+    const bank = money.filter(i => fromParity(i) && !taken.has(i.mv));
+    const pairs = [];
+    money.filter(i => !i.mv).forEach(hand => bank.forEach(b => {
+      if (Math.abs(b.amount - hand.amount) >= 0.005 || hand.notSame?.includes(b.mv)) return;
+      if (Math.abs(daysUntil(localISO(new Date(b.id))) - daysUntil(localISO(new Date(hand.id)))) > 1) return;
+      pairs.push({ hand, bank: b, gap: Math.abs(b.id - hand.id) });
+    }));
+    const used = new Set();
+    return pairs.sort((a, b) => a.gap - b.gap).filter(p => {
+      if (used.has(p.hand.id) || used.has(p.bank.id)) return false;
+      used.add(p.hand.id); used.add(p.bank.id);
+      return true;
+    });
+  }
+  function answerTwin(handId, bankId, same) {
+    const hand = state.items.find(i => i.id === handId), b = state.items.find(i => i.id === bankId);
+    if (!hand || !b?.mv) return;
+    if (same) hand.sameAs = b.mv;
+    else hand.notSame = [...(hand.notSame || []), b.mv];
+    save(); renderAll();
+    showInfo(same ? 'Bir kez sayılacak. Yazdığın kayıt duruyor.' : 'İkisi de sayılacak.', 'Geri al', () => {
+      if (same) delete hand.sameAs;
+      else hand.notSame = (hand.notSame || []).filter(k => k !== b.mv);
+      save(); renderAll();
+    });
+  }
+  function splitTwin(id) {
+    const hand = state.items.find(i => i.id === id);
+    if (!hand?.sameAs) return;
+    hand.notSame = [...(hand.notSame || []), hand.sameAs];
+    delete hand.sameAs;
+    save(); renderAll();
+  }
+  function openTwins() {
+    closeZ();
+    hubActiveFolders.finans = 'cashflow';
+    renderSingleHub('finans');
+    goToScreen(HUBS.findIndex(h => h.id === 'finans') + 1);
+  }
+  function renderTwins() {
+    const pairs = moneyTwins();
+    if (!pairs.length) return '';
+    const day = i => shortDate(localISO(new Date(i.id)));
+    return `
+      <div class="card" id="twinCard">
+        <div class="card-head"><span>Aynı hareket mi? (${pairs.length})</span></div>
+        <div style="font-size:11.5px; color:var(--muted);">Tutarı aynı, günü yakın. Biri senin yazdığın, öbürü Parity'den gelen. Sen seçene kadar ikisi de sayılır.</div>
+        ${pairs.slice(0, 5).map(p => `
+          <div class="week-sec">
+            <div class="week-row"><span class="t">Sen: ${esc(p.hand.title)}</span><span>${day(p.hand)}</span></div>
+            <div class="week-row"><span class="t">Parity: ${esc(p.bank.title)}</span><span>${day(p.bank)}</span></div>
+            <div class="row-flex" style="align-items:center; justify-content:space-between;">
+              <span style="color:${p.bank.amount > 0 ? '#68b884' : '#cf6b6b'};">${p.bank.amount > 0 ? '+' : ''}${fmtAmount(p.bank.amount)} ₺</span>
+              <span style="display:flex; gap:6px;">
+                <button class="btn btn-xs" onclick="answerTwin(${p.hand.id}, ${p.bank.id}, false)">Ayrı, ikisini de say</button>
+                <button class="btn btn-xs btn-accent" onclick="answerTwin(${p.hand.id}, ${p.bank.id}, true)">Aynı, bir kez say</button>
+              </span>
+            </div>
+          </div>`).join('')}
+        ${pairs.length > 5 ? `<div class="week-row" style="color:var(--muted);">+${pairs.length - 5} tane daha, bunları seçince çıkar</div>` : ''}
+      </div>`;
   }
   function monthItems(y, m) {
     return state.items.filter(i => isMoney(i) && (() => { const d = new Date(i.id); return d.getFullYear() === y && d.getMonth() === m; })());
@@ -3886,16 +4008,13 @@
     const cur = monthItems(now.getFullYear(), now.getMonth());
     const prevD = new Date(now.getFullYear(), now.getMonth() - 1, 1);
     const prev = monthItems(prevD.getFullYear(), prevD.getMonth());
-    const inc = cur.filter(i => i.amount > 0).reduce((t, i) => t + i.amount, 0);
-    const exp = Math.abs(cur.filter(i => i.amount < 0).reduce((t, i) => t + i.amount, 0));
-    const prevExp = Math.abs(prev.filter(i => i.amount < 0).reduce((t, i) => t + i.amount, 0));
-    const byCat = {};
-    cur.filter(i => i.amount < 0).forEach(i => { const c = catOf(i); byCat[c] = (byCat[c] || 0) - i.amount; });
+    const { income: inc, expense: exp, byCat } = moneyTotals(cur);
+    const prevExp = moneyTotals(prev).expense;
     const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
     const elsewhere = cur.filter(i => i.hub !== 'finans');
     const budget = state.budget || 0;
     const dayN = now.getDate(), monthDays = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-    return `
+    return renderTwins() + `
       <div class="card">
         <div class="card-head"><span>${MONTHS[now.getMonth()][0].toLocaleUpperCase('tr-TR') + MONTHS[now.getMonth()].slice(1)} özeti</span></div>
         <div class="week-stats">
@@ -4388,6 +4507,7 @@
       return mvPutItem(key, at, {
         hub: 'finans', folder: 'cashflow', title, note: [cat, mvText(v.hesap, 60)].filter(Boolean).join(' · '),
         tag: cat ? '#' + cat.toLocaleLowerCase('tr-TR').replace(/\s+/g, '-') : (amt < 0 ? '#gider' : '#gelir'),
+        moneyCat: cat.toLocaleLowerCase('tr-TR').replace(/\s+/g, '-') || (amt < 0 ? 'gider' : 'gelir'),
         amount: cur === 'TRY' ? amt : null, level: c.level, source: c.name
       });
     } },
@@ -4434,7 +4554,9 @@
     if (n) { save(); renderAll(); }
     if (!opts.quiet) {
       const parts = [res.yeni && `${res.yeni} yeni`, res.guncel && `${res.guncel} güncellendi`, res.silinen && `${res.silinen} silindi`, res.atlanan.length && `${res.atlanan.length} atlandı`].filter(Boolean);
-      if (n) showInfo(`${name}: ${parts.join(', ')}.`);
+      const twins = app === 'finans' && n ? moneyTwins().length : 0;
+      if (twins) showInfo(`${name}: ${parts.join(', ')}. ${twins} hareketi sen de yazmış olabilirsin.`, 'Bak', openTwins);
+      else if (n) showInfo(`${name}: ${parts.join(', ')}.`);
       /* Silinmesi istenen kayıt burada hiç yoksa iş zaten tamamdır; hata denirse gönderen uygulama sonsuza dek yeniden yollar. */
       else if (d.kayitlar.every(r => r?.silindi === true) && res.atlanan.every(a => a.neden === 'silinecek kayıt yok')) showInfo(`${name}: silinecek kayıtlar burada zaten yok.`);
       else showError(`${name} verisinden kayıt alınamadı (${[...new Set(res.atlanan.map(a => a.neden))].join(', ')}).`);
@@ -4838,7 +4960,7 @@
     const items = state.items;
     const onDay = ts => ts && localISO(new Date(ts)) === iso;
     const added = items.filter(i => onDay(i.id));
-    const money = added.filter(isMoney);
+    const money = moneyTotals(added);
     const tomorrow = localISO(plusDays(isoToDate(iso), 1));
     const tmr = isoToDate(tomorrow);
     const plans = items.filter(i => !i.done).map(i => ({ i, w: plannedAt(i) }))
@@ -4847,8 +4969,8 @@
       iso,
       added,
       done: items.filter(i => i.done && onDay(i.doneAt)),
-      income: money.filter(i => i.amount > 0).reduce((t, i) => t + i.amount, 0),
-      expense: money.filter(i => i.amount < 0).reduce((t, i) => t + i.amount, 0),
+      income: money.income,
+      expense: -money.expense,
       focus: focusMinutesOn(iso),
       workout: state.workoutLog.filter(l => l.date === iso),
       food: dayTotals(iso),
@@ -4871,6 +4993,7 @@
   function renderZ() {
     const z = zData(zDate);
     const e = state.zReports[zDate] || { mood: 0, note: '' };
+    const twins = moneyTwins().filter(p => [p.hand, p.bank].some(i => localISO(new Date(i.id)) === zDate)).length;
     const row = (t, extra = '') => `<div class="week-row"><span class="t">${t}</span>${extra}</div>`;
     const list = (title, arr, mk) => `<div class="week-sec"><h4>${title} (${arr.length})</h4>${arr.length ? arr.slice(0, 6).map(mk).join('') : row('<span style="color:var(--muted);">Yok</span>')}</div>`;
     const fmtH = m => `${Math.floor(m / 60)} sa ${m % 60} dk`;
@@ -4885,6 +5008,7 @@
         <div class="week-stat"><b style="color:#cf6b6b;">${fmtAmount(Math.abs(z.expense))}</b><span>Çıkış ₺</span></div>
         <div class="week-stat"><b>${z.raw.length}</b><span>Ham</span></div>
       </div>
+      ${twins ? `<div class="week-row" style="cursor:pointer;" onclick="openTwins()"><span class="t" style="color:#d9a55b;">${twins} hareket iki kez sayılıyor olabilir</span><span>Bak ›</span></div>` : ''}
       <div class="week-sec"><h4>Beden</h4>
         ${row('Uyku (dün gece)', z.sleep ? `${fmtH(z.sleep.asleepMin ?? sleepMinutes(z.sleep))} · ${'★'.repeat(z.sleep.q)}${z.sleep.score != null ? ` · skor ${z.sleep.score}` : ''}` : '<span style="color:var(--muted);">kaydedilmedi</span>')}
         ${row('Spor', z.workout.length ? esc(z.workout.map(w => w.move).join(', ')) : '<span style="color:var(--muted);">yok</span>')}
