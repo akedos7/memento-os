@@ -41,6 +41,16 @@ sudo -u memento cp /var/lib/memento/gecmis/<dosya>.json /var/lib/memento/kasa.js
 
 Ayrı bir parola sormaz: Tailscale ağındaki her cihaz şifreli paketi çekebilir ya da üstüne yazabilir, ama içini okuyamaz. Ağa yalnız kendi cihazlarını al.
 
+Eşitlemeyi açtığın cihazlar uygulama kutusunu da birlikte kullanır: kutuyu hangisi açarsa kayıtlar hepsine gelir. Eşitleme kapalıysa kutu tek cihaza aittir; diğerlerinde menüden **Uygulamalardan Gelenler** ile o cihaza alınabilir.
+
+## Uygulama kutusu
+
+Theta, Azimuth ve diğer uygulamalar kayıtlarını `/esit/kutu/` altına şifreli bırakır, Memento açılınca alıp siler. `/var/lib/memento` içinde `anahtar.json` Memento'nun açık anahtarı, `kutu/` bekleyen paketler, `donus/` uygulamalara giden cevaplardır. İçlerini sunucu okuyamaz.
+
+1. `git pull && sudo bash sunucu/kur.sh` (bu özellik için bir kez).
+2. Memento'yu bir kez aç; kutunun anahtarını kendisi koyar.
+3. Uygulamaların yeni sürümünü kur. İlk kayıtlar gelince Memento "bu uygulamalardan alayım mı?" diye bir kez sorar.
+
 ## Kayıtları yeni adrese taşıma
 
 **Bu adım bitmeden GitHub Pages'i kapatma, repoyu silme ya da gizli yapma.** Eski adres hata vermeye başlarsa kurulu uygulama açılmaz ve kayıtlarına ulaşamazsın. (Ücretsiz GitHub hesabında repoyu gizli yapmak da Pages'i kapatır.)

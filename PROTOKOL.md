@@ -287,9 +287,39 @@ Aynı zarf (JSON, UTF-8) dört yoldan gider. Kodlama **base64url**, dolgu (`=`) 
 1. **Bağlantı:** `https://<memento adresi>/index.html#veri=<base64url zarf>`. `#` şart: tarayıcı o kısmı sunucuya göndermez, `?` ile yazılan veri sunucu kayıtlarına düşer. (Eski `?veri=` hâlâ okunur, yeni uygulama kullanmasın.) Tek bir kayıt ya da küçük zarf için (bağlantı 8000 karakteri geçmesin). Memento açılır, kullanıcıya sorar, kaydı alır ve adres çubuğunu temizler.
 2. **Paylaş menüsü:** Android'in Paylaş menüsüyle Memento'ya metin gönderilir. Metnin içinde bir satır `memento-veri:<base64url zarf>` olur; üstüne insanın okuyacağı özet yazılabilir. Memento satırı bulur, gerisini yok sayar ve yazmadan önce sorar.
 3. **Dosya:** Zarf `.json` dosyası olarak kaydedilir, Memento'da menü › JSON Yükle ile açılır. Toplu geçmiş aktarımı için (500 kayda kadar).
-4. **Eşitleme sunucusu:** Memento cihazları arasındaki eşitleme var (`sunucu/sun.py`, `/esit/`). Uygulamaların zarfı doğrudan sunucuya bırakması ise henüz yok; o eklenince zarfın kendisi değişmeyecek.
+4. **Uygulama kutusu:** Uygulama zarfı şifreleyip Memento'nun kendi sunucusuna bırakır, Memento açılınca alır. Kendiliğinden gönderim budur; ayrıntısı 4.1'de.
 
 Memento her alımdan sonra kısa bir özet gösterir: kaç kayıt eklendi, kaçı güncellendi, kaçı atlandı.
+
+Aynı kayıt yeniden gelince yalnız **uygulamada değişmiş alanlar** yazılır (kaydın son geliş hâli `mvSon`'da özet olarak durur). Böylece Memento'da konan ✓, Taşı ve elle düzeltme, uygulama aynı kaydı bir daha gönderince geri alınmaz. Memento'da silinen kayıt da yeniden gelmez; elle göndermede "Yine de al" ile alınabilir.
+
+### 4.1 Uygulama kutusu
+
+Hazır kodu [memento-core](https://github.com/akedos7/memento-core)'dadır (`KutuIstemci`, Android'de `MementoKutu`); yeni uygulama onu kullansın. Sunucu yalnız şifreli paket görür.
+
+Yollar, Memento'nun adresinin yanındaki `esit/` altındadır. Her cevapta `X-Memento-Esit` başlığı bulunur; bulunmayan cevap (GitHub Pages, hata sayfası) kutu yok demektir.
+
+| Yol | Ne |
+|---|---|
+| `GET esit/anahtar` | `{"v":1,"anahtar":"…"}`: Memento'nun açık anahtarı. 404: Memento henüz bir kez açılmamış. |
+| `PUT esit/kutu/<uygulama>/<sira>` | Şifreli bir zarf bırakır. `<uygulama>` zarftaki `kaynak.uygulama` ile aynıdır. Bir zarf 2 MB'ı, uygulama başına bekleyen 500 zarfı geçemez (507: dolu, sonra dene). |
+| `GET esit/donus/<uygulama>` | Memento'nun şifreli cevabı. |
+
+`sira` her zarfta büyür: `max(önceki + 1, şimdiki zaman ms)`. Memento son gördüğünden büyük olmayanı almaz; eski bir zarf yeniden bırakılarak veri geri döndürülemez.
+
+**Şifreleme.** Her uygulama bir kez P-256 anahtar çifti üretir, gizlisi telefondan çıkmaz. Her paket için geçici bir çift daha üretilir. Açık anahtarlar 65 baytlık ham noktadır, bütün alanlar dolgusuz base64url.
+
+- Paket: `{"v":1,"kimden","kime","gecici","iv","ct"}`
+- Ortak sır: `ECDH(gecici, kime) || ECDH(kimden, kime)`
+- Anahtar: HKDF-SHA256, tuz 32 sıfır bayt, bilgi `memento-kutu/1|<etiket>|<kimden>|<kime>|<gecici>`
+- İçerik: AES-256-GCM, 12 baytlık rastgele `iv`. Açık metin bölüm 1'deki zarfın kendisidir.
+- Etiket: giden zarfta `kutu:<uygulama>:<sira>`, cevapta `donus:<uygulama>`. Paket başka uygulamanın ya da başka sıranın yerine konamaz.
+
+**Güven.** Memento ilk kez gördüğü uygulamayı bir kez sorar ve anahtarını tutar; anahtar değişirse (yeni telefon, yeniden kurulum) yeniden sorar. Uygulama da ilk gördüğü Memento anahtarını tutar; değişirse kullanıcı onaylayana kadar hiçbir şey göndermez.
+
+**Ne gider.** Uygulama her kaydın son giden hâlinin özetini tutar, yalnız değişen kaydı bırakır. Silme yalnız uygulama açıkça silince (`silindi`) gider; listede bulunmayan kayıt silinmiş sayılmaz.
+
+**Cevap.** Hatırlatmanın ✓'i Memento'da uygulamadakinden farklıysa cevap yazılır: `{"v":1,"sira":…,"yanitlar":[{"kimlik","tamamlandi","an"}]}` (`an`: ✓ konduğu an, ms; ✓ kaldırıldıysa `null`). Tekrarlı hatırlatmada ✓ yalnız o günü kapatır, ertesi gün Memento'da da yeniden açılır. Silme ve Taşı uygulamaya bildirilmez.
 
 ## 5. Geriye uyumluluk: `memento-uyku`
 
