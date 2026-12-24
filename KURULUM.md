@@ -21,6 +21,12 @@ Logo ya da ikon değiştiyse telefondaki ana ekran ikonu kendiliğinden yenilenm
 
 Talamus & Zihin, Odak & Fren, Akış & Takvim, Beden & Spor, Envanter & Alan, Finans & Sistem, Hafıza & İnsanlar.
 
+## Görünümler
+
+Menüdeki **Görünüm** bölümünden dört tasarımdan biri seçilir: **İz**, **Nöron**, **Sinaps**, **Ufuk**. Memento'nun özgün tasarımı Nöron'dur, sen değiştirmedikçe o açılır. Diğer üçünün ana ekranında bugünün akışı, özet, yaklaşanlar ve uzun süredir açmadığın bir not bulunur; gece, gündüz ya da sisteme uyan renkleri vardır. S4 kayıtların başlığı ana ekranda "Gizli kayıt" olarak görünür. Kayıtlar bütün görünümlerde aynıdır.
+
+**Bağ Haritası**, **Günün Özetini Dinle** ve **Gizlilik ve Kaynaklar** her görünümün menüsündedir. Sesli özet yalnız cihazda yüklü Türkçe sesle okunur; S3 ve S4 başlıkları okunmaz. Ana ekran simgesinin değişmesi telefona bağlıdır: Android'de birkaç gün sürebilir, olmazsa uygulamayı ana ekrana yeniden ekle.
+
 ## Yazım
 
 - **Tutar:** `1.500 TL`, `12.500,50 TL`, `₺2.000`, `12,5 bin TL`
