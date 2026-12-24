@@ -676,6 +676,56 @@ function run(w) {
     return (i.done === true && i.folder === 'home' && i.doneAt === Date.parse('2026-12-22T10:00:00+03:00')) || i;
   }));
 
+  // Para toplamları Parity ile aynı kuralla
+  const bugun = w.localISO();
+  const hrk = (kimlik, tutar, kategori, karsiTaraf = 'Migros', ek = {}) => ({ tur: 'finans.islem', kimlik, veri: { tarih: bugun, tutar, kategori, karsiTaraf, ...ek } });
+  const para = () => w.eval('moneyTotals(state.items)');
+  const elle = (id, amount, title = 'market') => `{ id: ${id}, hub: 'finans', folder: 'cashflow', title: '${title}', amount: ${amount} }`;
+  check('Para: kendi hesapları arasındaki aktarım gelir de gider de değildir', () => withState('{ items: [] }', () => {
+    mvq(zarf('finans', [hrk('a', -5000, 'ic-transfer'), hrk('b', 5000, 'ic-transfer'), hrk('c', -40, 'market')]));
+    const t = para();
+    return (t.income === 0 && t.expense === 40) || t;
+  }));
+  check('Para: iade gelir olmaz, kendi kategorisinin giderinden düşer', () => withState('{ items: [] }', () => {
+    mvq(zarf('finans', [hrk('a', -300, 'alisveris'), hrk('b', 100, 'alisveris', 'Hepsiburada', { aciklama: 'İade' }), hrk('c', -50, 'ulasim'), hrk('d', 1000, 'maas')]));
+    const t = para();
+    return (t.income === 1000 && t.expense === 250 && t.byCat['Alışveriş'] === 200 && t.byCat['Ulaşım'] === 50) || t;
+  }));
+  check('Para: giderden büyük iade başka kategorinin giderini silmez, gelir de olmaz', () => withState('{ items: [] }', () => {
+    mvq(zarf('finans', [hrk('a', -100, 'yemek'), hrk('b', 300, 'market'), hrk('c', 80, 'diger', 'X', { aciklama: 'İade' }), hrk('d', 60, 'diger')]));
+    const t = para();
+    return (t.income === 60 && t.expense === 100 && t.byCat['Market & Yemek'] === 100) || t;
+  }));
+  check('Para: eskiden alınmış Parity kaydında kategori etiketten okunur, elle yazılan etkilenmez', () => withState(`{ items: [
+      { id: 1, hub: 'finans', folder: 'cashflow', title: 'Kendi', tag: '#ic-transfer', amount: 5000, mv: 'finans/a' },
+      { id: 2, hub: 'finans', folder: 'cashflow', title: 'X', tag: '#alisveris', amount: 70, mv: 'finans/b' },
+      { id: 3, hub: 'finans', folder: 'cashflow', title: 'maaş', tag: '#finans', amount: 900 }] }`, () => {
+    const t = para();
+    return (t.income === 900 && t.expense === 0) || t;
+  }));
+  check('Para: elle yazılan ve Parity\'den gelen aynı hareket sorulur, "Aynı" denince bir kez sayılır', () => withState(`{ items: [${elle(Date.now(), -250)}] }`, () => {
+    mvq(zarf('finans', [hrk('k', -250, 'market')]));
+    const once = para().expense, p = w.eval('moneyTwins()');
+    if (p.length !== 1 || once !== 500 || !w.renderCashflowTool().includes('Aynı hareket mi?')) return [p.length, once];
+    w.answerTwin(p[0].hand.id, p[0].bank.id, true);
+    const sonra = para().expense, soru = w.eval('moneyTwins().length');
+    mvq(zarf('finans', [hrk('k', -250, 'market')]));
+    const yeniden = para().expense;
+    mvq(zarf('finans', [{ tur: 'finans.islem', kimlik: 'k', silindi: true }]));
+    return (sonra === 250 && soru === 0 && yeniden === 250 && para().expense === 250 && w.eval('state.items.length') === 1) || [sonra, soru, yeniden, para()];
+  }));
+  check('Para: "Ayrı" denince ikisi de sayılır ve bir daha sorulmaz', () => withState(`{ items: [${elle(Date.now(), -250)}] }`, () => {
+    mvq(zarf('finans', [hrk('k', -250, 'market')]));
+    const p = w.eval('moneyTwins()')[0];
+    w.answerTwin(p.hand.id, p.bank.id, false);
+    return (para().expense === 500 && w.eval('moneyTwins().length') === 0) || para();
+  }));
+  check('Para: tutarı, yönü ya da günü farklı olan sorulmaz; bir banka kaydı tek kayda eşlenir', () => withState(`{ items: [
+      ${elle(Date.now(), -250)}, ${elle(Date.now() - 1000, -250)}, ${elle(Date.now() - 2000, 250)}, ${elle(Date.now() - 3 * 864e5, -90)}, ${elle(Date.now() - 4000, -251)}] }`, () => {
+    mvq(zarf('finans', [hrk('k', -250, 'market'), hrk('m', -90, 'market')]));
+    const p = w.eval('moneyTwins()');
+    return (p.length === 1 && p[0].bank.amount === -250) || p;
+  }));
   // S4 sızıntısı
   check('IBAN ve kart numarası S4 olur, sıradan sayılar olmaz', () => {
     const lv = t => w.itemLevel({ hub: 'talamus', folder: 'inbox', title: t });
