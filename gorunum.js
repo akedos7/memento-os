@@ -269,18 +269,18 @@ function gvHomeParts() {
   const err = fn => { try { return fn(); } catch (e) { console.error(e); return ''; } };
   if (gvLook === 'iz') return [`
     <header class="gv-top"><div><small>${date}</small><h1>Bugün</h1></div>${btn('ara', 'Ara', 'openSearch()')}${gvMark('iz', 32)}</header>`, `
-    ${err(gvFading)}${err(gvPlans)}${err(gvFlow)}${err(gvSummary)}${gvShort()}`];
+    ${err(benHomeCard)}${err(gvFading)}${err(gvPlans)}${err(gvFlow)}${err(gvSummary)}${gvShort()}`];
   if (gvLook === 'sinaps') return [`
     <header class="gv-top">${gvMark('sinaps', 34)}<div><h1>Memento</h1><small>${date}</small></div>${btn('ara', 'Ara', 'openSearch()')}${btn('menu', 'Menü', 'openDrawer()')}</header>`, `
-    ${err(gvSummary)}${err(gvFading)}${err(gvPlans)}${gvShort()}${err(gvFlow)}`];
+    ${err(gvSummary)}${err(benHomeCard)}${err(gvFading)}${err(gvPlans)}${gvShort()}${err(gvFlow)}`];
   if (gvLook === 'serit') return [`
     <header class="gv-top">${gvMark('serit', 26)}<div><h1>Memento</h1></div>${btn('kisi', 'Menü', 'openDrawer()')}</header>
     <button class="gv-find" onclick="openSearch()">${gvIcon('ara', 19)}Hafızanda ara…</button>${gvQuick()}`, `
-    ${err(gvSummary)}${err(gvFading)}${err(gvPlans)}${err(gvFlow)}`];
+    ${err(gvSummary)}${err(benHomeCard)}${err(gvFading)}${err(gvPlans)}${err(gvFlow)}`];
   return [`
     <header class="gv-top">${btn('menu', 'Menü', 'openDrawer()')}${gvMark('ufuk', 40)}${btn('ara', 'Ara', 'openSearch()')}</header>
     <div class="gv-hello"><h1>${gvHello()}</h1><small>${n ? `Bugün ${n} kayıt eklendi.` : 'Bugün henüz kayıt yok.'}</small></div>`, `
-    ${gvShort()}${err(gvSummary)}${err(gvPlans)}${err(gvFading)}${err(gvFlow)}`];
+    ${gvShort()}${err(gvSummary)}${err(gvPlans)}${err(benHomeCard)}${err(gvFading)}${err(gvFlow)}`];
 }
 /* Yazma kutusu ayrı durur: ana ekran tazelenirken yazılan metin ve klavye odağı kaybolmaz. */
 function gvHome() {
