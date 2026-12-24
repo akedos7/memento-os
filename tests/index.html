@@ -40,6 +40,8 @@ function run(w) {
   check('ses: "Bunu sil." → önceki silinir', () => vc('Bunu sil.') === '{"cmd":"deleteLast","body":""}' || vc('Bunu sil.'));
   check('ses: "hepsini sil" → temizle', () => vc('hepsini sil') === '{"cmd":"clear","body":""}' || vc('hepsini sil'));
   check('ses: "yarın İzmir\'e git kaydet" → kaydet', () => vc("yarın İzmir'e git kaydet") === '{"cmd":"save","body":"yarın İzmir\'e git"}' || vc("yarın İzmir'e git kaydet"));
+  check('ses: "Ali\'ye maili gönder" → komut değil, kelime kalır', () => vc("Ali'ye maili gönder") === '{"cmd":null,"body":"Ali\'ye maili gönder"}' || vc("Ali'ye maili gönder"));
+  check('ses: tek başına "Gönder." → kaydet', () => vc('Gönder.') === '{"cmd":"save","body":""}' || vc('Gönder.'));
   check('ses: "kaydı bitir" → dur', () => vc('kaydı bitir') === '{"cmd":"stop","body":""}' || vc('kaydı bitir'));
   check('ses: "geri al" → geri al', () => vc('geri al') === '{"cmd":"undoDelete","body":""}' || vc('geri al'));
   check('ses: komutsuz cümle olduğu gibi', () => vc('dişçiye silikon diş fırçası al') === '{"cmd":null,"body":"dişçiye silikon diş fırçası al"}' || vc('dişçiye silikon diş fırçası al'));
@@ -141,6 +143,13 @@ function run(w) {
   check('Aylık abonelik tarihi geçince sonraki aya kayar', () => {
     const d = w.nextDue({ folder: 'tech', dueDate: '2020-01-15', period: 'ay' });
     return (d >= new Date(new Date().setHours(0, 0, 0, 0)) && d.getDate() === 15) || String(d);
+  });
+  check('Ayın 31\'indeki abonelik kısa ayda son güne düşer, 1\'ine kaymaz', () => {
+    const at = (today, item) => w.eval(`(() => { const real = localISO; localISO = d => d ? real(d) : '${today}'; try { return localISO(nextDue(${JSON.stringify(item)})); } finally { localISO = real; } })()`);
+    const ay = { folder: 'tech', dueDate: '2026-01-31', period: 'ay' };
+    const got = [at('2026-02-01', ay), at('2026-03-01', ay), at('2026-04-05', ay), at('2027-01-15', ay),
+      at('2027-01-01', { folder: 'tech', dueDate: '2024-02-29', period: 'yil' }), at('2028-01-01', { folder: 'people', dueDate: '2024-02-29' })].join();
+    return got === '2026-02-28,2026-03-31,2026-04-30,2027-01-31,2027-02-28,2028-02-29' || got;
   });
   check('Evrak 10 gün kala "Yaklaşıyor"', () => {
     const iso = w.localISO(w.plusDays(new Date(), 10));
@@ -804,6 +813,28 @@ function run(w) {
     const after = w.renderCashflowTool().includes('Aylık bütçe');
     return (before && !after && w.eval('state.budget') === 5000) || [before, after];
   }));
+  check('Odak bitince Başlat sıfırlamadan yeniden başlatır', () => withState('{ items: [] }', () => {
+    w.eval('setFocus(25); toggleFocus(); focusEnd = Date.now() - 1; tickTimers();');
+    const ended = w.eval('[focusOn, focusSec, state.items.length].join()');
+    w.eval('toggleFocus()');
+    const again = w.eval('[focusOn, focusSec, focusEnd > Date.now()].join()');
+    w.eval('resetFocus()');
+    return (ended === 'false,0,1' && again === 'true,1500,true') || [ended, again];
+  }));
+  check('Öğün planı değişince ya da silinince geçmiş günün kalorisi değişmez', () => withState(
+    `{ meals: [{ id: 1, slot: 'Sabah', food: 'Yulaf', kcal: 600, protein: 30 }], dayLog: { '2020-01-01': { eaten: [1], extra: [], waterMl: 0 } } }`, () => {
+    const kcal = () => [w.dayTotals('2020-01-01').kcal, w.dayTotals(w.localISO()).kcal].join();
+    w.toggleEaten(1);
+    const a = kcal();
+    w.editMeal(0, 'kcal', '800');
+    const b = kcal();
+    w.eval("state.dayLog['2020-01-02'] = JSON.parse(JSON.stringify(state.dayLog[localISO()]))");
+    w.delMeal(0);
+    const c = kcal(), d = w.dayTotals('2020-01-02').kcal;
+    return (a === '600,600' && b === '600,800' && c === '600,0' && d === 800) || [a, b, c, d];
+  }));
+  check('Takvim: 31\'indeki abonelik her ayın son gününe kurulur', () => withState(`{ items: [{ id: 5, hub: 'envanter', folder: 'tech', title: 'x', dueDate: '2026-01-31', period: 'ay' }] }`, () =>
+    w.buildICS().text.includes('RRULE:FREQ=MONTHLY;BYMONTHDAY=28,29,30,31;BYSETPOS=-1') || w.buildICS().text));
   check('Alışverişte "Alındı" kaydı listeden düşürür', () => withState(`{ items: [{ id: 5, hub: 'envanter', folder: 'kitchen', title: 'süt', status: 'Kritik' }] }`, () => {
     w.markBought(5);
     return (w.shoppingList().length === 0 && w.eval('state.items[0].status') === 'Yeterli') || w.eval('state.items[0]');
