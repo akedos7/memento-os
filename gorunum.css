@@ -215,7 +215,7 @@ html[data-gorunum] .modal-card .week-stat, html[data-gorunum] .modal-card .gv-gr
 #gvNav button.on { color: var(--text); font-weight: 600; }
 #gvNav button.on span { background: var(--nav-on); }
 #gvNav .gv-plus { flex: none; width: 56px; height: 56px; min-height: 56px; margin: -20px 10px 0; border-radius: 20px; background: var(--accent); color: var(--on-accent); }
-html.gv-typing #gvNav { display: none; }
+html.gv-typing #gvNav, html.kilitli #gvNav, html.kilitli #gvSheet { display: none; }
 
 /* ---------- Gün / Hafta, grafik ---------- */
 .gv-seg { display: flex; gap: 4px; background: var(--surface-2); border-radius: 14px; padding: 4px; margin: 4px 0 12px; }
