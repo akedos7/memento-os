@@ -23,9 +23,9 @@ Talamus & Zihin, Odak & Fren, Akış & Takvim, Beden & Spor, Envanter & Alan, Fi
 
 ## Görünümler
 
-Menüdeki **Görünüm** bölümünden dört tasarımdan biri seçilir: **İz**, **Nöron**, **Sinaps**, **Ufuk**. Memento'nun özgün tasarımı Nöron'dur, sen değiştirmedikçe o açılır. Diğer üçünün ana ekranında bugünün akışı, özet, yaklaşanlar ve uzun süredir açmadığın bir not bulunur; gece, gündüz ya da sisteme uyan renkleri vardır. S4 kayıtların başlığı ana ekranda "Gizli kayıt" olarak görünür. Kayıtlar bütün görünümlerde aynıdır.
+Menüdeki **Görünüm** bölümünden beş tasarımdan biri seçilir: **İz**, **Orijinal**, **Sinaps**, **Şerit**, **Ufuk**. Sen seçmedikçe Şerit açılır. Orijinal, Memento'nun mor M'li ilk tasarımıdır. Diğerlerinin ana ekranında bugünün akışı, özet, yaklaşanlar ve uzun süredir açmadığın bir not bulunur; gece, gündüz ya da sisteme uyan renkleri vardır. S4 kayıtların başlığı ana ekranda "Gizli kayıt" olarak görünür. Kayıtlar bütün görünümlerde aynıdır.
 
-**Bağ Haritası**, **Günün Özetini Dinle** ve **Gizlilik ve Kaynaklar** her görünümün menüsündedir. Sesli özet yalnız cihazda yüklü Türkçe sesle okunur; S3 ve S4 başlıkları okunmaz. Ana ekran simgesinin değişmesi telefona bağlıdır: Android'de birkaç gün sürebilir, olmazsa uygulamayı ana ekrana yeniden ekle.
+**Bağ Haritası**, **Günün Özetini Dinle**, **Gizlilik ve Kaynaklar**, **Hatırlatıcılar** ve **Çöp Kutusu** her görünümün menüsündedir. Silinen kayıt 30 gün o cihazın çöp kutusunda bekler, fotoğrafı hemen silinir. **Tara** düğmesi çektiğin fotoğrafı gelen kutusuna ekler, üstündeki yazıyı okumaz. Sesli özet yalnız cihazda yüklü Türkçe sesle okunur; S3 ve S4 başlıkları okunmaz. Ana ekran simgesinin değişmesi telefona bağlıdır: Android'de birkaç gün sürebilir, olmazsa uygulamayı ana ekrana yeniden ekle.
 
 ## Yazım
 

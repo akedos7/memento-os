@@ -4,16 +4,17 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>MEMENTO</title>
-  <link rel="manifest" href="manifest.json" />
-  <link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32" />
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
-  <meta name="theme-color" content="#08090d" />
+  <link rel="manifest" href="manifest-serit.json" />
+  <link rel="icon" href="icons/serit-192.png" type="image/png" />
+  <link rel="apple-touch-icon" href="icons/serit-192.png" />
+  <meta name="theme-color" content="#08080b" />
   <link href="fonts/fonts.css" rel="stylesheet">
   <script>
-    /* Seçili görünüm ilk boyamadan önce okunur; gerisi gorunum.js'te. Seçim yoksa özgün tasarım (Nöron) açılır. */
+    /* Seçili görünüm ilk boyamadan önce okunur; gerisi gorunum.js'te. Seçim yoksa Şerit açılır, noron ilk tasarımdır. */
     try {
-      const [g, i] = (localStorage.getItem('memento_gorunum') || '').split('/');
-      if (['iz', 'sinaps', 'ufuk'].includes(g)) {
+      let [g, i] = (localStorage.getItem('memento_gorunum') || '').split('/');
+      if (!['iz', 'noron', 'sinaps', 'ufuk'].includes(g)) g = 'serit';
+      if (g !== 'noron') {
         const mode = i || (g === 'ufuk' ? 'gunduz' : 'gece');
         document.documentElement.dataset.gorunum = g;
         if (mode === 'gunduz' || (mode === 'sistem' && !matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.dataset.gun = '1';
@@ -1059,6 +1060,7 @@
       waterMl: 0
     },
     outfit: { top: '', bottom: '', outer: '', shoes: '' },
+    cop: [],
     workoutLog: [],
     weightLog: [],
     sleepLog: [],
@@ -1092,14 +1094,16 @@
       return null;
     }
   }
+  const TRASH_MS = 30 * 864e5;
   function normalizeState(d) {
     const base = JSON.parse(JSON.stringify(DEFAULT_STATE));
     const out = { ...base, ...(d || {}) };
     ['items', 'learnedEntities', 'workouts', 'meals'].forEach(k => { if (!Array.isArray(out[k])) out[k] = base[k]; });
     out.bio = { ...base.bio, ...(out.bio || {}) };
     out.outfit = { ...base.outfit, ...(out.outfit || {}) };
-    ['workoutLog', 'weightLog', 'sleepLog', 'bodyDaily', 'suggestions', 'declinedNames'].forEach(k => { if (!Array.isArray(out[k])) out[k] = []; });
+    ['cop', 'workoutLog', 'weightLog', 'sleepLog', 'bodyDaily', 'suggestions', 'declinedNames'].forEach(k => { if (!Array.isArray(out[k])) out[k] = []; });
     ['dayLog', 'zReports', 'synapses', 'assoc', 'cooc', 'mvSilinen'].forEach(k => { if (!out[k] || typeof out[k] !== 'object' || Array.isArray(out[k])) out[k] = {}; });
+    out.cop = out.cop.filter(i => i && Date.now() - i.silindi < TRASH_MS);
     out.meals.forEach((m, k) => { if (!m.id) m.id = k + 1; });
     if (!out.fontId) out.fontId = 'jakarta';
     const seen = new Set();
@@ -1407,7 +1411,7 @@
      yoksa eski pencerenin ilk kaydı yenisinin üstüne yazardı. Ortak eski hâle (baseJson) göre üç yönlü birleştirilir:
      yalnız bir tarafın değiştirdiği o tarafınki olur, iki taraf aynı değeri değiştirdiyse bu penceredeki kalır. */
   const MERGE_KEYS = {
-    items: x => x.id, workouts: x => x.id, meals: x => x.id, learnedEntities: x => x.key,
+    items: x => x.id, cop: x => x.id, workouts: x => x.id, meals: x => x.id, learnedEntities: x => x.key,
     weightLog: x => x.date, sleepLog: x => x.date, bodyDaily: x => x.date,
     extra: x => x.mv || JSON.stringify(x), eaten: x => x,
     workoutLog: x => JSON.stringify(x), suggestions: x => JSON.stringify(x), declinedNames: x => JSON.stringify(x)
@@ -3772,7 +3776,34 @@
   }
 
   function toggleDone(id) { const it = state.items.find(i => i.id === id); if (it) { it.done = !it.done; it.doneAt = it.done ? Date.now() : null; if (it.done) learnFromAccept(it); save(); renderSingleHub(it.hub); } }
-  function delItem(id) { const it = state.items.find(i => i.id === id); const h = it?.hub; if (it?.mv) mvForget(it.mv); state.items = state.items.filter(i => i.id !== id); if (it?.image || it?.hasImg) dropImage(id); save(); if (h) renderSingleHub(h); }
+  function delItem(id) {
+    const it = state.items.find(i => i.id === id);
+    if (!it) return;
+    if (it.mv) mvForget(it.mv);
+    state.items = state.items.filter(i => i.id !== id);
+    if (it.image || it.hasImg) dropImage(id);
+    /* Silinen kayıt 30 gün çöp kutusunda bekler; fotoğrafı hemen gider. */
+    const { image, hasImg, imgKey, ...rest } = it;
+    state.cop = [{ ...rest, image: '', silindi: Date.now() }, ...state.cop].slice(0, 300);
+    save();
+    renderSingleHub(it.hub);
+    showInfo('Silindi.', 'Geri al', () => restoreItem(id));
+  }
+  function restoreItem(id) {
+    const found = state.cop.find(i => i.id === id);
+    if (!found) return;
+    const { silindi, ...it } = found;
+    if (it.mv) delete state.mvSilinen[it.mv];
+    state.cop = state.cop.filter(i => i !== found);
+    /* Uygulama aynı kaydı bu arada yeniden yolladıysa ikincisi eklenmez. */
+    if (!it.mv || !state.items.some(i => i.mv === it.mv)) {
+      while (state.items.some(i => i.id === it.id)) it.id++;
+      const pos = state.items.findIndex(i => i.id < it.id);
+      state.items.splice(pos < 0 ? state.items.length : pos, 0, it);
+    }
+    save();
+    renderAll();
+  }
   function stepProg(id, d) { const it = state.items.find(i => i.id === id); if (it) { it.progress = Math.max(0, Math.min(100, (it.progress || 0) + d)); save(); renderSingleHub(it.hub); } }
   function cycleStatus(id) {
     const it = state.items.find(i => i.id === id);
@@ -6160,7 +6191,7 @@
      S4 kayıtlar, yazı tipi ve yedek tarihi cihazdan çıkmaz. */
   const SYNC_FLAG = 'memento_os_esitle';
   const SYNC_EVERY = 60e3;
-  const LOCAL_ONLY = ['savedAt', 'lastBackupAt', 'fontId'];
+  const LOCAL_ONLY = ['savedAt', 'lastBackupAt', 'fontId', 'cop'];
   const syncOn = () => { try { return (!!vault || locked) && localStorage.getItem(SYNC_FLAG) === '1'; } catch { return false; } };
   let syncing = null, syncTimer = null, syncState = { at: 0, error: '', other: null };
 

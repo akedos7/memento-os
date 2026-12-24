@@ -757,9 +757,10 @@ function run(w) {
   });
 
   // Görünümler
-  const look = (v, fn) => { const old = w.localStorage.getItem('memento_gorunum'); try { w.localStorage.setItem('memento_gorunum', v); w.gvRead(); w.gvApply(); w.renderAll(); return fn(w.document); } finally { old === null ? w.localStorage.removeItem('memento_gorunum') : w.localStorage.setItem('memento_gorunum', old); w.gvRead(); w.gvApply(); w.gvNav(); w.renderAll(); } };
-  check('Görünüm sırası: İz, Nöron, Sinaps, Ufuk', () => { const r = w.eval('GV_LOOKS.map(l => l.id).join()'); return r === 'iz,noron,sinaps,ufuk' || r; });
-  check('Seçim yoksa ya da bozuksa özgün tasarım açılır, ekranına dokunulmaz', () => ['', 'bilinmeyen/x'].every(v => look(v, d => !d.documentElement.dataset.gorunum && !d.getElementById('gvNav') && !!d.querySelector('.capture-slide .idle-dots'))));
+  const look = (v, fn) => { const old = w.localStorage.getItem('memento_gorunum'); try { w.localStorage.setItem('memento_gorunum', v); w.gvRead(); w.gvApply(); w.gvNav(); w.renderAll(); return fn(w.document); } finally { old === null ? w.localStorage.removeItem('memento_gorunum') : w.localStorage.setItem('memento_gorunum', old); w.gvRead(); w.gvApply(); w.gvNav(); w.renderAll(); } };
+  check('Görünüm sırası: İz, Orijinal, Sinaps, Şerit, Ufuk', () => { const r = w.eval('GV_LOOKS.map(l => l.id).join()'); return r === 'iz,noron,sinaps,serit,ufuk' || r; });
+  check('Seçim yoksa ya da bozuksa Şerit açılır', () => ['', 'bilinmeyen/x'].every(v => look(v, d => d.documentElement.dataset.gorunum === 'serit' && !!d.querySelector('.gv-quick'))));
+  check('Orijinal seçiliyken ekrana dokunulmaz', () => ['noron'].every(v => look(v, d => !d.documentElement.dataset.gorunum && !d.getElementById('gvNav') && !!d.querySelector('.capture-slide .idle-dots'))));
   check('Yeni görünümde yazılan metin ekran yenilenince kaybolmaz ve bir kez kaydedilir', () => withState('{ items: [] }', () => look('iz', d => {
     const el = d.getElementById('captureInput'); el.value = 'dişçi randevusu al '; w.onCaptureInput({ target: el });
     w.renderAll();
@@ -769,8 +770,22 @@ function run(w) {
   })));
   check('Yeni ana ekranda S4 başlığı görünmez, sesli özette S3 ve S4 okunmaz', () => withState(`{ items: [
       { id: Date.now(), hub: 'talamus', folder: 'inbox', title: 'wifi şifre gizliev', amount: null }, { id: Date.now() - 1, hub: 'hafiza', folder: 'people', title: 'yarın 10:00 Leylaya uğra', amount: null }, { id: Date.now() - 2, hub: 'akis', folder: 'daily', title: 'yarın 11:00 dişçi', timeSlot: '', amount: null }] }`, () => {
-    const seen = ['iz', 'sinaps', 'ufuk/gece'].map(v => look(v, d => d.getElementById('captureSlide').textContent)), said = w.gvSpeech();
+    const seen = ['iz', 'sinaps', 'serit', 'ufuk/gece'].map(v => look(v, d => d.getElementById('captureSlide').textContent)), said = w.gvSpeech();
     return (seen.every(t => !t.includes('gizliev') && t.includes('Gizli kayıt')) && !/gizliev|Leyla/.test(said) && said.includes('dişçi')) || [said, seen[0].slice(0, 200)];
+  }));
+
+  check('Silinen kayıt çöpe gider, geri alınınca yerine döner, 30 gün sonra kaybolur', () => withState("{ items: [{ id: 3, hub: 'talamus', folder: 'inbox', title: 'c', mv: 'kese/9' }, { id: 2, hub: 'talamus', folder: 'inbox', title: 'b' }] }", () => {
+    w.delItem(3);
+    const away = w.eval("state.items.length === 1 && state.cop[0].title === 'c' && !!state.mvSilinen['kese/9'] && !JSON.stringify(syncView(state)).includes('\"cop\"')");
+    w.restoreItem(3);
+    const back = w.eval("state.items.map(i => i.id).join() === '3,2' && !state.cop.length && !state.mvSilinen['kese/9']");
+    const old = w.eval("normalizeState({ items: [], cop: [{ id: 1, silindi: Date.now() - 31 * 864e5 }, { id: 2, silindi: Date.now() }] }).cop.length");
+    return (away && back && old === 1) || [away, back, old];
+  }));
+  check('Hatırlatıcılar 30 günü sıralar, S4 başlığını göstermez', () => withState(`{ items: [{ id: Date.now(), hub: 'akis', folder: 'daily', title: 'yarın 11:00 dişçi', timeSlot: '', amount: null }] }`, () => {
+    w.gvReminders();
+    const t = w.document.getElementById('gvSheet').textContent; w.gvCloseSheet();
+    return (t.includes('Yarın') && t.includes('dişçi') && t.includes('11:00')) || t;
   }));
 
   check('weekKey pazartesiyi verir', () => w.weekKey(new Date(2026, 11, 27)) === '2026-12-21' || w.weekKey(new Date(2026, 11, 27)));
