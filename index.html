@@ -5748,7 +5748,8 @@
     renderAll();
     showDraft();
     unlockScreen();
-    if (byCode) { openSafe(); safePasswordForm('Kurtarma koduyla açtın. Şimdi yeni bir parola belirle.', byCode); }
+    /* openSafe beklenmezse penceresini geç çizip yeni parola formunu siler. */
+    if (byCode) { await openSafe(); safePasswordForm('Kurtarma koduyla açtın. Şimdi yeni bir parola belirle.', byCode); }
     return true;
   }
   /* Şifreleme açılırken yarıda kalmış ya da eski sürüm açık kalmış bir pencerenin yazdığı şifresiz kopya. */
