@@ -1,24 +1,26 @@
 /* ==================== GÖRÜNÜMLER ====================
-   Nöron, Memento'nun özgün tasarımıdır: seçiliyken bu dosya hiçbir ekranı değiştirmez, yalnız menüye satır ekler.
-   Diğer üçü (İz, Sinaps, Ufuk) <html data-gorunum="..."> ile gorunum.css'i açar ve ana ekranı kendi düzeninde çizer.
-   Kayıtlar, sınıflandırma ve alanlar hepsinde aynıdır. Seçim yalnız bu cihazda, memento_gorunum anahtarında durur;
+   Orijinal (kimliği noron), Memento'nun ilk tasarımıdır: seçiliyken bu dosya hiçbir ekranı değiştirmez, yalnız menüye satır ekler.
+   Diğerleri (İz, Sinaps, Şerit, Ufuk) <html data-gorunum="..."> ile gorunum.css'i açar ve ana ekranı kendi düzeninde çizer.
+   Kayıtlar, sınıflandırma ve alanlar hepsinde aynıdır. Seçim yalnız bu cihazda, memento_gorunum anahtarında durur; seçim yoksa Şerit açılır;
    ilk boyamadan önce index.html'in başındaki kısa betik okur. */
 const GV_KEY = 'memento_gorunum';
 const GV_LOOKS = [
   { id: 'iz', name: 'İz', desc: 'Leylak ve kâğıt, el yazısı bir m', mode: 'gece', bg: { gece: '#121019', gunduz: '#f7f4ef' }, dots: ['#c9a0ff', '#f5bd78', '#afbad8'] },
-  { id: 'noron', name: 'Nöron', desc: "Memento'nun özgün tasarımı", mode: 'gece', bg: { gece: '#08090d', gunduz: '#08090d' }, dots: ['#8f86ff', '#6a5cf2', '#9b5cf0'] },
+  { id: 'noron', name: 'Orijinal', desc: 'İlk tasarım, mor M', mode: 'gece', bg: { gece: '#08090d', gunduz: '#08090d' }, dots: ['#8f86ff', '#6a5cf2', '#9b5cf0'] },
   { id: 'sinaps', name: 'Sinaps', desc: 'Derin gece, turkuaz ve indigo', mode: 'gece', bg: { gece: '#080f19', gunduz: '#f4f6fb' }, dots: ['#06b6d4', '#818cf8', '#f59e0b'] },
+  { id: 'serit', name: 'Şerit', desc: 'Gül pembesi, kıvrılan bir M', mode: 'gece', bg: { gece: '#08080b', gunduz: '#fbf7f8' }, dots: ['#e898a8', '#9e8ce0', '#7fc29b'] },
   { id: 'ufuk', name: 'Ufuk', desc: 'Açık ve sıcak, gün batımı', mode: 'gunduz', bg: { gece: '#101020', gunduz: '#f7f7fa' }, dots: ['#6a5af9', '#a78bfa', '#ff9f5a'] }
 ];
 const GV_MODES = [['sistem', 'Sistem'], ['gece', 'Gece'], ['gunduz', 'Gündüz']];
-let gvLook = 'noron', gvMode = '';
+const GV_DEFAULT = 'serit';
+let gvLook = GV_DEFAULT, gvMode = '';
 let gvFilter = '';
 
 function gvRead() {
   let v = '';
   try { v = localStorage.getItem(GV_KEY) || ''; } catch {}
   const [id, mode] = v.split('/');
-  gvLook = GV_LOOKS.some(l => l.id === id) ? id : 'noron';
+  gvLook = GV_LOOKS.some(l => l.id === id) ? id : GV_DEFAULT;
   gvMode = GV_MODES.some(m => m[0] === mode) ? mode : '';
 }
 const gvInfo = (id = gvLook) => GV_LOOKS.find(l => l.id === id);
@@ -53,6 +55,12 @@ function gvMark(id, size = 30) {
   if (id === 'iz') return box('14 24 72 56', '<path d="M24 68V46a13 13 0 0 1 26 0v22M50 46a13 13 0 0 1 26 0" stroke="currentColor" stroke-width="9"/><circle cx="76" cy="57.2" r="3.4" fill="currentColor"/><circle cx="76" cy="68" r="5.6" fill="var(--iz-nokta, #c9a0ff)"/>');
   if (id === 'sinaps') return box('56 96 400 328', `<defs><linearGradient id="gvL" x1="80" y1="390" x2="290" y2="120" gradientUnits="userSpaceOnUse"><stop stop-color="#06b6d4"/><stop offset=".52" stop-color="#22d3ee"/><stop offset="1" stop-color="#4f46e5"/></linearGradient><linearGradient id="gvR" x1="220" y1="120" x2="432" y2="390" gradientUnits="userSpaceOnUse"><stop stop-color="#6366f1"/><stop offset=".5" stop-color="#4f46e5"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs>
     <path d="M350 126c42 0 64 79 76 160 10 66-16 110-68 108-48-2-78-54-112-128-22-48 44-140 104-140Z" stroke="url(#gvR)" stroke-width="36"/><path d="M162 126c-42 0-64 79-76 160-10 66 16 110 68 108 48-2 78-54 112-128 22-48-44-140-104-140Z" stroke="url(#gvL)" stroke-width="36"/>`);
+  if (id === 'serit') {
+    const parts = ['M88 278 66 356C56 392 98 408 118 374L170 250', 'M104 236 130 170C142 138 178 138 192 170L238 286C249 312 267 312 278 286L297 236', 'M316 188 338 142C354 112 388 116 400 148L412 234', 'M424 278 446 356C456 392 414 408 394 374L342 250'];
+    const grads = [[62, 395, 175, 245, '#d87389', '#f6b8c5', '#c95e78'], [95, 145, 305, 320, '#f9ccd5', '#e0859a', '#e8a0b0'], [305, 190, 420, 240, '#f6bac6', '#e6889b', '#c25771'], [335, 248, 448, 395, '#c75c76', '#f4b2c0', '#d56d84']];
+    return box('30 88 452 330', `<defs>${grads.map(([a, b, c, d, x, y, z], k) => `<linearGradient id="gvS${k}" x1="${a}" y1="${b}" x2="${c}" y2="${d}" gradientUnits="userSpaceOnUse"><stop stop-color="${x}"/><stop offset=".48" stop-color="${y}"/><stop offset="1" stop-color="${z}"/></linearGradient>`).join('')}<radialGradient id="gvSk"><stop stop-color="#fff"/><stop offset=".28" stop-color="#ffd0da" stop-opacity=".92"/><stop offset=".62" stop-color="#e898a8" stop-opacity=".32"/><stop offset="1" stop-color="#e898a8" stop-opacity="0"/></radialGradient></defs>
+      ${parts.map((d, k) => `<path d="${d}" stroke="url(#gvS${k})" stroke-width="40"/><path d="${d}" stroke="#fff" stroke-opacity=".4" stroke-width="5"/>`).join('')}${[[96, 257], [306, 212], [418, 256]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="30" fill="url(#gvSk)"/>`).join('')}`);
+  }
   if (id === 'ufuk') return box('8 16 84 68', '<defs><linearGradient id="gvA" x1="16" y1="80" x2="52" y2="30" gradientUnits="userSpaceOnUse"><stop stop-color="#5b3fc4"/><stop offset="1" stop-color="#a27cf5"/></linearGradient><linearGradient id="gvB" x1="50" y1="50" x2="84" y2="78" gradientUnits="userSpaceOnUse"><stop stop-color="#ffb27a"/><stop offset="1" stop-color="#ee7a45"/></linearGradient></defs><path d="M50 54 69 34q11-9 11 5v33" stroke="url(#gvB)" stroke-width="20"/><path d="M20 72V39q0-14 11-5l19 20" stroke="url(#gvA)" stroke-width="20"/>');
   return `<img class="gv-mark" src="icons/logo-mark.png" alt="" width="${Math.round(size * 1.4)}" height="${size}" style="border-radius:7px;" />`;
 }
@@ -80,7 +88,10 @@ const GV_ICONS = {
   spor: '<path d="M8.5 12h7M6.5 7.5v9M4 9.5v5M17.5 7.5v9M20 9.5v5"/>',
   odak: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
   ses: '<path d="M5 10v4h3.5L13 18V6L8.5 10ZM16.5 9a4.5 4.5 0 0 1 0 6"/>',
-  ok: '<path d="m9.5 6 6 6-6 6"/>'
+  ok: '<path d="m9.5 6 6 6-6 6"/>',
+  zil: '<path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 1.5H5ZM10 20.5h4"/>',
+  kalem: '<path d="M12 5H6.5A1.5 1.5 0 0 0 5 6.5v11A1.5 1.5 0 0 0 6.5 19h11a1.5 1.5 0 0 0 1.5-1.5V12M10 14l.6-3L18 3.6 20.4 6 13 13.4Z"/>',
+  tara: '<path d="M4 8.5V6a2 2 0 0 1 2-2h2.5M15.5 4H18a2 2 0 0 1 2 2v2.5M20 15.5V18a2 2 0 0 1-2 2h-2.5M8.5 20H6a2 2 0 0 1-2-2v-2.5M8 10h8M8 14h5"/>'
 };
 const gvIcon = (n, size = 22) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GV_ICONS[n]}</svg>`;
 
@@ -110,7 +121,7 @@ const gvDay = iso => state.items.filter(i => localISO(new Date(i.id)) === iso);
 
 /* ---------- Ana ekran parçaları ---------- */
 function gvCapture() {
-  const hint = { iz: 'Aklına ne geldi?', sinaps: 'Aklındakini söyle veya yaz…', ufuk: 'Aklına geleni yaz veya söyle…' }[gvLook];
+  const hint = { iz: 'Aklına ne geldi?', sinaps: 'Aklındakini söyle veya yaz…', serit: 'Hafızana bırak…', ufuk: 'Aklına geleni yaz veya söyle…' }[gvLook];
   return `
     <div class="gv-capture" id="gvCapture">
       <div class="gv-write">
@@ -179,15 +190,30 @@ function gvSummary() {
   return `
     <section class="gv-sum">
       <button class="gv-sum-h" onclick="openZ()"><span>Bugünün özeti</span>${gvIcon('ok', 18)}</button>
+      ${gvLook === 'serit' ? gvPulse() : ''}
       <div class="gv-cells">${cells.map(([ic, name, v, sub]) => `<div class="gv-cell c-${ic}"><span class="gv-cell-h">${gvIcon(ic, 16)}${name}</span><b class="${v ? '' : 'none'}">${v || 'kayıt yok'}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>`).join('')}</div>
       ${gvLook === 'ufuk' ? gvLand() : ''}
     </section>`;
 }
+/* Bugünün kayıt sayısı, kurulu bağlar ve saat saat hareket. */
+function gvPulse() {
+  const list = gvDay(localISO()), by = Array(24).fill(0);
+  list.forEach(i => by[new Date(i.id).getHours()]++);
+  const max = Math.max(1, ...by), pts = by.map((n, h) => `${(h / 23 * 120).toFixed(1)} ${(30 - n / max * 24).toFixed(1)}`);
+  return `<div class="gv-pulse"><span><b>${list.length}</b> düşünce · <b>${coocList(9999).length}</b> bağ</span><svg viewBox="0 0 120 34" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts.join(' ')}" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg></div>`;
+}
+/* Önümüzdeki günlerin planları; her kayıt ilk geldiği günde bir kez görünür. */
+function gvUpcoming(days) {
+  const seen = new Set(), out = [];
+  for (let k = 0; k < days; k++) {
+    const day = plusDays(new Date(), k);
+    const label = k === 0 ? 'Bugün' : k === 1 ? 'Yarın' : day.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
+    zData(localISO(plusDays(day, -1))).tomorrow.forEach(x => { if (!seen.has(x.i.id)) { seen.add(x.i.id); out.push({ ...x, label }); } });
+  }
+  return out;
+}
 function gvPlans() {
-  const seen = new Set();
-  const of = (label, iso) => zData(localISO(plusDays(isoToDate(iso), -1))).tomorrow.filter(x => !seen.has(x.i.id) && seen.add(x.i.id)).map(x => ({ ...x, label }));
-  const now = localISO();
-  const list = [...of('Bugün', now), ...of('Yarın', localISO(plusDays(new Date(), 1)))].slice(0, 6);
+  const list = gvUpcoming(2).slice(0, 6);
   if (!list.length) return '';
   return `
     <section class="gv-plans"><h3 class="gv-h">Yaklaşanlar</h3>
@@ -199,7 +225,33 @@ function gvPlans() {
 const GV_SHORT = [['not', 'Not', 'inbox'], ['harcama', 'Harcama', 'cashflow'], ['fikir', 'Fikir', 'ideas'], ['randevu', 'Randevu', 'daily']];
 function gvShort() {
   const has = f => HUBS.some(h => h.folders.some(x => x.id === f));
-  return `<div class="gv-short">${GV_SHORT.filter(x => has(x[2])).map(([ic, name, f]) => `<button onclick="gvAdd('${f}')"><span class="t-${ic}">${gvIcon(ic)}</span>${name}</button>`).join('')}<button onclick="openDrawer()"><span>${gvIcon('diger')}</span>Alanlar</button></div>`;
+  return `<div class="gv-short">${GV_SHORT.filter(x => has(x[2])).map(([ic, name, f]) => `<button onclick="gvAdd('${f}')"><span class="t-${ic}">${gvIcon(ic)}</span>${name}</button>`).join('')}<button onclick="gvScan()"><span>${gvIcon('tara')}</span>Tara</button><button onclick="openDrawer()"><span>${gvIcon('diger')}</span>Alanlar</button></div>`;
+}
+function gvQuick() {
+  const tile = (ic, name, fn) => `<button onclick="${fn}"><span>${gvIcon(ic, 24)}</span>${name}</button>`;
+  return `<h3 class="gv-h">Hızlı yakalama</h3><div class="gv-quick">${SpeechRec ? tile('mik', 'Sesli not', 'gvVoice(event)') : ''}${tile('kalem', 'Yaz', 'gvWrite()')}${tile('harcama', 'Harcama', "gvAdd('cashflow')")}${tile('tara', 'Tarama', 'gvScan()')}</div>`;
+}
+function gvVoice(e) {
+  goToScreen(0);
+  if (!voiceWanted) toggleVoice(e);
+}
+/* Belge ya da fiş fotoğrafı: kamera açılır, kayıt gelen kutusuna düşer. Yazıyı okumaz. */
+function gvScan() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = 'image/*';
+  input.setAttribute('capture', 'environment');
+  input.onchange = async () => {
+    const image = input.files[0] && await compressImg(input.files[0]);
+    if (!image) return;
+    const id = newId();
+    await storeImage(id, image);
+    state.items.unshift({ id, hub: 'talamus', folder: 'inbox', title: `Tarama ${nowStr()}`, note: '', tag: '', status: '', timeSlot: '', amount: null, progress: null, image, done: false, cooldownUntil: null, createdAt: nowStr() });
+    if (!save()) return;
+    renderAll();
+    showInfo('Fotoğraf gelen kutusuna eklendi.', 'Aç', () => jumpToItem(id));
+  };
+  input.click();
 }
 function gvAdd(folder) {
   const idx = HUBS.findIndex(h => h.folders.some(f => f.id === folder));
@@ -226,6 +278,10 @@ function gvHomeParts() {
   if (gvLook === 'sinaps') return [`
     <header class="gv-top">${gvMark('sinaps', 34)}<div><h1>Memento</h1><small>${date}</small></div>${btn('ara', 'Ara', 'openSearch()')}${btn('menu', 'Menü', 'openDrawer()')}</header>`, `
     ${err(gvSummary)}${err(gvFading)}${err(gvPlans)}${gvShort()}${err(gvFlow)}`];
+  if (gvLook === 'serit') return [`
+    <header class="gv-top">${gvMark('serit', 26)}<div><h1>Memento</h1></div>${btn('kisi', 'Menü', 'openDrawer()')}</header>
+    <button class="gv-find" onclick="openSearch()">${gvIcon('ara', 19)}Hafızanda ara…</button>${gvQuick()}`, `
+    ${err(gvSummary)}${err(gvFading)}${err(gvPlans)}${err(gvFlow)}`];
   return [`
     <header class="gv-top">${btn('menu', 'Menü', 'openDrawer()')}${gvMark('ufuk', 40)}${btn('ara', 'Ara', 'openSearch()')}</header>
     <div class="gv-hello"><h1>${gvHello()}</h1><small>${n ? `Bugün ${n} kayıt eklendi.` : 'Bugün henüz kayıt yok.'}</small></div>`, `
@@ -253,6 +309,7 @@ function gvNav() {
   nav.innerHTML = {
     iz: [tab('akis', 'Akış', 'goToScreen(0)', home), tab('bag', 'Bağlar', 'gvLinks()'), plus, tab('ozet', 'Özet', 'openZ()'), tab('menu', 'Menü', 'openDrawer()', !home)],
     sinaps: [tab('ev', 'Giriş', 'goToScreen(0)', home), tab('bag', 'Bağlar', 'gvLinks()'), tab('ozet', 'Özet', 'openZ()'), tab('kalkan', 'Gizlilik', 'gvPrivacy()')],
+    serit: [tab('ev', 'Akış', 'goToScreen(0)', home), tab('bag', 'Sinaps', 'gvLinks()'), plus, tab('zil', 'Hatırlatma', 'gvReminders()'), tab('kisi', 'Alanlar', 'openDrawer()', !home)],
     ufuk: [tab('ev', 'Ana Sayfa', 'goToScreen(0)', home), tab('katman', 'Bağlar', 'gvLinks()'), plus, tab('ozet', 'Özetler', 'openZ()'), tab('kisi', 'Profil', 'openDrawer()', !home)]
   }[gvLook].join('');
 }
@@ -305,9 +362,10 @@ function gvGraph(links, pick) {
     at.forEach(p => { p.x = Math.max(40, Math.min(W - 38, p.x)); p.y = Math.max(14, Math.min(H - 32, p.y)); });
   }
   const n1 = v => v.toFixed(1);
+  const tone = n => { const c = {}; (getRelatedIndex().byStem.get(n) || []).forEach(i => { const t = gvType(i); c[t] = (c[t] || 0) + 1; }); return Object.keys(c).sort((a, b) => c[b] - c[a])[0] || 'not'; };
   return `<svg class="gv-graph" viewBox="0 0 ${W} ${H}">
     ${links.map(l => { const p = at.get(l.a), q = at.get(l.b), s = gvStrength(l.w); return `<line x1="${n1(p.x)}" y1="${n1(p.y)}" x2="${n1(q.x)}" y2="${n1(q.y)}" stroke="${s[0] >= 0.2 ? 'var(--accent)' : 'var(--muted)'}" stroke-width="${s[2]}" stroke-dasharray="${s[3]}" stroke-linecap="round" opacity="${pick && l.a !== pick && l.b !== pick ? 0.25 : 0.85}"/>`; }).join('')}
-    ${names.map((n, k) => { const p = at.get(n), deg = links.filter(l => l.a === n || l.b === n).length; return `<g role="button" tabindex="0" style="cursor:pointer;" onclick="gvLinks(${k})"><circle cx="${n1(p.x)}" cy="${n1(p.y)}" r="16" fill="transparent"/><circle cx="${n1(p.x)}" cy="${n1(p.y)}" r="${Math.min(11, 5 + deg)}" fill="${n === pick ? 'var(--accent)' : 'var(--surface-2)'}" stroke="var(--accent)" stroke-width="1.6"/><text x="${n1(p.x)}" y="${n1(p.y + 22)}" text-anchor="middle" font-size="11" fill="var(--text)" stroke="var(--gv-graph)" stroke-width="3" paint-order="stroke">${esc(gvWord(n).slice(0, 14))}</text></g>`; }).join('')}
+    ${names.map((n, k) => { const p = at.get(n), deg = links.filter(l => l.a === n || l.b === n).length; return `<g role="button" tabindex="0" style="cursor:pointer;" onclick="gvLinks(${k})"><circle cx="${n1(p.x)}" cy="${n1(p.y)}" r="16" fill="transparent"/><circle cx="${n1(p.x)}" cy="${n1(p.y)}" r="${Math.min(11, 5 + deg)}" class="t-${tone(n)}" fill="${n === pick ? 'var(--accent)' : gvLook === 'serit' ? 'var(--t)' : 'var(--surface-2)'}" stroke="${gvLook === 'serit' ? 'var(--gv-graph)' : 'var(--accent)'}" stroke-width="1.6"/><text x="${n1(p.x)}" y="${n1(p.y + 22)}" text-anchor="middle" font-size="11" fill="var(--text)" stroke="var(--gv-graph)" stroke-width="3" paint-order="stroke">${esc(gvWord(n).slice(0, 14))}</text></g>`; }).join('')}
   </svg>`;
 }
 function gvLinks(k = null) {
@@ -317,6 +375,7 @@ function gvLinks(k = null) {
   const near = links.filter(l => !pick || l.a === pick || l.b === pick).slice(0, 8);
   const items = pick ? (getRelatedIndex().byStem.get(pick) || []).filter(i => !gvHidden(i)).slice(0, 8) : [];
   gvSheet('Bağ haritası', `
+    <div class="gv-count"><b>${state.items.length.toLocaleString('tr-TR')}</b> düşünce · <b>${coocList(9999).length.toLocaleString('tr-TR')}</b> bağ</div>
     ${gvGraph(links, pick)}
     <div class="week-sec"><h4>${pick ? esc(gvWord(pick)) : 'Bağlar'}</h4>
       ${near.map(l => { const s = gvStrength(l.w); return `<div class="week-row"><svg width="34" height="12" aria-hidden="true"><path d="M2 6h30" stroke="${s[0] >= 0.2 ? 'var(--accent)' : 'var(--muted)'}" stroke-width="${s[2]}" stroke-dasharray="${s[3]}" stroke-linecap="round"/></svg><span class="t" style="flex:1;">${esc(gvWord(l.a))} ↔ ${esc(gvWord(l.b))}</span><span style="color:var(--muted);">${s[1]}</span></div>`; }).join('')}
@@ -335,11 +394,38 @@ function gvPrivacy() {
   const add = (x, ts) => { const a = gvApp(x); if (!a) return; const e = apps.get(a.id) || { ...a, n: 0, last: 0 }; e.n++; e.last = Math.max(e.last, ts); apps.set(a.id, e); };
   state.items.forEach(i => add(i, i.id));
   ['sleepLog', 'weightLog', 'workoutLog', 'bodyDaily'].forEach(k => state[k].forEach(x => { if (x.date) add(x, isoToDate(x.date).getTime()); }));
+  const boxes = Object.entries(state.kutu?.uyg || {}).map(([app, u]) => ({ app, u, id: GV_ALIAS[app] || app }));
+  boxes.forEach(b => { if (!apps.has(b.id)) apps.set(b.id, { ...gvApp({ mv: b.app + '/' }), name: b.u.ad, n: 0, last: b.u.at || 0 }); });
   const list = [...apps.values()].sort((a, b) => b.last - a.last);
+  const allow = a => { const b = boxes.find(x => x.id === a.id); return b ? `<input type="checkbox" data-app="${esc(b.app)}" ${b.u.izin ? 'checked' : ''} onchange="setBoxApp(this.dataset.app, this.checked)" aria-label="${esc(a.name)} kayıt gönderebilsin" />` : ''; };
   gvSheet('Gizlilik ve kaynaklar', `
     <div class="week-sec"><h4>Seviyeler</h4>${LEVEL_KEYS.map(k => `<div class="gv-level l-${k}"><b>${k}</b><span class="t"><strong>${LEVELS[k]}</strong><small>${GV_RULES[k]}</small></span><span>${by[k].length}</span></div>`).join('')}
       <div style="font-size:11.5px; color:var(--muted); margin-top:6px;">Bir kaydın seviyesini, kaydın altındaki S etiketine dokunarak değiştirirsin.</div></div>
-    <div class="week-sec"><h4>Kayıt gönderen uygulamalar</h4>${list.length ? list.map(a => `<div class="week-row"><span class="gv-src"><i style="background:${a.color}"></i>${esc(a.name)}</span><span style="color:var(--muted);">${a.n} kayıt · son ${new Date(a.last).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })}</span></div>`).join('') : '<div class="week-row" style="color:var(--muted);">Henüz başka uygulamadan kayıt gelmedi.</div>'}</div>`);
+    <div class="week-sec"><h4>Kayıt gönderen uygulamalar</h4>${list.length ? list.map(a => `<div class="week-row"><span class="gv-src"><i style="background:${a.color}"></i>${esc(a.name)}</span><span style="color:var(--muted); display:flex; align-items:center; gap:10px;">${a.n} kayıt${a.last ? ` · son ${new Date(a.last).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })}` : ''}${allow(a)}</span></div>`).join('') : '<div class="week-row" style="color:var(--muted);">Henüz başka uygulamadan kayıt gelmedi.</div>'}</div>`);
+}
+
+/* ---------- Hatırlatıcılar ve çöp kutusu ---------- */
+function gvReminders() {
+  const list = gvUpcoming(30);
+  let last = '';
+  gvSheet('Hatırlatıcılar', list.length ? list.map(x => {
+    const head = x.label !== last ? `<h4 class="gv-h">${x.label}</h4>` : '';
+    last = x.label;
+    return `${head}<div class="week-row" style="cursor:pointer;" onclick="gvOpenItem(${x.i.id})"><span class="t">${esc(gvTitle(x.i))}</span><span style="color:var(--muted);">${x.w.time || 'gün içinde'}</span></div>`;
+  }).join('') : '<div class="empty-msg">Önümüzdeki 30 günde tarihli bir kayıt yok. "Yarın 14:30 dişçi" gibi yazdıkların burada sıralanır.</div>');
+}
+function gvTrash() {
+  const list = [...state.cop].sort((a, b) => b.silindi - a.silindi);
+  gvSheet('Çöp kutusu', `
+    ${list.map(i => `<div class="week-row"><span class="t">${esc(gvTitle(i))}<small style="display:block; color:var(--muted);">${esc(folderLabel(i.hub, i.folder))} · ${Math.max(1, 30 - Math.floor((Date.now() - i.silindi) / 864e5))} gün sonra tamamen silinir</small></span><button class="btn btn-xs" onclick="restoreItem(${i.id}); gvTrash();">Geri al</button></div>`).join('') || '<div class="empty-msg">Çöp kutusu boş.</div>'}
+    ${list.length ? '<button class="btn" style="margin-top:12px;" onclick="emptyTrash()">Şimdi tamamen boşalt</button>' : ''}
+    <div style="font-size:11.5px; color:var(--muted); margin-top:10px;">Sildiklerin 30 gün bu cihazda bekler, diğer cihazlara gitmez. Fotoğraflar silindiği an gider, geri gelmez.</div>`);
+}
+function emptyTrash() {
+  if (!confirm('Çöp kutusundaki kayıtlar geri alınamayacak biçimde silinsin mi?')) return;
+  state.cop = [];
+  save();
+  gvTrash();
 }
 
 /* ---------- Sesli özet ---------- */
@@ -401,7 +487,9 @@ function gvPicker() {
     search?.insertAdjacentHTML('afterend', `
       <button class="drawer-item" onclick="closeDrawer(); gvListen();">Günün Özetini Dinle</button>
       <button class="drawer-item" onclick="closeDrawer(); gvLinks();">Bağ Haritası</button>
-      <button class="drawer-item" onclick="closeDrawer(); gvPrivacy();">Gizlilik ve Kaynaklar</button>`);
+      <button class="drawer-item" onclick="closeDrawer(); gvPrivacy();">Gizlilik ve Kaynaklar</button>
+      <button class="drawer-item" onclick="closeDrawer(); gvReminders();">Hatırlatıcılar</button>
+      <button class="drawer-item" onclick="closeDrawer(); gvTrash();">Çöp Kutusu</button>`);
   }
   box.innerHTML = `
     <div class="drawer-section-lbl">Görünüm</div>
@@ -413,7 +501,7 @@ function gvPicker() {
 }
 
 /* ---------- Uygulamaya bağlanma ----------
-   index.html'deki işlevler sarılır; Nöron seçiliyken her biri eskisi gibi çalışır. */
+   index.html'deki işlevler sarılır; Orijinal seçiliyken her biri eskisi gibi çalışır. */
 {
   const wrap = (name, make) => { window[name] = make(window[name]); };
   wrap('renderCaptureSlideHTML', old => () => {

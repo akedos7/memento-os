@@ -1,0 +1,64 @@
+{
+  "name": "MEMENTO",
+  "short_name": "MEMENTO",
+  "description": "Hızlı yakalama, kalıcı hafıza.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#08080b",
+  "theme_color": "#08080b",
+  "icons": [
+    {
+      "src": "icons/serit-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/serit-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/serit-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "share_target": {
+    "action": "./index.html",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  },
+  "shortcuts": [
+    {
+      "name": "Gün sonu",
+      "short_name": "Z raporu",
+      "url": "./index.html?z=1",
+      "icons": [
+        {
+          "src": "icons/serit-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Ara",
+      "url": "./index.html?ara=1",
+      "icons": [
+        {
+          "src": "icons/serit-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ]
+}

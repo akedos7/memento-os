@@ -1,4 +1,4 @@
-const CACHE_NAME = 'memento-os-v28';
+const CACHE_NAME = 'memento-os-v29';
 const ASSETS = [
   './',
   './index.html',
@@ -26,11 +26,15 @@ const ASSETS = [
   './gorunum.css',
   './gorunum.js',
   './manifest-iz.json',
+  './manifest-serit.json',
   './manifest-sinaps.json',
   './manifest-ufuk.json',
   './icons/iz-192.png',
   './icons/iz-512.png',
   './icons/iz-maskable-512.png',
+  './icons/serit-192.png',
+  './icons/serit-512.png',
+  './icons/serit-maskable-512.png',
   './icons/sinaps-192.png',
   './icons/sinaps-512.png',
   './icons/sinaps-maskable-512.png',

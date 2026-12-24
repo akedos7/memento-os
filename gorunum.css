@@ -1,4 +1,4 @@
-/* Görünümler. Nöron (özgün tasarım) index.html'deki stildir; oradaki hiçbir kural burada değiştirilmez.
+/* Görünümler. Orijinal (kimliği noron) index.html'deki stildir; oradaki hiçbir kural burada değiştirilmez.
    İlk bölüm menüdeki seçici ve ortak pencereler içindir, gerisi yalnız <html data-gorunum="..."> varken geçerlidir. */
 
 @font-face { font-family: 'Newsreader'; font-weight: 400; font-display: swap; src: url(fonts/newsreader-400.woff2) format('woff2'); }
@@ -22,6 +22,7 @@
 .gv-looks-d { display: flex; gap: 4px; margin-top: 4px; }
 .gv-looks-d i { width: 14px; height: 4px; border-radius: 2px; }
 .gv-graph { --gv-graph: var(--surface-2); width: 100%; display: block; background: var(--surface-2); border-radius: 12px; }
+.gv-count { font-size: 13px; color: var(--muted); text-align: center; padding: 2px 0 8px; } .gv-count b { color: var(--text); font-weight: 600; }
 .gv-level { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 12.5px; }
 .gv-level .t { flex: 1; min-width: 0; }
 .gv-level b { width: 30px; height: 30px; border-radius: 9px; border: 1px solid var(--accent-line); color: var(--accent); display: grid; place-items: center; font-size: 11.5px; flex-shrink: 0; }
@@ -55,6 +56,19 @@ html[data-gorunum="sinaps"][data-gun] {
   --accent: #0b6b84; --accent-strong: #0e7490; --accent-2: #4338ca; --accent-soft: #d9f1f7; --accent-line: #9fd3e0; --accent-glow: rgba(14, 116, 144, 0.18);
   --on-accent: #ffffff; --on-soft: #083344; --amber: #a34c05; --ok: #047857; --warn: #a34c05; --crit: #be123c; --nav-on: #d9e7f7; --bar: rgba(244, 246, 251, 0.94);
   --t-not: #475569; --t-harcama: #0b6b84; --t-fikir: #a34c05; --t-karar: #be123c; --t-randevu: #4338ca;
+}
+html[data-gorunum="serit"] {
+  --bg: #08080b; --surface: #171419; --surface-2: #221c24; --border: #2c242b; --text: #f5f0f2; --muted: #a89ba2;
+  --accent: #e898a8; --accent-strong: #c96880; --accent-2: #9e8ce0; --accent-soft: #2b1a21; --accent-line: #7a4453; --accent-glow: rgba(232, 152, 168, 0.25);
+  --on-accent: #23090f; --on-soft: #fbdbe2; --amber: #e8b25d; --ok: #7fc29b; --warn: #e8b25d; --crit: #f27b8e; --nav-on: transparent; --bar: rgba(8, 8, 11, 0.92);
+  --t-not: #c79aab; --t-harcama: #7fc29b; --t-fikir: #e898a8; --t-karar: #e8b25d; --t-randevu: #a899e6;
+  --gf: 'Inter', system-ui, sans-serif; --gd: 'Plus Jakarta Sans', system-ui, sans-serif; --gdw: 700; --card-r: 16px; --btn-r: 14px;
+}
+html[data-gorunum="serit"][data-gun] {
+  --bg: #fbf7f8; --surface: #ffffff; --surface-2: #f2e9ec; --border: #dfd0d5; --text: #1c1518; --muted: #66565e;
+  --accent: #a33d58; --accent-strong: #872e46; --accent-2: #5b4bb7; --accent-soft: #f9e4e9; --accent-line: #dba3b1; --accent-glow: rgba(163, 61, 88, 0.18);
+  --on-accent: #ffffff; --on-soft: #5b1a2c; --amber: #8f5510; --ok: #2c7a52; --warn: #8f5510; --crit: #b82e49; --bar: rgba(251, 247, 248, 0.94);
+  --t-not: #7c485b; --t-harcama: #2c7a52; --t-fikir: #a33d58; --t-karar: #8f5510; --t-randevu: #5b4bb7;
 }
 html[data-gorunum="ufuk"] {
   --bg: #101020; --surface: #1a1930; --surface-2: #262444; --border: #302d52; --text: #f4f1ff; --muted: #a9a4c6;
@@ -204,7 +218,7 @@ html[data-gorunum] .modal-card .week-stat, html[data-gorunum] .modal-card .gv-gr
 .gv-page .gv-check { width: 44px; height: 44px; margin-right: -10px; display: grid; place-items: center; }
 .gv-check::before { content: ''; width: 20px; height: 20px; border: 2px solid var(--muted); border-radius: 6px; }
 
-.gv-short { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 6px 0; }
+.gv-short { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 6px 0; }
 .gv-page .gv-short button { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; min-width: 0; }
 .gv-short span { width: 100%; max-width: 60px; aspect-ratio: 1.1; border-radius: 17px; background: var(--surface); color: var(--t, var(--muted)); display: grid; place-items: center; }
 
@@ -262,6 +276,31 @@ html[data-gorunum="sinaps"] .gv-page .gv-back-a .btn-accent { background: var(--
 html[data-gorunum="sinaps"][data-gun] .gv-page .gv-back-a .btn-accent { color: #ffffff; }
 html[data-gorunum="sinaps"] .gv-plan { border: 1px solid var(--border); } html[data-gorunum="sinaps"] .gv-check::before { border-radius: 50%; }
 html[data-gorunum="sinaps"] .gv-short span { border: 1px solid var(--border); border-radius: 14px; }
+
+/* ---------- Şerit: arama, dört yakalama karosu, çerçeveli gün özeti ---------- */
+html[data-gorunum="serit"] .gv-top h1 { font-size: 22px; }
+.gv-page .gv-find { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; margin-top: 14px; padding: 0 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2); color: var(--muted); font-size: 15px; }
+#gvHead .gv-h { margin: 18px 0 10px; }
+.gv-quick { display: flex; gap: 12px; }
+.gv-page .gv-quick button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 12.5px; }
+.gv-quick span { width: 100%; height: 60px; border-radius: 16px; display: grid; place-items: center; background: linear-gradient(145deg, #f0a9b7, #dd8397); color: #23090f; }
+html[data-gorunum="serit"] .gv-capture { border-radius: 16px; background: var(--surface); border: 1px solid var(--border); padding-left: 16px; }
+html[data-gorunum="serit"] .gv-round { border-radius: 12px; }
+html[data-gorunum="serit"] .gv-mic:not(.rec) { background: transparent; color: var(--accent); }
+html[data-gorunum="serit"] .gv-sum { border: 1.5px solid var(--accent); background: linear-gradient(150deg, var(--accent-soft), var(--surface) 70%); }
+html[data-gorunum="serit"] .gv-page .gv-sum-h { font-size: 14px; color: var(--accent); }
+.gv-pulse { display: flex; align-items: center; justify-content: space-between; gap: 14px; font-size: 14px; color: var(--muted); padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.gv-pulse b { color: var(--text); font-weight: 600; } .gv-pulse svg { width: 38%; height: 34px; flex-shrink: 0; }
+html[data-gorunum="serit"] .gv-cell b { font-size: 18px; } html[data-gorunum="serit"] .gv-cell b.none { font-size: 13.5px; line-height: 1.85; }
+html[data-gorunum="serit"] .gv-row, html[data-gorunum="serit"] .gv-plan, html[data-gorunum="serit"] .gv-back { border: 1px solid var(--border); }
+html[data-gorunum="serit"] .gv-back { background: var(--surface); color: var(--text); }
+html[data-gorunum="serit"] .gv-back-h { color: var(--accent-2); } html[data-gorunum="serit"] .gv-back-h i { background: var(--accent-2); }
+html[data-gorunum="serit"]:not([data-gun]) .gv-back-h { color: var(--t-randevu); }
+html[data-gorunum="serit"] .gv-page .gv-back-a .btn { background: var(--surface-2); color: var(--text); }
+html[data-gorunum="serit"] .gv-page .gv-back-a .btn-accent { background: var(--accent); color: var(--on-accent); }
+html[data-gorunum="serit"] .folder-pill.active { background: var(--accent-soft); border-color: var(--accent); color: var(--on-soft); }
+html[data-gorunum="serit"] #gvNav button.on { color: var(--accent); }
+html[data-gorunum="serit"] #gvNav .gv-plus { border-radius: 50%; background: linear-gradient(145deg, #f0a9b7, #dd8397); color: #23090f; box-shadow: 0 4px 18px var(--accent-glow); }
 
 /* ---------- Ufuk: selamlama, ışıklı yazma kutusu, dağlı özet ---------- */
 html[data-gorunum="ufuk"] #gvHead .gv-top { justify-content: space-between; margin: 0 -10px 14px; }
