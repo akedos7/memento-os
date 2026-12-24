@@ -760,6 +760,37 @@
       width: 100%;
       padding: 16px;
     }
+
+    /* KİLİT EKRANI */
+    .lock-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: var(--bg);
+    }
+    .kilitli .lock-screen { display: flex; }
+    .kilitli .viewport-shell, .kilitli .dots-bar, .kilitli .drawer-panel { visibility: hidden; }
+    .safe-form { display: flex; flex-direction: column; gap: 9px; font-size: 12.5px; }
+    .safe-form p { color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .safe-form label { display: flex; align-items: center; gap: 8px; }
+    .safe-form label input { width: 15px; height: 15px; flex: none; }
+    .safe-err { color: #cf6b6b; min-height: 1em; }
+    .safe-code {
+      font-family: ui-monospace, monospace;
+      font-size: 15px;
+      letter-spacing: 1px;
+      text-align: center;
+      user-select: all;
+      overflow-wrap: anywhere;
+      padding: 12px;
+      border: 1px solid var(--accent);
+      border-radius: 10px;
+      background: var(--surface-2);
+    }
   </style>
 </head>
 <body>
@@ -808,6 +839,7 @@
     <button class="drawer-item" onclick="exportVaultZip(); closeDrawer();">Obsidian Kasası (.zip, not başına dosya)</button>
     <button class="drawer-item" onclick="exportObsidianVault(); closeDrawer();">Obsidian Tek Dosya (.md)</button>
     <button class="drawer-item" onclick="exportICS(); closeDrawer();">Takvim (.ics) Dışa Aktar</button>
+    <button class="drawer-item" onclick="closeDrawer(); openSafe();">Şifreleme ve Eşitleme</button>
     <button class="drawer-item" onclick="exportJSON(); closeDrawer();">JSON Yedek İndir</button>
     <button class="drawer-item" id="suggestBtn" style="display:none; color:var(--accent);" onclick="closeDrawer(); openSuggest();"></button>
     <button class="drawer-item" onclick="document.getElementById('jsonFile').click(); closeDrawer();">JSON Yükle (yedek ya da Claude önerileri)</button>
@@ -864,6 +896,14 @@
       <button class="btn btn-accent" onclick="confirmRoute()">Taşı</button>
     </div>
   </div>
+</div>
+
+<!-- ŞİFRELEME VE EŞİTLEME -->
+<div class="modal-bg" id="safeModal" onclick="if (event.target === this) closeSafe()">
+  <div class="modal-card week-card" id="safeBody"></div>
+</div>
+<div class="lock-screen" id="lockScreen" role="dialog" aria-modal="true" aria-label="Memento kilitli">
+  <div class="modal-card" id="lockBody"></div>
 </div>
 
 <script>
@@ -989,7 +1029,15 @@
 
   const storedImages = new Set();
   let relatedIndex = null;
+  /* Şifreleme açıksa bu anahtarda kasanın kimliği durur; kayıtlar yalnızca IndexedDB'de, şifreli tutulur.
+     locked: kasa daha açılmadı. O sürede bellekte gerçek kayıt yoktur, hiçbir şey yazılmaz. */
+  const SAFE_FLAG = 'memento_os_sifreli';
+  const safeFlag = () => { try { return localStorage.getItem(SAFE_FLAG) || ''; } catch { return ''; } };
+  let vault = null; // { key, baslik }
+  let locked = !!safeFlag();
+  if (locked) document.documentElement.classList.add('kilitli');
   function loadState() {
+    if (locked) return null;
     const raw = localStorage.getItem('memento_os_v6') || localStorage.getItem('memento_os_v5');
     if (!raw) return null;
     try { return JSON.parse(raw); } catch (e) {
@@ -1046,6 +1094,7 @@
   const DRAFT_KEY = 'memento_os_taslak';
   let committedPrefix = '';
   try { committedPrefix = localStorage.getItem(DRAFT_KEY) || ''; } catch {}
+  if (isSealedText(committedPrefix)) committedPrefix = '';
   if (committedPrefix && !committedPrefix.endsWith(' ')) committedPrefix += ' ';
   let isCaptureFocused = false;
 
@@ -1060,10 +1109,13 @@
   let focusEnd = 0;
   let restEnd = 0;
   const TIMER_KEY = 'memento_os_timer';
+  const TOPIC_KEY = 'memento_os_konu';
   function saveTimer() {
+    if (locked) return;
     try {
-      localStorage.setItem(TIMER_KEY, JSON.stringify({ focusOn, focusEnd, focusSec, focusInit, focusTopic, restEnd }));
+      localStorage.setItem(TIMER_KEY, JSON.stringify({ focusOn, focusEnd, focusSec, focusInit, focusTopic: vault ? '' : focusTopic, restEnd }));
     } catch {}
+    if (vault) putSealedText(TOPIC_KEY, focusTopic);
   }
   try {
     const t = JSON.parse(localStorage.getItem(TIMER_KEY) || 'null');
@@ -1135,6 +1187,7 @@
   }
 
   function tickTimers() {
+    if (locked) return;
     let changed = false;
     const now = Date.now();
     if (focusOn) {
@@ -1252,6 +1305,8 @@
   }
   function save() {
     relatedIndex = null;
+    if (locked) return true;
+    if (safeChangedElsewhere()) return false;
     if (!IN_TEST && readRev() !== lastRev) {
       const theirs = readOtherLs();
       if (theirs) { mergeOther(theirs); setTimeout(renderSynced, 0); }
@@ -1259,6 +1314,7 @@
     }
     if (idbReady || IN_TEST) state.savedAt = Date.now();
     const json = JSON.stringify(slimState());
+    if (vault) { writeSafe(json); scheduleSync(); return true; }
     const rev = `${state.savedAt || 0}-${WIN_ID}`;
     const stamp = () => { try { localStorage.setItem(REV_KEY, rev); lastRev = rev; } catch {} };
     let lsOk = true;
@@ -1291,7 +1347,7 @@
   const MERGE_KEYS = {
     items: x => x.id, workouts: x => x.id, meals: x => x.id, learnedEntities: x => x.key,
     weightLog: x => x.date, sleepLog: x => x.date, bodyDaily: x => x.date,
-    extra: x => x.mv || JSON.stringify(x),
+    extra: x => x.mv || JSON.stringify(x), eaten: x => x,
     workoutLog: x => JSON.stringify(x), suggestions: x => JSON.stringify(x), declinedNames: x => JSON.stringify(x)
   };
   function merge3(base, mine, theirs, name) {
@@ -1343,7 +1399,12 @@
   }
   function mergeOther(theirs) {
     const rev = readRev();
-    const merged = merge3(JSON.parse(baseJson), JSON.parse(JSON.stringify(slimState())), theirs);
+    applyMerged(merge3(JSON.parse(baseJson), JSON.parse(JSON.stringify(slimState())), theirs));
+    baseJson = JSON.stringify(theirs);
+    lastRev = rev;
+    fillImages();
+  }
+  function applyMerged(merged) {
     /* Var olan kayıt nesneleri korunur: o an çalışan işlem onlardan birini tutuyor olabilir. */
     const old = new Map(state.items.map(i => [i.id, i]));
     merged.items = merged.items.map(x => {
@@ -1357,33 +1418,40 @@
     });
     Object.keys(state).forEach(k => { if (!(k in merged)) delete state[k]; });
     Object.assign(state, merged);
-    baseJson = JSON.stringify(theirs);
-    lastRev = rev;
     relatedIndex = null;
-    fillImages();
   }
   async function fillImages() {
     const need = state.items.filter(i => i.hasImg && !i.image);
     if (!need.length) return;
     try {
+      const got = new Map();
       await imgTx('readonly', st => need.forEach(it => {
-        st.get(it.id).onsuccess = e => { if (e.target.result) { it.image = e.target.result; storedImages.add(it.id); } };
+        st.get(it.id).onsuccess = e => { if (e.target.result) got.set(it, e.target.result); };
       }));
-      renderSynced();
+      for (const [it, v] of got) {
+        try { it.image = await openImage(it.id, v); storedImages.add(it.id); } catch {}
+      }
+      if (got.size) renderSynced();
     } catch {}
   }
   let idbSync = null;
   function syncFromIdb() {
     if (!idbSync) idbSync = (async () => {
       const rev = readRev();
+      let ok = true;
       try {
         let json = null;
-        await imgTx('readonly', st => { st.get('__state__').onsuccess = e => { json = e.target.result || null; }; }, 'state');
+        if (vault) {
+          const box = await readStore(SAFE_KEY);
+          json = box ? await openText(vault.key, box, 'veri') : null;
+          if (box?.baslik.surum > vault.baslik.surum) vault.baslik = box.baslik;
+        } else await imgTx('readonly', st => { st.get('__state__').onsuccess = e => { json = e.target.result || null; }; }, 'state');
         const d = json ? JSON.parse(json) : null;
         if (d && Array.isArray(d.items)) { mergeOther(d); renderSynced(); }
-      } catch {}
+      } catch { ok = false; }
       lastRev = rev;
       idbSync = null;
+      return ok;
     })();
     return idbSync;
   }
@@ -1398,12 +1466,12 @@
   }
   document.addEventListener('focusout', () => setTimeout(() => { if (renderWaiting) renderSynced(); }, 200));
   function syncFromOthers() {
-    if (IN_TEST || !idbReady || readRev() === lastRev) return;
+    if (IN_TEST || !idbReady || safeChangedElsewhere() || readRev() === lastRev) return;
     const theirs = readOtherLs();
     if (theirs) { mergeOther(theirs); renderSynced(); }
     else syncFromIdb();
   }
-  window.addEventListener('storage', e => { if (e.key === REV_KEY) syncFromOthers(); });
+  window.addEventListener('storage', e => { if (e.key === REV_KEY) syncFromOthers(); if (e.key === SAFE_FLAG) safeChangedElsewhere(); });
   window.addEventListener('pageshow', syncFromOthers);
   window.addEventListener('focus', syncFromOthers);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncFromOthers(); });
@@ -1411,6 +1479,7 @@
   /* Açılışta IndexedDB'deki kopya localStorage'dakinden yeniyse onu kullanır. */
   async function loadStateFromIdb() {
     if (IN_TEST || !('indexedDB' in window)) { idbReady = true; return; }
+    if (await openSafeAtStart()) return;
     try {
       let json = null;
       await imgTx('readonly', st => { st.get('__state__').onsuccess = e => { json = e.target.result || null; }; }, 'state');
@@ -1484,7 +1553,8 @@
   }
   async function storeImage(id, data) {
     try {
-      await imgTx('readwrite', st => st.put(data, id));
+      const value = vault ? await sealText(vault.key, data, 'resim:' + id) : data;
+      await imgTx('readwrite', st => st.put(value, id));
       storedImages.add(id);
     } catch (e) { /* IndexedDB yoksa fotoğraf localStorage'da kalır */ }
   }
@@ -1493,6 +1563,7 @@
     imgTx('readwrite', st => st.delete(id)).catch(() => {});
   }
   async function loadImages() {
+    if (locked) return;
     try {
       const found = new Map();
       await imgTx('readonly', st => {
@@ -1502,9 +1573,11 @@
         };
       });
       let moved = false;
-      for (const it of state.items) {
+      for (const it of [...state.items]) {
         if (it.image) { await storeImage(it.id, it.image); moved = true; }
-        else if (found.has(it.id)) { it.image = found.get(it.id); storedImages.add(it.id); }
+        else if (found.has(it.id)) {
+          try { it.image = await openImage(it.id, found.get(it.id)); storedImages.add(it.id); } catch {}
+        }
       }
       if (moved) save();
       if (found.size) HUBS.forEach(h => { if (state.items.some(i => i.hub === h.id && i.image)) renderSingleHub(h.id); });
@@ -2359,7 +2432,8 @@
     if (!el) return;
 
     const full = (committedPrefix + el.value).trim();
-    try { full ? localStorage.setItem(DRAFT_KEY, full) : localStorage.removeItem(DRAFT_KEY); } catch {}
+    if (vault) putSealedText(DRAFT_KEY, full);
+    else if (!locked) try { full ? localStorage.setItem(DRAFT_KEY, full) : localStorage.removeItem(DRAFT_KEY); } catch {}
     if (btn) {
       if (full.length > 0) btn.classList.add('visible');
       else btn.classList.remove('visible');
@@ -4829,7 +4903,8 @@
     if (days < 7) return;
     if (Number(sessionStorage.getItem('memento_yedek_sordu') || 0)) return;
     sessionStorage.setItem('memento_yedek_sordu', '1');
-    showInfo(last ? `Son yedeğin ${days} gün önceydi. Kayıtlar yalnızca bu tarayıcıda.` : 'Henüz yedek almadın. Kayıtlar yalnızca bu tarayıcıda.', 'Yedek indir', exportJSON);
+    const where = syncOn() ? '' : ' Kayıtlar yalnızca bu tarayıcıda.';
+    showInfo(last ? `Son yedeğin ${days} gün önceydi.${where}` : `Henüz yedek almadın.${where}`, 'Yedek indir', exportJSON);
   }
 
   /* ==================== GÜN SONU: Z RAPORU ==================== */
@@ -5118,6 +5193,11 @@
     await imagesReady;
     state.lastBackupAt = Date.now();
     save();
+    if (vault) {
+      const box = await sealText(vault.key, JSON.stringify(state), 'yedek');
+      download(JSON.stringify({ tur: SAFE_BACKUP, v: 1, baslik: vault.baslik, iv: b64(box.iv), ct: b64(box.ct) }), 'application/json', `memento-yedek-sifreli-${localISO()}.json`);
+      return;
+    }
     download(JSON.stringify(state, null, 2), 'application/json', `memento-yedek-${localISO()}.json`);
   }
   function importJSON(e) {
@@ -5128,11 +5208,12 @@
     r.onload = async ev => {
       let d = null;
       try { d = JSON.parse(ev.target.result); } catch {}
+      if (d && d.tur === SAFE_BACKUP) { d = await openBackup(d); if (!d) return; }
       if (d && d.tur === 'memento-oneriler') { takeSuggestions(d); return; }
       if (d && d.tur === 'memento-uyku') { takeSleepPayload(d); return; }
       if (d && d.tur === MV_TUR) { takeProtocolPayload(d); return; }
       if (!d || !Array.isArray(d.items)) { showError('Bu dosya geçerli bir Memento yedeği değil.'); return; }
-      if (!confirm(`Yedekteki ${d.items.length} kayıt, şu anki ${state.items.length} kaydın yerine geçecek. Devam edilsin mi?`)) return;
+      if (!confirm(`Yedekteki ${d.items.length} kayıt, şu anki ${state.items.length} kaydın yerine geçecek.${syncOn() ? ' Eşitleme açık: yedekte olmayan kayıtlar diğer cihazlarından da silinir.' : ''} Devam edilsin mi?`)) return;
       await imagesReady;
       state = normalizeState(d);
       migrate();
@@ -5258,6 +5339,776 @@
     save();
   }
 
+  /* ==================== ŞİFRELEME ====================
+     Kayıtlar rastgele üretilmiş bir ana anahtarla (AES-256-GCM) şifrelenir. Ana anahtar parolayla ve kurtarma
+     koduyla ayrı ayrı kilitlenip `baslik` içinde durur; parola ve kod hiçbir yere yazılmaz.
+     IndexedDB 'state': __kasa__ = { baslik, iv, ct }, __anahtar__ = "bu cihazda açık kal" anahtarı (dışarı
+     verilemeyen CryptoKey), __esit__ = son eşitlenen hâl (şifreli). 'img' içindeki resimler de tek tek şifrelidir. */
+  const SAFE_KEY = '__kasa__', SAFE_REMEMBER = '__anahtar__', SAFE_SYNC = '__esit__', SAFE_BACKUP = 'memento-sifreli-yedek';
+  const KDF_ROUNDS = 600000;
+  const MIN_PASSWORD = 10;
+  const LOCK_AFTER = 5 * 60e3;
+  const SEALED = 's1:';
+  const CODE_ABC = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+  const CODE_LEN = 28;
+
+  function b64(bytes) {
+    let s = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(s);
+  }
+  function unb64(str) { return Uint8Array.from(atob(str), c => c.charCodeAt(0)); }
+  function randomBytes(n) { return crypto.getRandomValues(new Uint8Array(n)); }
+  function randomId() { return Array.from(randomBytes(12), x => x.toString(16).padStart(2, '0')).join(''); }
+
+  async function sealBytes(key, bytes, label) {
+    const iv = randomBytes(12);
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: new TextEncoder().encode('memento:' + label) }, key, bytes);
+    return { iv, ct: new Uint8Array(ct) };
+  }
+  async function openBytes(key, box, label) {
+    return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: box.iv, additionalData: new TextEncoder().encode('memento:' + label) }, key, box.ct));
+  }
+  const sealText = (key, text, label) => sealBytes(key, new TextEncoder().encode(text), label);
+  const openText = async (key, box, label) => new TextDecoder().decode(await openBytes(key, box, label));
+
+  const importKey = raw => crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+  async function secretKey(secret, salt, rounds) {
+    const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: rounds }, k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  const cleanPassword = p => String(p).normalize('NFKC');
+  /* Elle yazılan kodda O/0 ve I/L/1 karışır; ikisi de kabul edilir. */
+  const cleanCode = c => String(c).toUpperCase().replace(/[İIL]/g, '1').replace(/O/g, '0').replace(/[^0-9A-Z]/g, '');
+  function newCode() { return Array.from(randomBytes(CODE_LEN), x => CODE_ABC[x & 31]).join('').replace(/.{4}(?=.)/g, '$&-'); }
+  async function wrapRaw(raw, secret, id, rounds = KDF_ROUNDS) {
+    const salt = randomBytes(16);
+    const box = await sealBytes(await secretKey(secret, salt, rounds), raw, 'anahtar:' + id);
+    return { tuz: b64(salt), tur: rounds, iv: b64(box.iv), ct: b64(box.ct) };
+  }
+  async function unwrapRaw(w, secret, id) {
+    try { return await openBytes(await secretKey(secret, unb64(w.tuz), w.tur), { iv: unb64(w.iv), ct: unb64(w.ct) }, 'anahtar:' + id); }
+    catch { return null; }
+  }
+  async function createVault(password, rounds) {
+    const raw = randomBytes(32), id = randomId(), code = newCode();
+    const baslik = { v: 1, kimlik: id, surum: 1, parola: await wrapRaw(raw, cleanPassword(password), id, rounds), kod: await wrapRaw(raw, cleanCode(code), id, rounds) };
+    return { key: await importKey(raw), baslik, code };
+  }
+  /* Parola ya da kurtarma koduyla ana anahtarı çıkarır; ikisi de tutmazsa null. */
+  async function openHeader(baslik, secret) {
+    let raw = await unwrapRaw(baslik.parola, cleanPassword(secret), baslik.kimlik), byCode = false;
+    if (!raw && baslik.kod && cleanCode(secret).length === CODE_LEN) { raw = await unwrapRaw(baslik.kod, cleanCode(secret), baslik.kimlik); byCode = !!raw; }
+    return raw && { raw, byCode };
+  }
+
+  /* Taslak ve odak konusu gibi küçük metinler localStorage'da şifreli durur. */
+  function isSealedText(v) { return typeof v === 'string' && v.startsWith('s1:'); }
+  const sealedTurn = {};
+  async function putSealedText(lsKey, text) {
+    const turn = sealedTurn[lsKey] = (sealedTurn[lsKey] || 0) + 1;
+    try {
+      if (!text) { localStorage.removeItem(lsKey); return; }
+      const box = await sealText(vault.key, text, lsKey);
+      if (turn === sealedTurn[lsKey] && vault) localStorage.setItem(lsKey, SEALED + b64(box.iv) + '.' + b64(box.ct));
+    } catch {}
+  }
+  async function getSealedText(lsKey) {
+    try {
+      const v = localStorage.getItem(lsKey);
+      if (!isSealedText(v)) return '';
+      const [iv, ct] = v.slice(SEALED.length).split('.').map(unb64);
+      return await openText(vault.key, { iv, ct }, lsKey);
+    } catch { return ''; }
+  }
+  async function openImage(id, value) { return typeof value === 'string' ? value : openText(vault.key, value, 'resim:' + id); }
+
+  async function readStore(key) {
+    let v = null;
+    await imgTx('readonly', st => { st.get(key).onsuccess = e => { v = e.target.result ?? null; }; }, 'state');
+    return v;
+  }
+  /* Kayıt ve resimler ya hep birlikte değişir ya hiç değişmez. */
+  async function bothStores(fn) {
+    const db = await imgDb();
+    return new Promise((res, rej) => {
+      const tx = db.transaction(['state', 'img'], 'readwrite');
+      fn(tx.objectStore('state'), tx.objectStore('img'));
+      tx.oncomplete = () => res();
+      tx.onerror = tx.onabort = () => rej(tx.error);
+    });
+  }
+
+  /* Şifrelemede yazma zaman uyumsuzdur: sıraya girer, birikenlerden yalnız sonuncusu yazılır. */
+  let safeWriting = null, safePending = null;
+  function writeSafe(json) {
+    safePending = json;
+    if (!safeWriting) safeWriting = (async () => {
+      let ok = true;
+      try {
+        while (safePending !== null) {
+          let next = safePending;
+          safePending = null;
+          if (readRev() !== lastRev) { await syncFromIdb(); next = JSON.stringify(slimState()); }
+          const { key, baslik } = vault;
+          const box = await sealText(key, next, 'veri');
+          const rev = `${JSON.parse(next).savedAt || 0}-${WIN_ID}`;
+          await imgTx('readwrite', st => st.put({ baslik, ...box }, SAFE_KEY), 'state');
+          baseJson = next;
+          try { localStorage.setItem(REV_KEY, rev); lastRev = rev; } catch {}
+        }
+      } catch (e) {
+        ok = false;
+        showError('Kaydedilemedi: cihaz depolaması dolu olabilir. Menüden JSON yedek indir.');
+      }
+      safeWriting = null;
+      return ok;
+    })();
+    return safeWriting;
+  }
+  async function flushSafe() { while (safeWriting) if (!await safeWriting) return false; return true; }
+
+  /* Başka bir pencere şifrelemeyi açtı, kapattı ya da kasayı değiştirdiyse bu pencerenin anahtarı eskidir. */
+  let safeBusy = false;
+  function safeChangedElsewhere() {
+    if (IN_TEST || safeBusy || locked || safeFlag() === (vault?.baslik.kimlik || '')) return false;
+    location.reload();
+    return true;
+  }
+
+  /* Bellekteki bütün kayıtları ve resimleri verilen kasayla şifreler, doğrular, sonra açık kopyaları siler.
+     target null ise tersini yapar: şifresiz yazar. */
+  async function rewriteAll(target, remember) {
+    await syncing;
+    safeBusy = true;
+    try {
+      await imagesReady;
+      if (!await flushSafe()) throw new Error('yazma');
+      if (readRev() !== lastRev && !await syncFromIdb()) throw new Error('okuma');
+      const raw = new Map(), images = new Map();
+      await imgTx('readonly', st => {
+        st.openCursor().onsuccess = e => { const c = e.target.result; if (c) { raw.set(c.key, c.value); c.continue(); } };
+      });
+      for (const [id, v] of raw) {
+        const plain = await openImage(id, v);
+        if (!target) { images.set(id, plain); continue; }
+        const box = await sealText(target.key, plain, 'resim:' + id);
+        if (await openText(target.key, box, 'resim:' + id) !== plain) throw new Error('dogrulama');
+        images.set(id, box);
+      }
+      const oldBroken = vault && await readStore('__bozuk__');
+      const bozuk = vault ? oldBroken && await openText(vault.key, oldBroken, 'bozuk').catch(() => '') : localStorage.getItem('memento_os_bozuk');
+      const bozukBox = target && bozuk ? await sealText(target.key, bozuk, 'bozuk') : null;
+      state.savedAt = Date.now();
+      const json = JSON.stringify(slimState());
+      let box = null;
+      if (target) {
+        box = await sealText(target.key, json, 'veri');
+        if (await openText(target.key, box, 'veri') !== json) throw new Error('dogrulama');
+      }
+      await bothStores((st, img) => {
+        if (target) { st.put({ baslik: target.baslik, ...box }, SAFE_KEY); st.delete('__state__'); }
+        else { st.put(json, '__state__'); st.delete(SAFE_KEY); }
+        if (bozukBox) st.put(bozukBox, '__bozuk__'); else st.delete('__bozuk__');
+        if (target && remember) st.put(target.key, SAFE_REMEMBER); else st.delete(SAFE_REMEMBER);
+        st.delete(SAFE_SYNC);
+        images.forEach((v, id) => img.put(v, id));
+      });
+      vault = target;
+      baseJson = json;
+      if (target) {
+        dropPlainCopies(); // önce yer açılır; depolama doluysa işaret yazılamazdı
+        localStorage.setItem(SAFE_FLAG, target.baslik.kimlik);
+        updateCaptureUI();
+      } else {
+        localStorage.removeItem(SAFE_FLAG);
+        localStorage.removeItem(TOPIC_KEY);
+        if (bozuk) try { localStorage.setItem('memento_os_bozuk', bozuk); } catch {}
+        updateCaptureUI();
+      }
+      saveTimer();
+      lastRev = readRev();
+    } finally { safeBusy = false; }
+    /* Arada bellekte değişen olduysa o da yazılır. */
+    save();
+    if (target) await imgTx('readwrite', st => st.delete('__state__'), 'state');
+    await flushSafe();
+  }
+  function dropPlainCopies() {
+    ['memento_os_v6', 'memento_os_v5', 'memento_os_bozuk', 'memento_os_ls_dolu'].forEach(k => localStorage.removeItem(k));
+    [DRAFT_KEY, TOPIC_KEY].forEach(k => { if (!isSealedText(localStorage.getItem(k))) localStorage.removeItem(k); });
+  }
+
+  /* Açılış: kasa varsa parolayı alır ve kayıtları açar. Kasa yoksa false döner, uygulama şifresiz devam eder. */
+  async function openSafeAtStart() {
+    let box = null;
+    for (;;) {
+      try { box = await readStore(SAFE_KEY); break; }
+      catch (e) {
+        if (!locked) return false;
+        await lockMessage('Kayıtların okunamadı. Hiçbir şey silinmedi.', 'Yeniden dene');
+        imgDbPromise = null;
+      }
+    }
+    if (!box) {
+      if (!locked) return false;
+      localStorage.removeItem(SAFE_FLAG);
+      locked = false;
+      unlockScreen();
+      showInfo('Şifreli kayıtların bu tarayıcıda bulunamadı; tarayıcı verileri silinmiş olabilir. Yedeğini JSON Yükle ile, eşitlenen kayıtlarını Şifreleme ve Eşitleme ile geri alabilirsin.');
+      return false;
+    }
+    await imagesReady;
+    locked = true;
+    document.documentElement.classList.add('kilitli');
+    let key = await readStore(SAFE_REMEMBER).catch(() => null), json = null, newHeader = null, byCode = null;
+    if (key) json = await openText(key, box, 'veri').catch(() => null);
+    while (json === null) {
+      const { secret, remember, say } = await askLock();
+      if (secret === null) {
+        await setSafeAside(box);
+        location.reload();
+        return new Promise(() => {});
+      }
+      let baslik = box.baslik, got = await openHeader(baslik, secret);
+      if (!got) {
+        /* Parola başka bir cihazda değiştirilmiş olabilir. */
+        const remote = syncOn() ? await fetchRemote().catch(() => null) : null;
+        if (remote?.paket?.baslik?.kimlik === baslik.kimlik && remote.paket.baslik.surum > baslik.surum) {
+          got = await openHeader(remote.paket.baslik, secret);
+          if (got) newHeader = remote.paket.baslik;
+        }
+      }
+      if (!got) { say('Açılmadı. Parolayı ya da kurtarma kodunu kontrol et.'); continue; }
+      key = await importKey(got.raw);
+      json = await openText(key, box, 'veri').catch(() => null);
+      if (json === null) { say('Parola doğru ama kayıt dosyası bozuk görünüyor. Yedeğinden geri yüklemen gerekebilir.'); continue; }
+      if (got.byCode) byCode = secret;
+      if (remember) await imgTx('readwrite', st => st.put(key, SAFE_REMEMBER), 'state').catch(() => {});
+    }
+    vault = { key, baslik: newHeader || box.baslik };
+    localStorage.setItem(SAFE_FLAG, vault.baslik.kimlik);
+    const plain = await leftoverPlain();
+    state = normalizeState(JSON.parse(json));
+    baseJson = JSON.stringify(slimState());
+    lastRev = readRev();
+    storedImages.clear();
+    locked = false;
+    idbReady = true;
+    await loadImages();
+    if (plain && (plain.savedAt || 0) > (state.savedAt || 0)) applyMerged(merge3(blankState(), JSON.parse(JSON.stringify(slimState())), plain));
+    const draft = await getSealedText(DRAFT_KEY), topic = await getSealedText(TOPIC_KEY);
+    if (topic) focusTopic = topic;
+    if (draft) committedPrefix = draft + ' ' + committedPrefix;
+    migrate();
+    if (plain || newHeader) save();
+    if (await flushSafe()) {
+      dropPlainCopies();
+      if (plain) await imgTx('readwrite', st => st.delete('__state__'), 'state').catch(() => {});
+    }
+    applyFont(state.fontId);
+    renderAll();
+    showDraft();
+    unlockScreen();
+    if (byCode) { openSafe(); safePasswordForm('Kurtarma koduyla açtın. Şimdi yeni bir parola belirle.', byCode); }
+    return true;
+  }
+  /* Şifreleme açılırken yarıda kalmış ya da eski sürüm açık kalmış bir pencerenin yazdığı şifresiz kopya. */
+  async function leftoverPlain() {
+    const found = [];
+    try { found.push(JSON.parse(localStorage.getItem('memento_os_v6'))); } catch {}
+    try { found.push(JSON.parse(await readStore('__state__'))); } catch {}
+    return found.filter(d => d && Array.isArray(d.items)).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0)).map(normalizeState)[0] || null;
+  }
+  const blankState = () => normalizeState(null);
+  async function setSafeAside(box) {
+    await imgTx('readwrite', st => { st.put(box, `__kasa_eski_${Date.now()}__`); st.delete(SAFE_KEY); st.delete(SAFE_REMEMBER); st.delete(SAFE_SYNC); }, 'state');
+    [SAFE_FLAG, SYNC_FLAG, DRAFT_KEY, TOPIC_KEY].forEach(k => localStorage.removeItem(k));
+  }
+
+  /* ---- Kilit ekranı ---- */
+  function unlockScreen() {
+    document.documentElement.classList.remove('kilitli');
+    document.getElementById('lockBody').innerHTML = '';
+  }
+  function askLock() {
+    const body = document.getElementById('lockBody');
+    if (!document.getElementById('lockForm')) body.innerHTML = `
+      <div class="card-head"><span>Memento kilitli</span></div>
+      <form class="safe-form" id="lockForm">
+        <input type="password" id="lockInput" autocomplete="current-password" placeholder="Parola" aria-label="Parola ya da kurtarma kodu" />
+        <label><input type="checkbox" id="lockRemember" /> Bu cihazda açık kal</label>
+        <div class="safe-err" id="lockErr" role="alert"></div>
+        <button class="btn btn-accent" id="lockGo">Aç</button>
+        <p>Parolanı unuttuysan aynı kutuya kurtarma kodunu yaz.</p>
+        <button type="button" class="btn btn-xs" id="lockReset">Açamıyorum, boş başla</button>
+      </form>`;
+    const form = document.getElementById('lockForm'), input = document.getElementById('lockInput'), go = document.getElementById('lockGo');
+    const say = msg => { document.getElementById('lockErr').textContent = msg; };
+    go.disabled = false; go.textContent = 'Aç';
+    input.focus();
+    return new Promise(res => {
+      form.onsubmit = e => {
+        e.preventDefault();
+        if (!input.value) return;
+        say('');
+        go.disabled = true; go.textContent = 'Açılıyor…';
+        res({ secret: input.value, remember: document.getElementById('lockRemember').checked, say });
+        input.value = '';
+      };
+      document.getElementById('lockReset').onclick = () => {
+        if (confirm('Kilitli kayıtlar bu tarayıcıda kenara alınır ve Memento boş açılır. Parola ya da kurtarma kodu olmadan kilitli kayıtlar geri getirilemez. Devam edilsin mi?')) res({ secret: null });
+      };
+    });
+  }
+  function lockMessage(msg, action) {
+    document.getElementById('lockBody').innerHTML = `<div class="safe-form"><p>${esc(msg)}</p><button class="btn btn-accent" id="lockRetry">${esc(action)}</button></div>`;
+    return new Promise(res => { document.getElementById('lockRetry').onclick = () => res(); });
+  }
+  /* "Açık kal" seçilmediyse 5 dakika arka planda kalan Memento yeniden parola ister. */
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden) { hiddenAt = Date.now(); return; }
+    if (!vault || !hiddenAt || Date.now() - hiddenAt < LOCK_AFTER) return;
+    if (await readStore(SAFE_REMEMBER).catch(() => null)) return;
+    document.documentElement.classList.add('kilitli');
+    await flushSafe();
+    location.reload();
+  });
+
+  /* ---- Şifreleme ve Eşitleme penceresi ---- */
+  function safeCard(html) {
+    document.getElementById('safeBody').innerHTML = `
+      <div class="card-head"><span>Şifreleme ve Eşitleme</span><button class="btn btn-xs" onclick="closeSafe()">✕</button></div>${html}`;
+    document.getElementById('safeModal').classList.add('open');
+  }
+  let safeAnswer = null;
+  function closeSafe() {
+    if (document.getElementById('safeModal').dataset.busy) return;
+    document.getElementById('safeModal').classList.remove('open');
+    document.getElementById('safeBody').innerHTML = '';
+    if (safeAnswer) { safeAnswer(null); safeAnswer = null; }
+  }
+  const safeSay = msg => { const el = document.getElementById('safeErr'); if (el) el.textContent = msg; };
+  /* Uzun işlem sürerken pencere kapanmaz, düğmeler ikinci kez basılamaz. */
+  async function safeRun(fn) {
+    const modal = document.getElementById('safeModal');
+    if (modal.dataset.busy) return;
+    modal.dataset.busy = '1';
+    const buttons = [...modal.querySelectorAll('button')];
+    buttons.forEach(b => { b.disabled = true; });
+    safeSay('Bekle…');
+    let next = null;
+    try { next = await fn(); }
+    catch (e) { safeSay(e.say || 'Olmadı; kayıtların olduğu gibi duruyor. Yeniden dene.'); }
+    delete modal.dataset.busy;
+    buttons.forEach(b => { b.disabled = false; });
+    if (next) next();
+  }
+  function sayError(msg) { return Object.assign(new Error(msg), { say: msg }); }
+  function formOn(id, fn) {
+    document.getElementById(id).onsubmit = e => { e.preventDefault(); safeRun(() => fn(new FormData(e.target))); };
+  }
+
+  async function openSafe() {
+    if (!window.crypto?.subtle || !('indexedDB' in window)) { safeCard('<div class="safe-form"><p>Bu tarayıcı ya da adres şifrelemeyi desteklemiyor. Memento https adresinden açılmalı.</p></div>'); return; }
+    if (!vault) {
+      safeCard('<div class="safe-form"><p>Sunucuya bakılıyor…</p></div>');
+      const remote = await fetchRemote().catch(() => null);
+      if (vault || !document.getElementById('safeModal').classList.contains('open')) return;
+      remote?.paket ? safeJoinForm(remote.paket) : safeSetupForm(!!remote);
+      return;
+    }
+    const remembered = await readStore(SAFE_REMEMBER).catch(() => null);
+    safeCard(`
+      <div class="safe-form">
+        <p>Kayıtların bu cihazda şifreli duruyor. JSON yedek de şifreli iner. Obsidian ve takvim çıktıları şifresizdir.</p>
+        <label><input type="checkbox" id="safeSyncBox" ${syncOn() ? 'checked' : ''} onchange="setSync(this.checked)" /> Cihazlarımla eşitle</label>
+        <p id="syncStatus" role="status"></p>
+        <button class="btn btn-accent" id="syncJoin" onclick="safeJoinForm(syncState.other)">Sunucudaki kasaya bağlan</button>
+        <label><input type="checkbox" ${remembered ? 'checked' : ''} onchange="setRemember(this.checked)" /> Bu cihazda açık kal (parola sorma)</label>
+        <div class="row-flex">
+          <button class="btn" onclick="syncNow()">Şimdi eşitle</button>
+          <button class="btn" onclick="safePasswordForm()">Parolayı değiştir</button>
+          <button class="btn" onclick="safeCodeForm()">Yeni kurtarma kodu</button>
+          <button class="btn" onclick="safeOffForm()">Şifrelemeyi kapat</button>
+        </div>
+      </div>`);
+    showSyncStatus();
+  }
+  const NEW_PASSWORD = `
+        <input type="password" name="p1" autocomplete="new-password" placeholder="Yeni parola (en az ${MIN_PASSWORD} karakter)" aria-label="Yeni parola" />
+        <input type="password" name="p2" autocomplete="new-password" placeholder="Yeni parola, bir daha" aria-label="Yeni parola, bir daha" />`;
+  function readNewPassword(f) {
+    if (cleanPassword(f.get('p1')).length < MIN_PASSWORD) throw sayError(`Parola en az ${MIN_PASSWORD} karakter olmalı. Birkaç kelime yan yana iyi olur.`);
+    if (f.get('p1') !== f.get('p2')) throw sayError('İki parola aynı değil.');
+    return f.get('p1');
+  }
+  function safeSetupForm(server) {
+    safeCard(`
+      <form class="safe-form" id="safeForm">
+        <p>Kayıtların ve resimlerin bu cihazda parolanla şifrelenir. Sunucu dahil kimse parolasız okuyamaz.</p>${NEW_PASSWORD}
+        <label><input type="checkbox" name="hatirla" /> Bu cihazda açık kal (her açılışta parola sorma)</label>
+        ${server ? '<label><input type="checkbox" name="esit" checked /> Cihazlarımla eşitle</label>' : '<p>Eşitleme kendi sunucunda çalışır; bu adreste şu an ulaşılamıyor. Şifrelemeyi yine açabilirsin.</p>'}
+        <div class="safe-err" id="safeErr" role="alert"></div>
+        <button class="btn btn-accent">Şifrele</button>
+      </form>`);
+    formOn('safeForm', async f => {
+      const v = await createVault(readNewPassword(f));
+      const { code, ...target } = v;
+      await rewriteAll(target, !!f.get('hatirla'));
+      if (f.get('esit')) setSync(true);
+      return () => safeShowCode(code);
+    });
+  }
+  function safeShowCode(code) {
+    safeCard(`
+      <div class="safe-form">
+        <p>Kurtarma kodun aşağıda. Parolanı unutursan kayıtlarını yalnızca bu kod açar ve bir daha gösterilmez. Memento dışında, güvendiğin bir yere yaz.</p>
+        <div class="safe-code" id="safeCode">${esc(code)}</div>
+        <div class="row-flex">
+          <button class="btn" onclick="navigator.clipboard?.writeText(document.getElementById('safeCode').textContent).then(() => { this.textContent = 'Kopyalandı'; })">Kopyala</button>
+          <button class="btn" onclick="download('Memento kurtarma kodu\\n\\n' + document.getElementById('safeCode').textContent + '\\n', 'text/plain;charset=utf-8', 'memento-kurtarma-kodu.txt')">Dosya olarak indir</button>
+          <button class="btn btn-accent" onclick="openSafe()">Sakladım</button>
+        </div>
+      </div>`);
+  }
+  function safeJoinForm(paket) {
+    safeCard(`
+      <form class="safe-form" id="safeForm">
+        <p>${vault ? 'Sunucudaki kasa başka bir cihazda ayrı kurulmuş.' : 'Sunucuda şifreli kayıtların var.'} O cihazda belirlediğin parolayı (ya da kurtarma kodunu) yaz. Bu cihazdaki ${state.items.length} kayıt silinmez, sunucudakilerle birleşir.</p>
+        <input type="password" name="p" autocomplete="current-password" placeholder="Parola" aria-label="Parola" />
+        <label><input type="checkbox" name="hatirla" /> Bu cihazda açık kal (her açılışta parola sorma)</label>
+        <div class="safe-err" id="safeErr" role="alert"></div>
+        <button class="btn btn-accent">Bağlan</button>
+      </form>`);
+    formOn('safeForm', async f => {
+      const got = await openHeader(paket.baslik, f.get('p'));
+      if (!got) throw sayError('Açılmadı. Parolayı ya da kurtarma kodunu kontrol et.');
+      const key = await importKey(got.raw);
+      await openRemote(paket, key).catch(() => { throw sayError('Sunucudaki paket açılamadı. Hiçbir şey değişmedi.'); });
+      await rewriteAll({ key, baslik: paket.baslik }, !!f.get('hatirla'));
+      localStorage.setItem(SYNC_FLAG, '1');
+      await syncNow();
+      return openSafe;
+    });
+  }
+  async function changeHeader(secret, change) {
+    const got = await openHeader(vault.baslik, secret);
+    if (!got) throw sayError('Şimdiki parola doğru değil.');
+    vault.baslik = { ...vault.baslik, ...await change(got.raw, vault.baslik.kimlik), surum: vault.baslik.surum + 1 };
+    save();
+    if (!await flushSafe()) throw sayError('Yazılamadı. Cihazda yer kalmamış olabilir.');
+  }
+  function safePasswordForm(why = '', known = '') {
+    safeCard(`
+      <form class="safe-form" id="safeForm">
+        <p>${esc(why || 'Yeni parola, diğer cihazlarda bir sonraki eşitlemeden sonra geçerli olur.')}</p>
+        ${known ? '' : '<input type="password" name="p" autocomplete="current-password" placeholder="Şimdiki parola" aria-label="Şimdiki parola" />'}${NEW_PASSWORD}
+        <div class="safe-err" id="safeErr" role="alert"></div>
+        <button class="btn btn-accent">Değiştir</button>
+      </form>`);
+    formOn('safeForm', async f => {
+      const p = cleanPassword(readNewPassword(f));
+      await changeHeader(known || f.get('p'), async (raw, id) => ({ parola: await wrapRaw(raw, p, id) }));
+      return () => { openSafe(); showInfo('Parola değişti.'); };
+    });
+  }
+  function safeCodeForm() {
+    safeCard(`
+      <form class="safe-form" id="safeForm">
+        <p>Yeni kod üretilince eskisi geçmez olur.</p>
+        <input type="password" name="p" autocomplete="current-password" placeholder="Parola" aria-label="Parola" />
+        <div class="safe-err" id="safeErr" role="alert"></div>
+        <button class="btn btn-accent">Yeni kod üret</button>
+      </form>`);
+    formOn('safeForm', async f => {
+      const code = newCode();
+      await changeHeader(f.get('p'), async (raw, id) => ({ kod: await wrapRaw(raw, cleanCode(code), id) }));
+      return () => safeShowCode(code);
+    });
+  }
+  function safeOffForm() {
+    safeCard(`
+      <form class="safe-form" id="safeForm">
+        <p>Kayıtların bu cihazda yeniden şifresiz durur ve bu cihaz eşitlemeden çıkar. Kayıt silinmez; sunucudaki şifreli kopya ve diğer cihazlar olduğu gibi kalır.</p>
+        <input type="password" name="p" autocomplete="current-password" placeholder="Parola" aria-label="Parola" />
+        <div class="safe-err" id="safeErr" role="alert"></div>
+        <button class="btn btn-accent">Şifrelemeyi kapat</button>
+      </form>`);
+    formOn('safeForm', async f => {
+      if (!await openHeader(vault.baslik, f.get('p'))) throw sayError('Parola doğru değil.');
+      setSync(false);
+      await syncing;
+      await rewriteAll(null);
+      return () => { closeSafe(); showInfo('Şifreleme kapandı. Kayıtların bu cihazda şifresiz duruyor.'); };
+    });
+  }
+  async function setRemember(on) {
+    try { await imgTx('readwrite', st => on ? st.put(vault.key, SAFE_REMEMBER) : st.delete(SAFE_REMEMBER), 'state'); }
+    catch { showError('Ayar kaydedilemedi.'); }
+  }
+  async function openBackup(d) {
+    const open = async key => JSON.parse(await openText(key, { iv: unb64(d.iv), ct: unb64(d.ct) }, 'yedek'));
+    try { if (vault && d.baslik.kimlik === vault.baslik.kimlik) return await open(vault.key); }
+    catch { showError('Yedek dosyası bozuk.'); return null; }
+    safeCard(`
+      <form class="safe-form" id="safeForm">
+        <p>Bu yedek şifreli. Alındığı zamanki parolayı ya da kurtarma kodunu yaz.</p>
+        <input type="password" name="p" autocomplete="off" placeholder="Yedeğin parolası" aria-label="Yedeğin parolası" />
+        <div class="safe-err" id="safeErr" role="alert"></div>
+        <button class="btn btn-accent">Yedeği aç</button>
+      </form>`);
+    return new Promise(res => {
+      safeAnswer = res;
+      formOn('safeForm', async f => {
+        const got = await openHeader(d.baslik, f.get('p')).catch(() => null);
+        if (!got) throw sayError('Açılmadı. Parolayı kontrol et.');
+        const data = await open(await importKey(got.raw)).catch(() => { throw sayError('Yedek dosyası bozuk.'); });
+        return () => { safeAnswer = null; closeSafe(); res(data); };
+      });
+    });
+  }
+
+  /* ==================== EŞİTLEME ====================
+     Sunucu (sunucu/sun.py) yalnızca şifreli paketi saklar. Her cihaz paketi çeker, kendi değişiklikleriyle son
+     eşitlenen hâle göre üç yönlü birleştirir (merge3) ve geri yazar; o arada başka cihaz yazdıysa baştan dener.
+     S4 kayıtlar, yazı tipi ve yedek tarihi cihazdan çıkmaz. */
+  const SYNC_FLAG = 'memento_os_esitle';
+  const SYNC_EVERY = 60e3;
+  const LOCAL_ONLY = ['savedAt', 'lastBackupAt', 'fontId'];
+  const syncOn = () => { try { return (!!vault || locked) && localStorage.getItem(SYNC_FLAG) === '1'; } catch { return false; } };
+  let syncing = null, syncTimer = null, syncState = { at: 0, error: '', other: null };
+
+  function syncText() {
+    if (!syncOn()) return 'Eşitleme kapalı. Kayıtlar yalnızca bu cihazda.';
+    if (syncState.error) return syncState.error;
+    return syncState.at ? `Son eşitleme ${new Date(syncState.at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}. S4 kayıtlar bu cihazda kalır.` : 'Henüz eşitlenmedi.';
+  }
+  function setSync(on) {
+    if (on) localStorage.setItem(SYNC_FLAG, '1'); else localStorage.removeItem(SYNC_FLAG);
+    syncState.error = '';
+    showSyncStatus();
+    if (on) syncNow();
+  }
+  function showSyncStatus() {
+    const el = document.getElementById('syncStatus'), join = document.getElementById('syncJoin');
+    if (el) el.textContent = syncText();
+    if (join) join.style.display = syncOn() && syncState.other ? '' : 'none';
+  }
+
+  async function syncFetch(path, opts = {}) {
+    const stop = new AbortController(), t = setTimeout(() => stop.abort(), 30000);
+    try {
+      const r = await fetch('./esit/' + path, { cache: 'no-store', ...opts, signal: stop.signal });
+      const body = await r.arrayBuffer();
+      if (!r.headers.has('X-Memento-Esit')) throw sayError('Bu adreste eşitleme sunucusu yok. Sunucudaki kurulumun güncellenmesi gerekiyor.');
+      return { status: r.status, ok: r.ok, bytes: new Uint8Array(body), json: () => JSON.parse(new TextDecoder().decode(body)) };
+    } catch (e) {
+      throw e.say ? e : sayError('Sunucuya ulaşılamıyor. Tailscale açık mı? Bağlanınca kendiliğinden eşitlenir.');
+    } finally { clearTimeout(t); }
+  }
+  function syncFail(r) { return sayError(r.status === 507 ? 'Sunucuda yer kalmadı.' : `Sunucu kabul etmedi (${r.status}).`); }
+  /* paket: null ise sunucu var ama kasa daha kurulmamış; undefined ise bilinen hâl değişmemiş. */
+  async function fetchRemote(known) {
+    const r = await syncFetch('kasa', known ? { headers: { 'If-None-Match': `"${known}"` } } : {});
+    if (r.status === 304) return { paket: undefined };
+    if (r.status === 404) return { paket: null };
+    if (!r.ok) throw syncFail(r);
+    return { paket: r.json() };
+  }
+  async function pump(bytes, stream) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer()); }
+  const remoteLabel = p => `esit:${p.baslik.kimlik}:${p.kimlik}:${p.sira}`;
+  async function openRemote(p, key) {
+    const bytes = await openBytes(key, { iv: unb64(p.iv), ct: unb64(p.ct) }, remoteLabel(p));
+    return JSON.parse(new TextDecoder().decode(await pump(bytes, new DecompressionStream('gzip'))));
+  }
+  async function sealRemote(data, last, soy) {
+    const p = { v: 1, kimlik: randomId(), sira: (last?.sira || 0) + 1, soy, baslik: vault.baslik, resimler: [...new Set(data.items.map(i => i.imgKey).filter(Boolean))] };
+    const bytes = await pump(new TextEncoder().encode(JSON.stringify({ baslik: vault.baslik, veri: data })), new CompressionStream('gzip'));
+    const box = await sealBytes(vault.key, bytes, remoteLabel(p));
+    return { ...p, iv: b64(box.iv), ct: b64(box.ct) };
+  }
+  /* Anahtar sırası farkı değişiklik sayılmasın. */
+  function canon(v) {
+    return JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(n => [n, x[n]])) : x);
+  }
+  function syncView(s) {
+    const out = JSON.parse(JSON.stringify(s));
+    LOCAL_ONLY.forEach(k => delete out[k]);
+    out.items = out.items.filter(i => itemLevel(i) !== 'S4').map(i => i.image ? { ...i, image: '', hasImg: true } : i);
+    return out;
+  }
+  /* Aynı uygulama kaydı iki cihaza ayrı ayrı geldiyse tek kayıt kalır; hangi cihaz birleştirirse birleştirsin aynı kayıt. */
+  function dedupeMv(items) {
+    const first = new Map();
+    items.forEach(i => { if (i.mv && !(first.get(i.mv)?.id <= i.id)) first.set(i.mv, i); });
+    return items.filter(i => !i.mv || first.get(i.mv) === i);
+  }
+  /* Sunucudaki hâl bizim son eşitlediğimizin devamı mı? Değilse (sunucu eski yedeğine döndüyse) o hâle göre
+     silme çıkarılmaz, iki taraf toplanır. */
+  function followsLast(paket, last) {
+    if (!last) return false;
+    if (paket.kimlik === last.kimlik) return true;
+    const gap = paket.sira - last.sira;
+    return gap > 0 && (paket.soy.includes(last.kimlik) || gap > paket.soy.length);
+  }
+  /* Kimlik milisaniyedir: iki cihaz aynı anda ayrı kayıt eklediyse kimlikleri aynı olabilir. Tek kayda
+     inmesinler diye buradakine yeni kimlik verilir. */
+  function splitSameIds(theirs, base) {
+    const known = new Set(base.items.map(i => i.id)), others = new Map(theirs.items.map(i => [i.id, i]));
+    const used = new Set([...known, ...others.keys(), ...state.items.map(i => i.id)]);
+    state.items.forEach(it => {
+      const o = others.get(it.id);
+      if (!o || known.has(it.id) || o.title === it.title) return;
+      if (it.image) dropImage(it.id);
+      while (used.has(it.id)) it.id++;
+      used.add(it.id);
+    });
+  }
+  function mergeRemote(theirs, base) {
+    const before = canon(syncView(state));
+    splitSameIds(theirs, base);
+    const merged = merge3(base, syncView(state), theirs);
+    merged.items = dedupeMv(merged.items).sort((a, b) => b.id - a.id);
+    const result = canon(merged);
+    const mine = JSON.parse(JSON.stringify(slimState()));
+    if (result !== before) {
+      const secret = mine.items.filter(i => itemLevel(i) === 'S4'), ids = new Set(secret.map(i => i.id));
+      merged.items = [...merged.items.filter(i => !ids.has(i.id)), ...secret].sort((a, b) => b.id - a.id);
+      LOCAL_ONLY.forEach(k => { if (k in mine) merged[k] = mine[k]; });
+      applyMerged(merged);
+      return { changed: true, push: result !== canon(theirs) };
+    }
+    return { changed: false, push: result !== canon(theirs) };
+  }
+
+  function scheduleSync(ms = 3000) {
+    if (IN_TEST || !syncOn() || locked) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(syncNow, ms);
+  }
+  function syncNow() {
+    if (IN_TEST || safeBusy || !syncOn() || locked || !idbReady) return Promise.resolve();
+    if (syncing) { syncing.again = true; return syncing; }
+    clearTimeout(syncTimer);
+    const run = (async () => {
+      try {
+        /* Aynı tarayıcıda iki pencere aynı anda eşitlemesin. */
+        await (navigator.locks ? navigator.locks.request('memento-esitle', syncOnce) : syncOnce());
+        syncState = { at: Date.now(), error: '', other: null };
+      } catch (e) { syncState.other = e.other || null; syncState.error = e.say || 'Eşitleme olmadı, birazdan yeniden denenecek.'; if (!e.say) console.warn(e); }
+      showSyncStatus();
+      const again = syncing.again;
+      syncing = null;
+      if (again) scheduleSync();
+    })();
+    syncing = run;
+    return run;
+  }
+  async function syncOnce() {
+    const id = vault.baslik.kimlik;
+    /* Bu pencere başka pencerenin yazdığını bilmeden eşitlerse yeni kayıtları silinmiş sanır. */
+    if (!await flushSafe()) throw sayError('Önce kayıtlar cihaza yazılmalı; cihazda yer kalmamış olabilir.');
+    if (readRev() !== lastRev && !await syncFromIdb()) throw sayError('Kayıtlar okunamadı, eşitleme bekliyor.');
+    const box = await readStore(SAFE_SYNC);
+    let note = box ? JSON.parse(await openText(vault.key, box, 'esit')) : null;
+    /* Yerel kayıt, eşitleme notundan eskiyse (yazma yarıda kaldıysa) nota göre silme çıkarılamaz. */
+    let trusted = !!note && (state.savedAt || 0) >= note.savedAt;
+    let eksik = note?.eksik || [];
+    for (let tries = 0; ; tries++) {
+      if (tries > 5) throw sayError('Diğer cihaz sürekli yazıyor, birazdan yeniden denenecek.');
+      const { paket } = await fetchRemote(trusted ? note.kimlik : undefined);
+      if (paket && paket.baslik.kimlik !== id) throw Object.assign(sayError('Sunucudaki kasa başka bir cihazda ayrı kurulmuş. Eşitlemek için o kasaya bağlan.'), { other: paket });
+      const remote = paket ? await openRemote(paket, vault.key).catch(() => { throw sayError('Sunucudaki paket açılamadı; bu cihazda hiçbir şey değişmedi.'); }) : null;
+      if (vault?.baslik.kimlik !== id) return;
+      await ensureImageKeys();
+      let push = !paket, changed = false;
+      const base = trusted ? note.veri : syncView(blankState());
+      if (remote) {
+        ({ push, changed } = mergeRemote(remote.veri, followsLast(paket, trusted && note) ? base : syncView(blankState())));
+        const mine = vault.baslik, theirs = remote.baslik;
+        if (canon(mine) !== canon(theirs)) {
+          if (theirs.surum > mine.surum || (theirs.surum === mine.surum && canon(theirs) > canon(mine))) { vault.baslik = theirs; changed = true; }
+          else push = true;
+        }
+      } else if (paket === undefined) push = canon(syncView(state)) !== canon(base) || canon(vault.baslik) !== canon(note.baslik);
+      if (changed) {
+        save();
+        renderSynced();
+        if (!await flushSafe()) throw sayError('Gelen kayıtlar cihaza yazılamadı; yer kalmamış olabilir.');
+      }
+      /* Gelen hâl artık bu cihazda da var; bir çakışma olursa sonraki birleştirme buna göre yapılır. */
+      if (remote) { note = { kimlik: paket.kimlik, sira: paket.sira, soy: paket.soy, veri: remote.veri, baslik: remote.baslik }; trusted = true; }
+      const known = paket || (paket === undefined ? note : null);
+      const last = { kimlik: known?.kimlik, sira: known?.sira || 0, soy: known?.soy || [] };
+      let veri = remote ? remote.veri : base, baslik = remote ? remote.baslik : note?.baslik;
+      if (push) {
+        veri = syncView(state);
+        baslik = vault.baslik;
+        const soy = [...last.soy, ...(last.kimlik ? [last.kimlik] : [])].slice(-2000);
+        const next = await sealRemote(veri, last, soy);
+        const r = await syncFetch('kasa', { method: 'PUT', body: JSON.stringify(next), headers: { 'Content-Type': 'application/json', ...(last.kimlik ? { 'If-Match': `"${last.kimlik}"` } : { 'If-None-Match': '*' }) } });
+        if (r.status === 412) continue;
+        if (!r.ok) throw syncFail(r);
+        eksik = r.json().eksik;
+        Object.assign(last, { kimlik: next.kimlik, sira: next.sira, soy });
+      }
+      note = { ...last, savedAt: state.savedAt || 0, veri, baslik, eksik };
+      await saveSyncNote(note);
+      break;
+    }
+    await sendImages(note);
+    await fetchImages();
+  }
+  async function saveSyncNote(note) {
+    const box = await sealText(vault.key, JSON.stringify(note), 'esit');
+    await imgTx('readwrite', st => st.put(box, SAFE_SYNC), 'state');
+  }
+  async function ensureImageKeys() {
+    let added = false;
+    for (const it of state.items) {
+      if (it.image && !storedImages.has(it.id)) await storeImage(it.id, it.image);
+      if (it.image && !it.imgKey) { it.imgKey = randomId(); added = true; }
+    }
+    if (added) save();
+  }
+  async function sendImages(note) {
+    if (!note.eksik.length) return;
+    const left = [];
+    for (const key of note.eksik) {
+      const it = state.items.find(i => i.imgKey === key);
+      if (!it) continue;
+      if (!it.image) { left.push(key); continue; }
+      const box = await sealText(vault.key, it.image, 'esit-resim:' + key);
+      const body = new Uint8Array(12 + box.ct.length);
+      body.set(box.iv); body.set(box.ct, 12);
+      const r = await syncFetch('resim/' + key, { method: 'PUT', body, headers: { 'Content-Type': 'application/octet-stream' } });
+      if (!r.ok) throw syncFail(r);
+    }
+    note.eksik = left;
+    await saveSyncNote(note);
+  }
+  async function fetchImages() {
+    await fillImages();
+    let got = false;
+    for (const it of state.items.filter(i => i.hasImg && !i.image && i.imgKey)) {
+      const r = await syncFetch('resim/' + it.imgKey);
+      if (!r.ok) continue; // diğer cihaz daha yüklemedi; sonraki eşitlemede yeniden bakılır
+      try {
+        const data = await openText(vault.key, { iv: r.bytes.subarray(0, 12), ct: r.bytes.subarray(12) }, 'esit-resim:' + it.imgKey);
+        await storeImage(it.id, data);
+        it.image = data;
+        got = true;
+      } catch {}
+    }
+    if (got) renderSynced();
+  }
+  setInterval(() => { if (!document.hidden) scheduleSync(0); }, SYNC_EVERY);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) scheduleSync(300); });
+  window.addEventListener('online', () => scheduleSync(300));
+
+
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {});
   }
@@ -5266,7 +6117,7 @@
   renderAll();
   showDraft();
   const imagesReady = loadImages();
-  loadStateFromIdb().then(() => { if (consolidate()) save(); takeSharedText(); backupReminder(); eveningNudge(); });
+  loadStateFromIdb().then(() => { if (consolidate()) save(); takeSharedText(); backupReminder(); eveningNudge(); scheduleSync(0); });
   /* Memento zaten açıkken gelen #veri= bağlantısı sayfayı yeniden yüklemez. */
   window.addEventListener('hashchange', () => { if (idbReady) takeSharedText(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) eveningNudge(); });

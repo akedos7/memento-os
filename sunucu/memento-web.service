@@ -5,6 +5,9 @@ Description=Memento'nun dosyalarını bu makineye sun (127.0.0.1)
 User=memento
 EnvironmentFile=/etc/memento.conf
 ExecStart=/usr/bin/python3 -I /usr/local/lib/memento/sun.py
+# Eşitlemenin şifreli paketleri: /var/lib/memento
+StateDirectory=memento
+StateDirectoryMode=0700
 Restart=always
 RestartSec=5
 NoNewPrivileges=yes
