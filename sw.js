@@ -1,4 +1,4 @@
-const CACHE_NAME = 'memento-os-v29';
+const CACHE_NAME = 'memento-os-v30';
 const ASSETS = [
   './',
   './index.html',
@@ -35,6 +35,7 @@ const ASSETS = [
   './icons/serit-192.png',
   './icons/serit-512.png',
   './icons/serit-maskable-512.png',
+  './icons/serit-mark.png',
   './icons/sinaps-192.png',
   './icons/sinaps-512.png',
   './icons/sinaps-maskable-512.png',
