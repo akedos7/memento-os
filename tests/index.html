@@ -774,6 +774,12 @@ function run(w) {
     const d = send({ tur: 'not', silindi: true });
     return (r.guncel === 1 && kcal === 350 && notes === 0 && d.silinen === 1 && w.dayTotals('2026-12-21').kcal === 0) || [r, kcal, notes, d];
   }));
+  check('Bütçe kutusu Parity\'den ilk hareket gelince kalkar, değeri silinmez', () => withState('{ items: [], budget: 5000 }', () => {
+    const before = w.renderCashflowTool().includes('Aylık bütçe');
+    w.takeProtocolPayload({ tur: 'memento-veri', v: 1, kaynak: { uygulama: 'finans' }, kayitlar: [{ tur: 'finans.islem', kimlik: 'b1', veri: { tarih: '2026-12-21', tutar: -100, aciklama: 'market' } }] }, { quiet: true });
+    const after = w.renderCashflowTool().includes('Aylık bütçe');
+    return (before && !after && w.eval('state.budget') === 5000) || [before, after];
+  }));
   check('Alışverişte "Alındı" kaydı listeden düşürür', () => withState(`{ items: [{ id: 5, hub: 'envanter', folder: 'kitchen', title: 'süt', status: 'Kritik' }] }`, () => {
     w.markBought(5);
     return (w.shoppingList().length === 0 && w.eval('state.items[0].status') === 'Yeterli') || w.eval('state.items[0]');

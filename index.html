@@ -4140,7 +4140,9 @@
     const prevExp = moneyTotals(prev).expense;
     const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
     const elsewhere = cur.filter(i => i.hub !== 'finans');
-    const budget = state.budget || 0;
+    /* Bütçeyi Parity tutar; ondan ilk hareket gelince buradaki kalkar, yazılı değer silinmez. */
+    const budgetInParity = fromApp(state.items, 'finans');
+    const budget = budgetInParity ? 0 : state.budget || 0;
     const dayN = now.getDate(), monthDays = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
     return renderTwins() + `
       <div class="card">
@@ -4163,7 +4165,7 @@
           ${elsewhere.slice(0, 8).map(i => `<div class="week-row" style="cursor:pointer;" onclick="jumpToItem(${i.id})"><span class="t">${esc(i.title)}</span><span>${fmtAmount(i.amount)} ₺</span></div>`).join('')}
           ${elsewhere.length > 8 ? `<div class="week-row" style="color:var(--muted);">+${elsewhere.length - 8} kayıt daha</div>` : ''}
         </div>` : ''}
-        <div style="margin-top:8px;">${lbl('Aylık bütçe (₺, 0 = kapalı)')}<input type="number" ${NO_AUTOFILL} value="${budget || ''}" onchange="setBudget(this.value)" /></div>
+        ${budgetInParity ? '' : `<div style="margin-top:8px;">${lbl('Aylık bütçe (₺, 0 = kapalı)')}<input type="number" ${NO_AUTOFILL} value="${budget || ''}" onchange="setBudget(this.value)" /></div>`}
       </div>`;
   }
   function renderDebtsTool() {
