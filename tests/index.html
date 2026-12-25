@@ -735,6 +735,27 @@ function run(w) {
     const p = w.eval('moneyTwins()');
     return (p.length === 1 && p[0].bank.amount === -250) || p;
   }));
+  const fis = (kimlik, tutar, odeme) => ({ ...hrk(kimlik, tutar, 'market', 'Migros'), gizlilik: 'S3', veri: { ...hrk(kimlik, tutar, 'market', 'Migros').veri, cesit: 'fis', odeme, resim: '/9j/4AAQSkZJRg==' } });
+  check('Para: okunan fiş ile Parity\'nin aynı ödemesi, hangisi önce gelirse gelsin bir kez sayılır', () => [[0, 1], [1, 0]].map(sira => withState('{ items: [] }', () => {
+    const z = [zarf('goz-telefon', [fis('fis-1', -256.4, 'kart')]), zarf('finans', [hrk('k', -256.4, 'market')])];
+    sira.forEach(k => mvq(z[k]));
+    const t = para(), soru = w.eval('moneyTwins().length');
+    w.splitTwin(w.eval("state.items.find(i => i.receipt).id")); mvq(z[0]);
+    return t.expense === 256.4 && soru === 0 && w.eval("state.items.find(i => i.receipt).image").startsWith('data:image/jpeg') && para().expense === 512.8;
+  })).every(x => x === true));
+  check('Para: nakit fiş ve iki adaylı fiş kendiliğinden eşlenmez, sorulur; tek başına fiş gider sayılır', () => withState('{ items: [] }', () => {
+    mvq(zarf('goz-telefon', [fis('n', -50, 'nakit'), fis('t', -80, 'kart'), fis('y', -30, 'kart')]));
+    mvq(zarf('finans', [hrk('a', -50, 'market'), hrk('b', -80, 'market'), hrk('c', -80, 'market')]));
+    const t = para(), n = w.eval('moneyTwins().length');
+    return (t.expense === 370 && n === 2 && t.byCat['Market & Yemek'] === 370) || [t, n];
+  }));
+  check('protokol: nota eklenen JPEG alınır, başka içerik resim olmaz, not silinince gider', () => withState('{ items: [] }', () => {
+    const not = (kimlik, resim) => ({ tur: 'not', kimlik, veri: { metin: 'Buzdolabı', alan: 'hafiza', klasor: 'zettel', resim } });
+    mvq(zarf('goz-telefon', [not('a', '/9j/4AAQSkZJRg=='), not('b', '"><img src=x onerror=1>'), not('c', 'iVBORw0KGgo=')]));
+    const r = ['a', 'b', 'c'].map(k => w.eval(`state.items.find(i => i.mv === 'goz-telefon/${k}').image`));
+    mvq(zarf('goz-telefon', [{ tur: 'not', kimlik: 'a', silindi: true }]));
+    return (r[0] === 'data:image/jpeg;base64,/9j/4AAQSkZJRg==' && !r[1] && !r[2] && w.eval('state.items.length') === 2) || r;
+  }));
   // S4 sızıntısı
   check('IBAN ve kart numarası S4 olur, sıradan sayılar olmaz', () => {
     const lv = t => w.itemLevel({ hub: 'talamus', folder: 'inbox', title: t });
