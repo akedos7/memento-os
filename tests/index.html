@@ -355,6 +355,13 @@ function run(w) {
     const kg = w.eval('state.weightLog.map(x => x.kg).join()');
     return (kg === '61' && !w.location.hash) || kg;
   }));
+  check('Doppler dersinden gelen #ben günün sorusunu açar', () => withState('{ items: [] }', () => {
+    w.history.replaceState(null, '', w.location.pathname + '#ben');
+    w.takeSharedText();
+    const open = w.document.getElementById('benModal')?.classList.contains('open');
+    w.closeBen();
+    return (open && !w.location.hash) || [open, w.location.hash];
+  }));
   check('İki pencere: eklenen, silinen ve değişen kayıtlar birleşir', () => {
     const it = (id, title) => ({ id, title });
     const base = { items: [it(3, 'c'), it(2, 'b'), it(1, 'a')], budget: 0, dayLog: { x: { waterMl: 0 } }, workoutLog: [] };

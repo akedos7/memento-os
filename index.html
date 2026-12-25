@@ -5219,11 +5219,13 @@
   function takeSharedText() {
     /* Veri # kısmında gelir: tarayıcı orayı sunucuya göndermez. ?veri= ve ?uyku= eski uygulama sürümleri için okunur. */
     const h = new URLSearchParams(location.hash.slice(1));
-    const p = ['veri', 'uyku', 'title', 'text', 'url'].some(k => h.has(k)) ? h : new URLSearchParams(location.search);
+    const p = ['veri', 'uyku', 'title', 'text', 'url', 'ben'].some(k => h.has(k)) ? h : new URLSearchParams(location.search);
     if (![...p.keys()].length) return;
     history.replaceState(null, '', location.pathname);
     if (p.has('z')) { openZ(); return; }
     if (p.has('ara')) { openSearch(); return; }
+    /* Doppler'in akşam dersi bitince günün sorusuna buradan geçilir; 19.00'dan önceyse Ben ekranı açılır. */
+    if (p.has('ben')) { openBen('bugun'); return; }
     if (p.has('veri')) { receivePayload(decodeSleepB64(p.get('veri'))); return; }
     if (p.has('uyku')) { receivePayload(decodeSleepB64(p.get('uyku'))); return; }
     const text = [p.get('title'), p.get('text'), p.get('url')].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
