@@ -847,6 +847,7 @@
   <div>
     <div class="drawer-section-lbl">Obsidian, Yedek & Sistem</div>
     <button class="drawer-item" onclick="closeDrawer(); openSearch();">Ara</button>
+    <button class="drawer-item" onclick="closeDrawer(); openBen();">Ben (soru, kararlar, tahmin, geçmiş)</button>
     <button class="drawer-item" onclick="closeDrawer(); openZ();">Gün Sonu (Z Raporu)</button>
     <button class="drawer-item" onclick="closeDrawer(); openWeekly();">Haftalık Gözden Geçirme</button>
     <button class="drawer-item" onclick="exportVaultZip(); closeDrawer();">Obsidian Kasası (.zip, not başına dosya)</button>
@@ -920,6 +921,7 @@
   <div class="modal-card" id="lockBody"></div>
 </div>
 
+<script src="ben.js"></script>
 <script>
   const FONTS = [
     { id: 'jakarta', name: 'Plus Jakarta', css: "'Plus Jakarta Sans', sans-serif" },
@@ -1067,6 +1069,7 @@
     bodyDaily: [],
     dayLog: {},
     zReports: {},
+    ben: {},
     synapses: {},
     assoc: {},
     cooc: {},
@@ -1102,7 +1105,8 @@
     out.bio = { ...base.bio, ...(out.bio || {}) };
     out.outfit = { ...base.outfit, ...(out.outfit || {}) };
     ['cop', 'workoutLog', 'weightLog', 'sleepLog', 'bodyDaily', 'suggestions', 'declinedNames'].forEach(k => { if (!Array.isArray(out[k])) out[k] = []; });
-    ['dayLog', 'zReports', 'synapses', 'assoc', 'cooc', 'mvSilinen'].forEach(k => { if (!out[k] || typeof out[k] !== 'object' || Array.isArray(out[k])) out[k] = {}; });
+    ['dayLog', 'zReports', 'ben', 'synapses', 'assoc', 'cooc', 'mvSilinen'].forEach(k => { if (!out[k] || typeof out[k] !== 'object' || Array.isArray(out[k])) out[k] = {}; });
+    benClean(out.ben);
     out.cop = out.cop.filter(i => i && Date.now() - i.silindi < TRASH_MS);
     out.meals.forEach((m, k) => { if (!m.id) m.id = k + 1; });
     if (!out.fontId) out.fontId = 'jakarta';
@@ -1426,6 +1430,8 @@
     if (plain(mine) && plain(theirs)) {
       /* Kutunun iki ayrı anahtarı alan alan karışmaz; en son kurulan geçerlidir. */
       if (name === 'kutu' && mine.anahtar !== theirs.anahtar) return (theirs.kur || 0) > (mine.kur || 0) ? theirs : mine;
+      /* Günün sorusu iki cihazda ayrı seçildiyse alanları karışmaz; cevaplanan geçerlidir. */
+      if (mine.durum && theirs.durum && mine.tur && theirs.tur) return mine.durum === 'acik' ? theirs : mine;
       const bo = plain(base) ? base : {}, out = {};
       new Set([...Object.keys(mine), ...Object.keys(theirs)]).forEach(k => {
         const v = merge3(bo[k], mine[k], theirs[k], k);
@@ -3329,6 +3335,7 @@
                       <button class="btn btn-xs" onclick="toggleDone(${it.id})">${it.done ? 'Geri Al' : '✓'}</button>
                       ${(it.status || hub.folders.find(f => f.id === it.folder)?.statuses) && !(it.dueDate && it.folder === 'docs') ? `<button class="btn btn-xs" onclick="cycleStatus(${it.id})">Durum</button>` : ''}
                       <button class="btn btn-xs" onclick="openRoute(${it.id})">Taşı</button>
+                      ${it.folder === 'decision' && benOpen(it) ? `<button class="btn btn-xs" onclick="benEdit=${it.id}; openBen('karar');">${it.karar?.neden ? 'Neden' : 'Nedenini yaz'}</button>` : ''}
                     </div>
                     <button class="btn btn-xs" onclick="delItem(${it.id})">Sil</button>
                   </div>
@@ -3417,6 +3424,8 @@
     const it = state.items.find(i => i.id === id);
     if (!it) return;
     it.level = LEVEL_KEYS[(LEVEL_KEYS.indexOf(itemLevel(it)) + 1) % LEVEL_KEYS.length];
+    /* Kaydın başlığı, ona sorulan sorunun cevabında da yazar. */
+    if (it.level === 'S4') state.items.forEach(a => { if (a.soru?.ref === id) a.level = 'S4'; });
     save(); renderSingleHub(it.hub);
   }
 
@@ -3586,6 +3595,7 @@
     });
     [...words.values()].filter(e => e.now >= 4 && e.now >= 2 * (e.before + 1)).sort((a, b) => b.now - a.now).slice(0, 2)
       .forEach(e => out.push({ key: 'konu-' + e.word, text: `Son iki haftada sık geçiyor: "${e.word}" (${e.now} kayıt).` }));
+    out.push(...benLinks(now));
     return out;
   }
 
@@ -3625,6 +3635,7 @@
       `\n## Çağrışımlar (birlikte geçen kelimeler)\n${coocList(Infinity).filter(x => ok.pair(x.a, x.b)).slice(0, 20).map(x => `- ${x.a} ↔ ${x.b} · güç ${num(x.w)}`).join('\n') || '- Yok'}\n` +
       `\n## Kalıplar (gözlem)\n${insights().filter(ok.insight).map(x => `- ${x.text}`).join('\n') || '- Henüz yeterli veri yok'}\n` +
       `\n## Hedefler (Akış › Hedefler)\n${goalProgress().filter(x => itemLevel(x.g) !== 'S4').map(x => `- ${x.g.title} · bu hafta ${x.week} kayıt · toplam ${x.total}${x.idleDays >= 14 ? ` · ${x.idleDays} gündür dokunulmadı` : ''}`).join('\n') || '- Yok'}\n` +
+      benMarkdown() +
       `\n## Belirsiz kayıtlar (${unsure.length})\nKurallar bunları yerleştiremedi. S3 ve üstü burada yok.\n${unsure.map(i => `- memento_id: ${i.id} · ${JSON.stringify(i.title)}`).join('\n') || '- Yok'}\n` +
       `\n## Geçerli alan ve klasörler\n| alan | klasor | ad |\n|---|---|---|\n${HUBS.flatMap(h => h.folders.map(f => `| ${h.id} | ${f.id} | ${h.name} · ${f.name} |`)).join('\n')}\n`;
   }
@@ -4989,6 +5000,8 @@
       return `<div class="week-row" style="cursor:pointer;" onclick="jumpToItem(${it.id})"><span class="t">${it.done ? '✓ ' : ''}${esc(it.title)}</span><span style="color:var(--muted); font-size:11.5px; white-space:nowrap;">${esc(placeName(it.hub, it.folder))}</span></div>`;
     }).join('') + (res.length > 40 ? `<div class="week-row" style="color:var(--muted);">+${res.length - 40} sonuç daha</div>` : '')
       : '<div class="week-row" style="color:var(--muted);">Sonuç yok</div>';
+    const words = fold(q).trim().split(/\s+/), past = benPast().filter(e => { const hay = fold(`${benPastText(e)} ${e.g}`); return words.every(w => hay.includes(w)); });
+    if (past.length) box.innerHTML += `<div class="week-sec"><h4>Geçmişinden (${past.length})</h4>${past.slice(0, 15).map(e => `<div class="week-row"><span class="t">${esc(benPastText(e))}</span><span style="color:var(--muted); font-size:11.5px; white-space:nowrap;">${esc(e.g)}</span></div>`).join('')}</div>`;
   }
   function jumpToItem(id) {
     const it = state.items.find(i => i.id === id);
@@ -5938,7 +5951,7 @@
   const blankState = () => normalizeState(null);
   async function setSafeAside(box) {
     await imgTx('readwrite', st => { st.put(box, `__kasa_eski_${Date.now()}__`); st.delete(SAFE_KEY); st.delete(SAFE_REMEMBER); st.delete(SAFE_SYNC); }, 'state');
-    [SAFE_FLAG, SYNC_FLAG, DRAFT_KEY, TOPIC_KEY].forEach(k => localStorage.removeItem(k));
+    [SAFE_FLAG, SYNC_FLAG, DRAFT_KEY, TOPIC_KEY, BEN_KEY].forEach(k => localStorage.removeItem(k));
   }
 
   /* ---- Kilit ekranı ---- */
@@ -6659,10 +6672,10 @@
   renderAll();
   showDraft();
   const imagesReady = loadImages();
-  loadStateFromIdb().then(() => { if (consolidate()) save(); takeSharedText(); backupReminder(); eveningNudge(); scheduleSync(0); scheduleBox(1500); });
+  loadStateFromIdb().then(() => { if (consolidate()) save(); takeSharedText(); backupReminder(); eveningNudge(); benNudge(); scheduleSync(0); scheduleBox(1500); });
   /* Memento zaten açıkken gelen #veri= bağlantısı sayfayı yeniden yüklemez. */
   window.addEventListener('hashchange', () => { if (idbReady) takeSharedText(); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) eveningNudge(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { eveningNudge(); benNudge(); } });
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
 </script>
 <script src="gorunum.js"></script>

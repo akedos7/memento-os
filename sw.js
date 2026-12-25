@@ -1,4 +1,4 @@
-const CACHE_NAME = 'memento-os-v30';
+const CACHE_NAME = 'memento-os-v31';
 const ASSETS = [
   './',
   './index.html',
@@ -23,6 +23,7 @@ const ASSETS = [
   './fonts/plus-jakarta-sans-latin.woff2',
   './fonts/quicksand-latin-ext.woff2',
   './fonts/quicksand-latin.woff2',
+  './ben.js',
   './gorunum.css',
   './gorunum.js',
   './manifest-iz.json',

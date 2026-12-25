@@ -33,7 +33,7 @@ Amaç: Memento kullanıcıyı tanısın. `02-Bilgi/Ben.md` yoksa `Sablonlar/Ben.
 - Her madde tek satır, sonunda kaynak: `(memento_id: 1734700000000)` ya da `(Hafiza.md, 2026-12-20)`. Kaynaksız bilgi yazma.
 - Yalnızca notlarda açıkça geçeni yaz. Çıkarım yaparsan `(tahmin)` ekle. Tanı koyma, kişiliği yargılama.
 - Bilgi değiştiyse eskisini silme: `Değişenler` altına tarihiyle taşı. Kullanıcı yanlış dediği maddeyi silebilir; bir daha ekleme.
-- `01-Ham/_beyin/Hafiza.md` içindeki öğretilenler, güçlü bağlar ve kalıplar da kaynaktır.
+- `01-Ham/_beyin/Hafiza.md` içindeki öğretilenler, güçlü bağlar, kalıplar, kararların nedenleri ve yazı tarzı da kaynaktır.
 - Gizlilik: `Ben.md` en az S3'tür. S3 notlardan yalnızca başlık düzeyinde bilgi al; S4 hiç girmez.
 
 ## Belirsiz kayıtlar ve `_oneriler.json`

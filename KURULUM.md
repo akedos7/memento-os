@@ -157,7 +157,20 @@ Hedeflerini **Akış › Hedefler** klasörüne yaz (Claude da Ben.md'den hedef 
 
 Hangi beyin ilkesini ne kadar kullandığımız [BEYIN.md](BEYIN.md) dosyasında.
 
-**Haftalık Gözden Geçirme** altında **Fark ettiklerim** bölümü son 4 haftanın kalıplarını yazar: hangi gün daha çok harcadığın, az uyuduğun günlerde odak ve ruh halinin nasıl değiştiği, odak saatlerin, frenden vazgeçtiklerin, sıklaşan konular. Veri azsa susar. Bunlar gözlemdir, neden-sonuç değil.
+**Haftalık Gözden Geçirme** altında **Fark ettiklerim** bölümü son 4 haftanın kalıplarını yazar: hangi gün daha çok harcadığın, az uyuduğun günlerde odak ve ruh halinin nasıl değiştiği, odak saatlerin, frenden vazgeçtiklerin, sıklaşan konular; uyku, nabız, adım, harcama, odak ve ruh hâli arasındaki bağlar. Veri azsa susar. Bunlar gözlemdir, neden-sonuç değil.
+
+### Ben: Memento sana benzesin
+
+Menüdeki **Ben** bölümünde altı sekme var:
+
+- **Bugün:** akşam 19.00'dan sonra o gün yaptıklarından biri için tek soru sorar ("Neden?"). Yazarak ya da söyleyerek cevapla; cevap Hafıza › Psikoloji & İçgörü'ye düşer. Gece 05.00'e kadar aynı gün sayılır.
+- **Kararlar:** neyi neden seçtiğini yaz. Seçtiğin süre dolunca "bugün olsa yine öyle mi yapardın?" diye sorar. Frende "Aldım" dediklerini de bir ay sonra sorar.
+- **Tahmin:** frendeki isteği alıp almayacağını ve bir sonraki gününü tahmin eder, sonucu kayıtlarından kendisi okur. Frende sonuçlanmış en az 3 istek, diğerlerinde en az 14 günlük kayıt ister.
+- **Ben olsam:** soruna kararlarına, kurallarına ve pişmanlıklarına bakarak cevap arar. İstersen aynı kayıtları Claude'a yollayıp senin ağzından cevap alırsın.
+- **Tarzım:** WhatsApp dökümünde kendi adını seçersin, yalnız senin mesajların okunur. Karşı tarafın mesajları saklanmaz.
+- **Geçmiş:** fotoğrafların günü ve en yakın şehri, takvim (.ics), eski notlar (.txt, .md, Google Keep). Fotoğrafın kendisi alınmaz.
+
+**Claude için:** [Claude Console](https://platform.claude.com/settings/keys)'dan API anahtarı al, **Ben olsam › Claude ayarı**'na gir. API, Claude aboneliğinden ayrı ödenir. Yalnız düğmeye bastığında gider; ne gideceğini önceden görürsün, S4 kayıt giremez. Anahtar eşitlenmez ve yedeğe girmez; şifreleme açıksa cihazda şifreli durur, kapalıysa Memento kapanınca unutulur. Ek ödeme istemezsen **Metni kopyala** ile Claude uygulamasına yapıştır.
 
 ### Claude ile öğrenme (sunucusuz)
 

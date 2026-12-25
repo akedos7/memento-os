@@ -854,6 +854,79 @@ function run(w) {
     w.markBought(5);
     return (w.shoppingList().length === 0 && w.eval('state.items[0].status') === 'Yeterli') || w.eval('state.items[0]');
   }));
+  /* ---- Ben (ben.js) ---- */
+  const J = x => JSON.stringify(x), DAY = 864e5, today = w.localISO();
+  const at = (n, h = 12) => { const d = new Date(); d.setHours(h, 0, 0, 0); d.setDate(d.getDate() - n); return d.getTime(); };
+  const withBen = (s, fn) => withState(J(s), () => { w.eval('relatedIndex = null'); return fn(); });
+  check('ben: gece 02.40 hâlâ önceki gün, 05.00 yeni gün', () => {
+    const a = w.eval("benDay(new Date(2026, 11, 25, 2, 40).getTime())"), b = w.eval("benDay(new Date(2026, 11, 25, 5, 1).getTime())");
+    return (a === '2026-12-24' && b === '2026-12-25') || [a, b];
+  });
+  const night = new Date(new Date().setHours(21, 0, 0, 0)).getTime();
+  const G = 'Ekran özeti, 25 Aralık Cuma: 5 sa 45 dk. Valorant 1 sa 20 dk, YouTube 25 dk. Aynı anda: önde Valorant, arkada Spotify 3 sa 30 dk (en çok Gülpembe). Çalanlar: Gülpembe (Barış Manço, Spotify, 2 sa 20 dk).';
+  check('ben: Göz özetinde en uzun süren uygulama', () => withBen({ items: [{ id: night - 3600e3, hub: 'hafiza', folder: 'media', title: G, mv: 'goz/gun-2026-12-25' }] }, () => {
+    const q = w.benToday(night); return (q.tur === 'ekran' && q.metin.includes('1 sa 20 dk "Valorant"')) || q; }));
+  check('ben: gündüz soru yok, akşam bir kez seçilir', () => withBen({ items: [] }, () => {
+    const noon = new Date(new Date().setHours(14, 0, 0, 0)).getTime();
+    const a = w.benToday(noon), b = w.benToday(night), c = w.benToday(night); return (a === null && b.metin && b.metin === c.metin) || [a, b, c]; }));
+  check('ben: cevap kayda düşer, karar nedenini alır', () => withBen({ items: [{ id: night - 3600e3, hub: 'talamus', folder: 'decision', title: 'İşi değiştirmiyorum' }] }, () => {
+    const q = w.benToday(night); w.benAnswer(q.iso, 'ekibi seviyorum');
+    const [a, d] = w.eval('state.items'); return (q.tur === 'karar' && a.title === 'ekibi seviyorum' && a.folder === 'psych' && d.karar.neden === 'ekibi seviyorum' && w.benToday(night).durum === 'cevap') || [q, a, d]; }));
+  check('ben: S4 kayıttan soru çıkmaz, sonradan S4 olursa cevap da S4 olur', () => withBen({ items: [{ id: night - 3600e3, hub: 'talamus', folder: 'decision', title: 'gizli karar', level: 'S4' }, { id: 5, hub: 'talamus', folder: 'decision', title: 'x', level: 'S3' }, { id: 6, hub: 'hafiza', folder: 'psych', title: 'y', soru: { tur: 'karar', ref: 5 } }] }, () => {
+    const q = w.benToday(night); w.cycleLevel(5);
+    return (!q.ref && w.eval('state.items.find(i => i.id === 6).level') === 'S4') || [q, w.eval('state.items')]; }));
+  check('ben: zamanı gelen karar "yine öyle mi" diye sorulur, sonuç yazılır', () => withBen({ items: [{ id: at(100), hub: 'talamus', folder: 'decision', title: 'Araba almadım', karar: { secim: 'toplu taşıma', neden: 'park yok', at: at(100), sor: at(10) } }] }, () => {
+    const q = w.benToday(night); w.benAnswer(q.iso, 'kışın zor oldu', -1);
+    const i = w.eval('state.items.find(i => i.karar)'); return (q.tur === 'karar-sonuc' && i.sonuc.p === -1 && w.benDueReviews().length === 0) || [q, i]; }));
+  const brake = (id, amount, r) => ({ id, hub: 'odak', folder: 'brake', title: 'istek ' + id, amount, brakeKind: 'harcama', ...(r ? { brakeResult: r, done: true } : { cooldownUntil: Date.now() + DAY }) });
+  check('ben: frende tahmin ve kendi kendine sonuç', () => withBen({ items: [brake(1, -1000, 'vazgecti'), brake(2, -1100, 'vazgecti'), brake(3, -900, 'vazgecti'), brake(4, -1000)] }, () => {
+    w.benMakeGuesses(); const g = w.eval("state.ben.tahmin.f4"), t = w.benGuessText(g).metin;
+    w.brakeDecide(4, 'vazgecti'); w.benSettle(); const c = w.benCloseness();
+    return (g.evet === false && t.includes('almazsın') && c.n === 1 && c.hit === 1) || [g, t, c]; }));
+  const daily = f => Array.from({ length: 42 }, (_, n) => { const d = new Date(at(n + 1)); return f(d, w.localISO(d)); });
+  check('ben: haftanın gününe göre adım tahmini', () => withBen({ bodyDaily: daily((d, date) => ({ date, steps: d.getDay() === 0 ? 12000 : d.getDay() < 4 ? 9000 : 3000 })) }, () => {
+    const next = [1, 2, 3, 4, 5, 6, 7].map(n => new Date(at(-n))).find(d => d.getDay() === 0), g = w.benForecast('adim', w.localISO(next));
+    return (g && g.evet && g.k === 6 && g.n === 6) || g; }));
+  check('ben: 14 günden az veride tahmin yok', () => withBen({ bodyDaily: daily((d, date) => ({ date, steps: 100 * d.getDate() })).slice(0, 10) }, () => w.benForecast('adim', today) === null));
+  const WA = ['12.03.2024 21:15 - Mesajlar uçtan uca şifrelidir', '12.03.2024 21:15 - Ayşe: karşı tarafın gizli sözü', '12.03.2024 21:16 - Ali Can: aynen kanka geliyom', 'ikinci satır', '12.03.2024 21:17 - Ali Can: <Medya dahil edilmedi>', '[12.03.2024, 21:18:09] Ali Can: tamam 😂'].join('\n');
+  check('ben: WhatsApp dökümünden yalnız seçilen kişinin sözleri', () => {
+    const s = w.waSenders(WA), m = w.waMine(WA, 'Ali Can').mesajlar;
+    return (J(s) === J([['Ali Can', 3], ['Ayşe', 1]]) && J(m) === J(['aynen kanka geliyom\nikinci satır', 'tamam 😂'])) || [s, m]; });
+  check('ben: tarz karşı tarafı ve hesap numarasını tutmaz', () => {
+    const s = w.benStyle([...w.waMine(WA, 'Ali Can').mesajlar, 'iban TR12 0001 2345 6789 0123 4567 89']);
+    return (s.n === 2 && s.emoji['😂'] === 1 && !/gizli|TR12/.test(J(s))) || s; });
+  check('ben: Kulak kaydında başkasının satırı alınmaz', () => J(w.eval('benOwnLines')('09:05 Nasılsın\n09:06 Ayşe: İyiyim\n09:07 Hadi, çıkalım')) === J(['Nasılsın', 'Hadi, çıkalım']));
+  check('ben: Claude metnine başkasının sözü ve S4 girmez', () => withBen({ items: [{ id: at(1), hub: 'hafiza', folder: 'zettel', title: '09:05 Kulaklık pahalı\n09:06 Ayşe: kulaklık alma', mv: 'kulak/soz-1' }, { id: at(2), hub: 'talamus', folder: 'decision', title: 'kulaklık parolası', level: 'S4' }] }, () => {
+    const p = w.benPackage('kulaklık alayım mı').text; return (p.includes('Kulaklık pahalı') && !p.includes('Ayşe') && !p.includes('parolası')) || p; }));
+  check('ben: pişman olunan benzer karar cevapta çıkar', () => withBen({ items: [{ id: at(90), hub: 'talamus', folder: 'decision', title: 'Kulaklık aldım', karar: { neden: 'indirimdeydi' }, sonuc: { p: -1, not: 'hiç takmadım' } }] }, () => {
+    const s = w.benLocal('yeni kulaklık alayım mı').says.join(' '); return (s.includes('pişman') && s.includes('hiç takmadım')) || s; }));
+  check('ben: takvim dosyası, gelecekteki etkinlik alınmaz', () => {
+    const r = w.benICS('BEGIN:VEVENT\r\nUID:1\r\nDTSTART:20240505T100000\r\nSUMMARY:Diş\\, kontrol\r\nLOCATION:Kadıköy\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:2\r\nDTSTART;VALUE=DATE:20990101\r\nSUMMARY:Uzak\r\nEND:VEVENT');
+    return (r.later === 1 && r.out.length === 1 && r.out[0].g === '2024-05-05' && r.out[0].m === 'Diş, kontrol') || r; });
+  check('ben: fotoğraf EXIF tarihi ve yeri', () => {
+    const b = new Uint8Array(400), v = new DataView(b.buffer), T = 12; b.set([0x45, 0x78, 0x69, 0x66, 0, 0], 6); b.set([0x49, 0x49, 42, 0], T); v.setUint32(T + 4, 8, true);
+    const e = (o, tag, type, n, val) => { v.setUint16(T + o, tag, true); v.setUint16(T + o + 2, type, true); v.setUint32(T + o + 4, n, true); v.setUint32(T + o + 8, val, true); };
+    v.setUint16(T + 8, 2, true); e(10, 0x132, 2, 20, 200); e(22, 0x8825, 4, 1, 50);
+    v.setUint16(T + 50, 4, true); e(52, 1, 2, 2, 0x4e); e(64, 2, 5, 3, 120); e(76, 3, 2, 2, 0x45); e(88, 4, 5, 3, 150);
+    [[41, 1], [0, 1], [0, 1]].forEach((x, i) => { v.setUint32(T + 120 + i * 8, x[0], true); v.setUint32(T + 124 + i * 8, x[1], true); });
+    [[29, 1], [0, 1], [0, 1]].forEach((x, i) => { v.setUint32(T + 150 + i * 8, x[0], true); v.setUint32(T + 154 + i * 8, x[1], true); });
+    b.set([...'2023:07:14 10:00:00'].map(c => c.charCodeAt(0)), T + 200);
+    const r = w.benExif(b.buffer); return (r && r.g === '2023-07-14' && r.y === 'İstanbul') || r; });
+  check('ben: az uyunan günlerdeki harcama farkı bulunur', () => {
+    const items = [], sleepLog = daily((d, date) => { const low = d.getDate() % 2; items.push({ id: d.getTime(), hub: 'finans', folder: 'cashflow', title: 'market', amount: low ? -900 - d.getDay() : -200 - d.getDay() }); return { date, bed: low ? '03:00' : '23:00', wake: '08:00' }; });
+    return withBen({ items, sleepLog }, () => { const l = w.benLinks().find(x => x.key === 'hal-uyku-harcama'); return !!l || [w.benLinks(), [...w.benSeries('harcama')].slice(0, 3)]; }); });
+  check('ben: rastgele veride bağ uydurmaz', () => {
+    let s = 11; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
+    return withBen({ sleepLog: daily((d, date) => ({ date, bed: '00:00', wake: `0${5 + Math.floor(r() * 5)}:30` })), zReports: Object.fromEntries(daily((d, date) => [date, { mood: 1 + Math.floor(r() * 5) }])) }, () => w.benLinks().length === 0 || w.benLinks()); });
+  check('ben: iki cihazda seçilen soru karışmaz, cevaplanan kalır', () => {
+    const m = w.merge3({ ben: { soru: {} } }, { ben: { soru: { a: { tur: 'genel', n: 1, durum: 'acik' } } } }, { ben: { soru: { a: { tur: 'karar', ref: 5, durum: 'cevap' } } } });
+    return J(m.ben.soru.a) === J({ tur: 'karar', ref: 5, durum: 'cevap' }) || m; });
+  check('ben: bozuk yedek satırları atılır', () => {
+    const b = w.normalizeState({ ben: { tahmin: { "x');alert(1)//": { tur: 'fren', p: 1 }, f1: { tur: 'yok', p: 1 }, f2: { tur: 'fren', p: 0.6 } }, gecmis: { a: null } } }).ben;
+    return (J(Object.keys(b.tahmin)) === '["f2"]' && !Object.keys(b.gecmis).length) || b; });
+  check('ben: bütün sekmeler çizilir', () => withBen({ items: [brake(4, -1000)] }, () => {
+    const bad = ['bugun', 'karar', 'tahmin', 'olsam', 'tarz', 'gecmis'].filter(t => { w.openBen(t); return w.document.getElementById('benBody').textContent.length < 40; });
+    w.closeBen(); return !bad.length || bad; }));
 }
 
 if (!LOCAL) {
