@@ -262,9 +262,11 @@ Bankadan, SMS'ten ya da bildirimden okunan bir para hareketi.
 | `aciklama` | hayır* | En çok 200 karakter. |
 | `karsiTaraf` | hayır* | Satıcı ya da gönderen, en çok 120 karakter. *`aciklama` ya da `karsiTaraf`tan biri olmalı. |
 | `kategori` | hayır | `market`, `kira`, `ulasim`... serbest, en çok 40 karakter. |
+| `cesit` | hayır | `fis`: fotoğrafı çekilen fişten okundu, bankadan değil (Fovea). |
+| `odeme` | hayır | Yalnız fişte: `nakit` ya da `kart`. |
 | `hesap` | hayır | Hesabın kullanıcı verdiği kısa adı (`"Ziraat vadesiz"`). **Hesap ya da kart numarası yazılmaz** (S4). |
 
-Memento toplamları Parity ile aynı kuralla yapar: `kategori: "ic-transfer"` (kendi hesapları arası) gelire de gidere de girmez. Artı tutarlı kayıt `maas`, `gelir`, `transfer`, `nakit` ya da kategorisizse gelirdir; `diger`de yalnız açıklamasında "iade" geçiyorsa, öbür kategorilerde her zaman iadedir ve o kategorinin giderinden düşülür. Elle yazılmış aynı tutarlı, en çok bir gün aralı kayıt varsa Memento ikisinin aynı hareket olup olmadığını sorar.
+Memento toplamları Parity ile aynı kuralla yapar: `kategori: "ic-transfer"` (kendi hesapları arası) gelire de gidere de girmez. Artı tutarlı kayıt `maas`, `gelir`, `transfer`, `nakit` ya da kategorisizse gelirdir; `diger`de yalnız açıklamasında "iade" geçiyorsa, öbür kategorilerde her zaman iadedir ve o kategorinin giderinden düşülür. Elle yazılmış aynı tutarlı, en çok bir gün aralı kayıt varsa Memento ikisinin aynı hareket olup olmadığını sorar. Başka uygulamadan gelen harcama da elle yazılmış sayılır; nakit olmayan fişin tek bir banka eşi varsa sorulmadan eşlenir ve toplama bir kez girer.
 
 Memento'da: Finans › Gelir & Gider. Aynı banka işlemini iki kez okumamak için `kimlik`, bankanın işlem numarasından ya da `tarih+tutar+karsiTaraf`ın özetinden üretilmeli.
 
@@ -276,6 +278,7 @@ Serbest metin, kullanıcının Memento'ya yazdığı gibi.
 |---|---|---|
 | `metin` | evet | En çok 1000 karakter. |
 | `alan`, `klasor` | hayır | Memento'daki hedef (`finans` / `cashflow` gibi). İkisi de geçerliyse oraya gider; yoksa Memento'nun sınıflandırıcısı karar verir. |
+| `resim` | hayır | Notla saklanacak küçük JPEG, dolgulu base64 (base64url değil), en çok 400000 karakter. 2 MB'lık zarf sınırına sığması gönderenin işidir. |
 | `tamamlandi` | hayır | `true` ise yapılmış olarak yazılır (Felid'in "kum temizlendi" kaydı gibi). |
 
 Felid (`envanter` / `home`) ve Pulsar (`finans` / `market`, günde bir özet) bu türü kullanır.
