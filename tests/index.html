@@ -866,6 +866,10 @@ function run(w) {
   const G = 'Ekran özeti, 25 Aralık Cuma: 5 sa 45 dk. Valorant 1 sa 20 dk, YouTube 25 dk. Aynı anda: önde Valorant, arkada Spotify 3 sa 30 dk (en çok Gülpembe). Çalanlar: Gülpembe (Barış Manço, Spotify, 2 sa 20 dk).';
   check('ben: Göz özetinde en uzun süren uygulama', () => withBen({ items: [{ id: night - 3600e3, hub: 'hafiza', folder: 'media', title: G, mv: 'goz/gun-2026-12-25' }] }, () => {
     const q = w.benToday(night); return (q.tur === 'ekran' && q.metin.includes('1 sa 20 dk "Valorant"')) || q; }));
+  check('ben: telefonun Göz özeti de sorulur, akışı kanıt sayılmaz', () => withBen({ items: [
+    { id: night - 3600e3, hub: 'hafiza', folder: 'media', title: 'Ekran özeti (telefon), 25 Aralık Cuma: 3 sa 5 dk. Instagram 1 sa 10 dk, YouTube 50 dk. Çalanlar: Gülpembe (Barış Manço, Spotify, 2 sa 20 dk).', mv: 'goz-telefon/gun-2026-12-25' },
+    { id: night - 3500e3, hub: 'hafiza', folder: 'zettel', title: 'Telefon akışı, 25 Aralık Cuma: 20.00-21.00 Instagram.', mv: 'goz-telefon/akis-2026-12-25' }] }, () => {
+    const q = w.benToday(night), r = w.eval('benRecall')('telefon akışı'); return (q.tur === 'ekran' && q.metin.includes('1 sa 10 dk "Instagram"') && !r.some(x => x.id === night - 3500e3)) || [q, r]; }));
   check('ben: gündüz soru yok, akşam bir kez seçilir', () => withBen({ items: [] }, () => {
     const noon = new Date(new Date().setHours(14, 0, 0, 0)).getTime();
     const a = w.benToday(noon), b = w.benToday(night), c = w.benToday(night); return (a === null && b.metin && b.metin === c.metin) || [a, b, c]; }));

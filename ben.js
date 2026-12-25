@@ -46,8 +46,8 @@ function benLongest(text) {
   return best;
 }
 const BEN_BILLS = ['kira', 'fatura', 'aidat', 'elektrik', 'doğalgaz', 'su faturası', 'internet', 'kredi', 'taksit', 'vergi', 'sigorta'];
-/* Göz günde bir özet bırakır: ilk cümle günün toplamı, "Aynı anda" ve "Çalanlar" bölümleri başka şeyin süresidir. */
-const benIsScreen = i => /^goz\/gun-/.test(i.mv || '');
+/* Göz bilgisayardan (goz) ve telefondan (goz-telefon) günde birer özet bırakır: ilk cümle günün toplamı, "Aynı anda" ve "Çalanlar" bölümleri başka şeyin süresidir. */
+const benIsScreen = i => /^goz(-telefon)?\/gun-/.test(i.mv || '');
 const benScreenTop = i => benLongest(`${i.title}\n${i.note || ''}`.replace(/^Ekran özeti[^:]*:[^.]*\.\s*/, '').split(/Aynı anda:|Çalanlar:/)[0]);
 /* Kulak kaydında başkasının satırı "09:06 Ad: ..." diye gelir. Yalnız onun söyledikleri kalır. */
 const benIsHeard = i => /^kulak\/soz-/.test(i.mv || '');
@@ -586,7 +586,7 @@ function benRecall(q, limit = 20) {
   const assoc = list => [...act].reduce((t, [s, a]) => t + (list.includes(s) ? Math.min(0.5, a) * idf(s) * 0.5 : 0), 0);
   const out = [];
   /* Sayfa başlıkları ve ekran akışı onun kararı değildir; sorunun kelimesi rastgele geçer diye katılmaz. */
-  state.items.filter(i => benOpen(i) && !/^goz\/(sayfa|akis)-/.test(i.mv || '')).forEach(i => {
+  state.items.filter(i => benOpen(i) && !/^goz(-telefon)?\/(sayfa|akis)-/.test(i.mv || '')).forEach(i => {
     const kind = benKind(i), extra = i.karar ? extractStems(`${i.karar.secim} ${i.karar.diger} ${i.karar.neden}`) : [], list = [...(ix.stems.get(i.id) || []), ...extra], s = hit(list) + assoc(list);
     if (s > 0) out.push({ tur: kind, id: i.id, s: s * w[kind] * (1 + (i.mem?.e || 0) * 0.3) });
   });
