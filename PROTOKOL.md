@@ -264,6 +264,7 @@ Bankadan, SMS'ten ya da bildirimden okunan bir para hareketi.
 | `kategori` | hayır | `market`, `kira`, `ulasim`... serbest, en çok 40 karakter. |
 | `cesit` | hayır | `fis`: fotoğrafı çekilen fişten okundu, bankadan değil (Fovea). |
 | `odeme` | hayır | Yalnız fişte: `nakit` ya da `kart`. |
+| `resim` | hayır | `not`taki gibi küçük JPEG. |
 | `hesap` | hayır | Hesabın kullanıcı verdiği kısa adı (`"Ziraat vadesiz"`). **Hesap ya da kart numarası yazılmaz** (S4). |
 
 Memento toplamları Parity ile aynı kuralla yapar: `kategori: "ic-transfer"` (kendi hesapları arası) gelire de gidere de girmez. Artı tutarlı kayıt `maas`, `gelir`, `transfer`, `nakit` ya da kategorisizse gelirdir; `diger`de yalnız açıklamasında "iade" geçiyorsa, öbür kategorilerde her zaman iadedir ve o kategorinin giderinden düşülür. Elle yazılmış aynı tutarlı, en çok bir gün aralı kayıt varsa Memento ikisinin aynı hareket olup olmadığını sorar. Başka uygulamadan gelen harcama da elle yazılmış sayılır; nakit olmayan fişin tek bir banka eşi varsa sorulmadan eşlenir ve toplama bir kez girer.

@@ -4777,7 +4777,7 @@
         hub: 'finans', folder: 'cashflow', title, note: [cat, mvText(v.hesap, 60)].filter(Boolean).join(' · '),
         tag: cat ? '#' + cat.toLocaleLowerCase('tr-TR').replace(/\s+/g, '-') : (amt < 0 ? '#gider' : '#gelir'),
         moneyCat: cat.toLocaleLowerCase('tr-TR').replace(/\s+/g, '-') || (amt < 0 ? 'gider' : 'gelir'),
-        amount: cur === 'TRY' ? amt : null, ...(v.cesit === 'fis' ? { receipt: v.odeme === 'nakit' ? 'nakit' : 'kart' } : {}), level: c.level, source: c.name
+        amount: cur === 'TRY' ? amt : null, ...(v.cesit === 'fis' ? { receipt: v.odeme === 'nakit' ? 'nakit' : 'kart' } : {}), ...mvPhoto(v.resim), level: c.level, source: c.name
       });
     } },
     'not': { level: null, remove: mvRemoveMealAndNote, put(v, key, c, rec) {
@@ -4790,8 +4790,6 @@
       const r = folder ? { hub: hub.id, folder: folder.id } : old || classifyInput(text);
       const done = v.tamamlandi === true ? { done: true, doneAt: mvTime(rec.zaman) ?? Date.now() } : {};
       const res = mvPutItem(key, mvTime(rec.zaman) ?? Date.now(), { hub: r.hub, folder: r.folder, title: text, tag: r.tag || '', status: r.status || '', timeSlot: r.timeSlot || '', amount: r.amount ?? null, cooldownUntil: r.cooldownUntil || null, ...done, ...mvPhoto(v.resim), level: c.level, source: c.name });
-      const it = v.resim && state.items.find(i => i.mv === key);
-      if (it?.image) storeImage(it.id, it.image);
       return wasMeal ? 'guncel' : res;
     } }
   };
@@ -4838,6 +4836,8 @@
       const r = type.put(rec.veri, key, { name, level }, rec);
       if (!r) return skip('geçersiz veri');
       delete state.mvSilinen[key];
+      const it = rec.veri.resim && state.items.find(i => i.mv === key);
+      if (it?.image) storeImage(it.id, it.image);
       res[r]++;
     });
     const n = res.yeni + res.guncel + res.silinen;

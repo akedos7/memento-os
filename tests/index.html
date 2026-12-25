@@ -735,13 +735,13 @@ function run(w) {
     const p = w.eval('moneyTwins()');
     return (p.length === 1 && p[0].bank.amount === -250) || p;
   }));
-  const fis = (kimlik, tutar, odeme) => ({ ...hrk(kimlik, tutar, 'market', 'Migros'), gizlilik: 'S3', veri: { ...hrk(kimlik, tutar, 'market', 'Migros').veri, cesit: 'fis', odeme } });
+  const fis = (kimlik, tutar, odeme) => ({ ...hrk(kimlik, tutar, 'market', 'Migros'), gizlilik: 'S3', veri: { ...hrk(kimlik, tutar, 'market', 'Migros').veri, cesit: 'fis', odeme, resim: '/9j/4AAQSkZJRg==' } });
   check('Para: okunan fiş ile Parity\'nin aynı ödemesi, hangisi önce gelirse gelsin bir kez sayılır', () => [[0, 1], [1, 0]].map(sira => withState('{ items: [] }', () => {
     const z = [zarf('goz-telefon', [fis('fis-1', -256.4, 'kart')]), zarf('finans', [hrk('k', -256.4, 'market')])];
     sira.forEach(k => mvq(z[k]));
     const t = para(), soru = w.eval('moneyTwins().length');
     w.splitTwin(w.eval("state.items.find(i => i.receipt).id")); mvq(z[0]);
-    return t.expense === 256.4 && soru === 0 && para().expense === 512.8;
+    return t.expense === 256.4 && soru === 0 && w.eval("state.items.find(i => i.receipt).image").startsWith('data:image/jpeg') && para().expense === 512.8;
   })).every(x => x === true));
   check('Para: nakit fiş ve iki adaylı fiş kendiliğinden eşlenmez, sorulur; tek başına fiş gider sayılır', () => withState('{ items: [] }', () => {
     mvq(zarf('goz-telefon', [fis('n', -50, 'nakit'), fis('t', -80, 'kart'), fis('y', -30, 'kart')]));
