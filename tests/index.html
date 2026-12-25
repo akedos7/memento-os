@@ -900,6 +900,8 @@ function run(w) {
     const s = w.benStyle([...w.waMine(WA, 'Ali Can').mesajlar, 'iban TR12 0001 2345 6789 0123 4567 89']);
     return (s.n === 2 && s.emoji['😂'] === 1 && !/gizli|TR12/.test(J(s))) || s; });
   check('ben: Kulak kaydında başkasının satırı alınmaz', () => J(w.eval('benOwnLines')('09:05 Nasılsın\n09:06 Ayşe: İyiyim\n09:07 Hadi, çıkalım')) === J(['Nasılsın', 'Hadi, çıkalım']));
+  check('ben: Doppler\'in duygu tahmini tarza karışmaz, Claude metninde ayraçla durur', () => withBen({ items: Array.from({ length: 4 }, (_, n) => ({ id: at(n + 1), hub: 'hafiza', folder: 'zettel', title: Array(5).fill('09:05 Kulaklık pahalı kanka [goygoy gibi]').join('\n'), mv: 'kulak/soz-' + n })) }, () => {
+    const p = w.benPackage('kulaklık alayım mı').text; return (p.includes('Kulaklık pahalı kanka (goygoy gibi)') && !J(w.eval('benStyle')(w.eval('benOwnLines')('09:05 Kulaklık pahalı kanka [goygoy gibi]').map(l => l.replace(w.eval('BEN_FELT'), '')))).includes('goygoy') && !J(w.benStyleAll()).includes('goygoy')) || [p, w.benStyleAll()]; }));
   check('ben: Claude metnine başkasının sözü ve S4 girmez', () => withBen({ items: [{ id: at(1), hub: 'hafiza', folder: 'zettel', title: '09:05 Kulaklık pahalı\n09:06 Ayşe: kulaklık alma', mv: 'kulak/soz-1' }, { id: at(2), hub: 'talamus', folder: 'decision', title: 'kulaklık parolası', level: 'S4' }] }, () => {
     const p = w.benPackage('kulaklık alayım mı').text; return (p.includes('Kulaklık pahalı') && !p.includes('Ayşe') && !p.includes('parolası')) || p; }));
   check('ben: pişman olunan benzer karar cevapta çıkar', () => withBen({ items: [{ id: at(90), hub: 'talamus', folder: 'decision', title: 'Kulaklık aldım', karar: { neden: 'indirimdeydi' }, sonuc: { p: -1, not: 'hiç takmadım' } }] }, () => {
