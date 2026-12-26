@@ -928,6 +928,20 @@ function run(w) {
     const s = w.benStyle([...w.waMine(WA, 'Ali Can').mesajlar, 'iban TR12 0001 2345 6789 0123 4567 89']);
     return (s.n === 2 && s.emoji['😂'] === 1 && !/gizli|TR12/.test(J(s))) || s; });
   check('ben: Kulak kaydında başkasının satırı alınmaz', () => J(w.eval('benOwnLines')('09:05 Nasılsın\n09:06 Ayşe: İyiyim\n09:07 Hadi, çıkalım')) === J(['Nasılsın', 'Hadi, çıkalım']));
+  check('ben: satırları birleşmiş eski Kulak kaydı da saatten bölünür', () => J(w.eval('benOwnLines')('09:05 Nasılsın 09:06 Ayşe: İyiyim 09:07 Hadi')) === J(['Nasılsın', 'Hadi']));
+  const SOZ = (kimlik, saat, metin, ayrinti) => ({ v: 1, tur: 'memento-veri', kaynak: { uygulama: 'kulak', ad: 'Doppler' }, kayitlar: [{ tur: 'not', kimlik, gizlilik: 'S3', zaman: new Date(saat).toISOString(), veri: { metin, ayrinti, alan: 'hafiza', klasor: 'zettel' } }] });
+  const AKIS = { id: night - 9e6, hub: 'hafiza', folder: 'zettel', title: 'Ekran akışı, bugün: 14.00-14.30 Chrome; 17.30-20.00 FL Studio, arkada Chrome; 20.00-20.10 Spotify.', mv: 'goz/akis-' + today };
+  check('Doppler: konuşma satırlarıyla nota girer, günün sorusu ve Claude metni bağlamı taşır', () => withBen({ items: [{ ...AKIS }] }, () => {
+    w.takeProtocolPayload(SOZ('soz-1', at(0, 14), 'Konuşma, 14.00-15.15 (1 sa 15 dk), Ahmet ile: kulaklık, fiyat', 'Yaklaşımım\n14:12 Bence ikinci el kulaklık alalım\nBölüm 1, 14.00-14.30, kulaklık\n14:13 Ahmet: garanti önemli'), { quiet: true });
+    const i = w.eval("state.items.find(i => i.mv === 'kulak/soz-1')"), q = w.benToday(night), p = w.benPackage('kulaklık alayım mı').text;
+    return (i.note.split('\n').length === 4 && q.tur === 'konusma' && q.metin.includes('Ahmet ile 1 sa 15 dk konuştun: kulaklık, fiyat.') && p.includes('Bence ikinci el kulaklık alalım') && !p.includes('garanti önemli') && p.includes('aynı sırada ekranda: Chrome (30 dk)')) || [i, q, p]; }));
+  check('Doppler: saatlerce tekrar FL Studio ile eşlenir, dizeler tarza girmez', () => withBen({ items: [{ ...AKIS }] }, () => {
+    w.takeProtocolPayload(SOZ('soz-2', at(0, 17), 'Kayıt ya da prova, 17.00-20.05 (3 sa 5 dk): aynı sözler tekrar tekrar', 'En çok tekrarlanan\n“Gecenin köründe yazdım” (yaklaşık 40 kez)'), { quiet: true });
+    const i = w.eval("state.items.find(i => i.mv === 'kulak/soz-2')"), q = w.benToday(night), h = w.benBesideHTML(i);
+    return (q.tur === 'prova' && q.metin.includes('3 sa 5 dk boyunca aynı sözleri tekrarladın, ekranda FL Studio açıktı') && h.includes('FL Studio (2 sa 30 dk)') && !h.includes('Spotify') && w.benStyleAll() === null) || [q, h]; }));
+  check('Doppler: gece yarısını aşan kayıt iki günün akışıyla eşlenir', () => withBen({ items: [{ ...AKIS, title: 'Ekran akışı: 23.00-24.00 FL Studio.', mv: 'goz/akis-' + w.localISO(new Date(at(2))) }, { ...AKIS, id: 7, title: 'Ekran akışı: 00.00-01.00 FL Studio.', mv: 'goz/akis-' + w.localISO(new Date(at(1))) }] }, () => {
+    const t = w.benTalk({ id: at(2, 23), mv: 'kulak/soz-3', title: 'Kayıt ya da prova, 23.00-01.00 (2 sa), tanımadığım biriyle: aynı sözler tekrar tekrar' });
+    return (J(w.benBeside(t)) === J([{ ad: 'FL Studio', dk: 120 }]) && t.kim === '') || [t, w.benBeside(t)]; }));
   check('ben: Doppler\'in duygu tahmini tarza karışmaz, Claude metninde ayraçla durur', () => withBen({ items: Array.from({ length: 4 }, (_, n) => ({ id: at(n + 1), hub: 'hafiza', folder: 'zettel', title: Array(5).fill('09:05 Kulaklık pahalı kanka [goygoy gibi]').join('\n'), mv: 'kulak/soz-' + n })) }, () => {
     const p = w.benPackage('kulaklık alayım mı').text; return (p.includes('Kulaklık pahalı kanka (goygoy gibi)') && !J(w.eval('benStyle')(w.eval('benOwnLines')('09:05 Kulaklık pahalı kanka [goygoy gibi]').map(l => l.replace(w.eval('BEN_FELT'), '')))).includes('goygoy') && !J(w.benStyleAll()).includes('goygoy')) || [p, w.benStyleAll()]; }));
   check('ben: Claude metnine başkasının sözü ve S4 girmez', () => withBen({ items: [{ id: at(1), hub: 'hafiza', folder: 'zettel', title: '09:05 Kulaklık pahalı\n09:06 Ayşe: kulaklık alma', mv: 'kulak/soz-1' }, { id: at(2), hub: 'talamus', folder: 'decision', title: 'kulaklık parolası', level: 'S4' }] }, () => {

@@ -3294,7 +3294,7 @@
                     ${esc(it.title)}
                     ${it.amount !== null && it.amount !== undefined ? `<span style="color:${it.amount >= 0 ? '#68b884' : '#cf6b6b'}; margin-left:6px;">${it.amount > 0 ? '+' : ''}${fmtAmount(it.amount)} ₺</span>` : ''}
                   </div>
-                  ${it.note ? `<div class="item-n">${esc(it.note)}</div>` : ''}
+                  ${it.note ? `<div class="item-n">${esc(it.note)}</div>` : ''}${benBesideHTML(it)}
                   ${twinOf(it) ? `<div style="font-size:11px; color:var(--muted); margin-top:4px;">Parity'deki "${esc(twinOf(it).title)}" ile aynı, toplama girmez. <button class="btn btn-xs" onclick="splitTwin(${it.id})">Ayır</button></div>` : ''}
                   ${it.image ? `<img src="${esc(it.image)}" class="item-img" alt="" />` : ''}
                   ${(it.progress !== null && it.progress !== undefined) ? `
@@ -4789,7 +4789,7 @@
       const old = folder ? null : state.items.find(i => i.mv === key);
       const r = folder ? { hub: hub.id, folder: folder.id } : old || classifyInput(text);
       const done = v.tamamlandi === true ? { done: true, doneAt: mvTime(rec.zaman) ?? Date.now() } : {};
-      const res = mvPutItem(key, mvTime(rec.zaman) ?? Date.now(), { hub: r.hub, folder: r.folder, title: text, tag: r.tag || '', status: r.status || '', timeSlot: r.timeSlot || '', amount: r.amount ?? null, cooldownUntil: r.cooldownUntil || null, ...done, ...mvPhoto(v.resim), level: c.level, source: c.name });
+      const res = mvPutItem(key, mvTime(rec.zaman) ?? Date.now(), { hub: r.hub, folder: r.folder, title: text, ...(typeof v.ayrinti === 'string' ? { note: mvLines(v.ayrinti, 5000) } : {}), tag: r.tag || '', status: r.status || '', timeSlot: r.timeSlot || '', amount: r.amount ?? null, cooldownUntil: r.cooldownUntil || null, ...done, ...mvPhoto(v.resim), level: c.level, source: c.name });
       return wasMeal ? 'guncel' : res;
     } }
   };

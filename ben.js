@@ -53,7 +53,39 @@ const benScreenTop = i => benLongest(`${i.title}\n${i.note || ''}`.replace(/^Ekr
 const benIsHeard = i => /^kulak\/soz-/.test(i.mv || '');
 /* Satır sonundaki "[goygoy gibi]" Doppler'in duygu tahminidir, onun sözü değildir. */
 const BEN_FELT = / \[((?:sinirli|goygoy|nükteli)(?: gibi)?)\]$/;
-const benOwnLines = text => String(text).split('\n').map(l => l.match(/^\d\d:\d\d (.*)$/)?.[1]).filter(l => l && !l.includes(': '));
+/* Doppler'in ilk saatlik kayıtlarında satır sonları alınırken boşluğa dönmüştü; onlar saatten bölünür. */
+const benOwnLines = text => String(text).split(/\n| (?=\d\d:\d\d )/).map(l => l.match(/^\d\d:\d\d (.*)$/)?.[1]).filter(l => l && !l.includes(': '));
+/* Doppler'in konuşma kaydı: "Konuşma, 14.05-15.20 (1 sa 15 dk), Ahmet ile: kulaklık, fiyat". Aynı sözlerin saatlerce tekrarı "Kayıt ya da prova" diye gelir. */
+function benTalk(i) {
+  const m = benIsHeard(i) && i.title.match(/^(Konuşma|Kayıt ya da prova), (\d\d)\.(\d\d)-(\d\d)\.(\d\d) \([^)]*\)(?:, ([^:]*))?(?:: (.*))?$/);
+  if (!m) return null;
+  const at = (h, d) => { const t = new Date(i.id); t.setHours(+h, +d, 0, 0); return t.getTime(); };
+  const bas = at(m[2], m[3]); let son = at(m[4], m[5]);
+  if (son < bas) son += 864e5;
+  return { prova: m[1] !== 'Konuşma', bas, son, kim: (m[6] || '').replace(/^tanımadığım biriyle$/, '').replace(/ ile$/, ''), konu: m[1] === 'Konuşma' ? m[7] || '' : '' };
+}
+/* O aralıkta ekranda ne vardı: Göz'ün akış kaydıyla ("22.10-23.00 FL Studio, arkada Spotify; ...") saatten eşlenir. En çok üç program, dakikasıyla. */
+function benBeside(t) {
+  const sum = {};
+  state.items.forEach(i => {
+    const g = (i.mv || '').match(/^goz(?:-telefon)?\/akis-(\d{4}-\d\d-\d\d)$/);
+    if (!g || !benOpen(i)) return;
+    const day = isoToDate(g[1]).setHours(0, 0, 0, 0);
+    if (day > t.son || day + 864e5 < t.bas) return;
+    for (const m of i.title.replace(/^[^:]*: /, '').replace(/\.$/, '').matchAll(/(\d\d)\.(\d\d)-(\d\d)\.(\d\d) ([^;]+)/g)) {
+      const a = day + (+m[1] * 60 + +m[2]) * 6e4, b = day + (+m[3] * 60 + +m[4]) * 6e4;
+      const dk = (Math.min(b, t.son) - Math.max(a, t.bas)) / 6e4;
+      if (dk > 0) m[5].split(', arkada ')[0].split(' ve ').forEach(ad => { sum[ad] = (sum[ad] || 0) + dk; });
+    }
+  });
+  const enAz = Math.max(3, (t.son - t.bas) / 6e4 * 0.2);
+  return Object.entries(sum).filter(([, dk]) => dk >= enAz).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([ad, dk]) => ({ ad, dk: Math.round(dk) }));
+}
+const benBesideText = t => benBeside(t).map(x => `${x.ad} (${benMin(x.dk)})`).join(', ');
+function benBesideHTML(i) {
+  const t = benTalk(i), s = t && benBesideText(t);
+  return s ? `<div class="item-n">Aynı sırada ekranda: ${esc(s)}</div>` : '';
+}
 function benSpends(now = Date.now(), days = 60) {
   return state.items.filter(i => i.amount < 0 && i.id >= now - days * 864e5 && i.id <= now && isMoney(i) && benOpen(i));
 }
@@ -68,6 +100,11 @@ function benCandidates(now = Date.now()) {
     const top = benScreenTop(i);
     if (top && top.min >= 45) add('ekran', 60 + Math.min(12, top.min / 20), i.id);
   });
+  /* Uzun konuşmada ne düşündüğünü, kayıtta ne yaptığını en iyi kendisi söyler. Günün en uzunu sorulur. */
+  const talks = day.map(i => ({ i, t: benTalk(i) })).filter(x => x.t && x.t.son - x.t.bas >= 10 * 6e4).sort((a, b) => (b.t.son - b.t.bas) - (a.t.son - a.t.bas));
+  const long = talks.find(x => !x.t.prova && x.t.konu), rec = talks.find(x => x.t.prova);
+  if (long) add('konusma', 63, long.i.id);
+  if (rec) add('prova', 62, rec.i.id);
   const spends = benSpends(now), usual = benMedian(spends.map(i => -i.amount));
   const big = day.filter(i => spends.includes(i) && !hasWord(`${i.title} ${catOf(i)}`, BEN_BILLS)).sort((a, b) => a.amount - b.amount)[0];
   if (big && spends.length >= 5 && -big.amount >= usual * 2) add('harcama', 65, big.id);
@@ -99,6 +136,13 @@ function benQuestionText(iso, s) {
   if (s.tur === 'aldi-sonuc') return `${benAgo(it.doneAt)} beklettikten sonra ${t} için "aldım" demiştin. İyi ki mi, pişman mısın?`;
   if (s.tur === 'fren') return it.brakeResult === 'vazgecti' ? `Bugün ${t} isteğinden vazgeçtin. Seni ne vazgeçirdi?` : `Bugün ${t} için bekledin ve yine de yaptın. Seni ne ikna etti?`;
   if (s.tur === 'karar') return `Bugün karar olarak yazdın: ${t}. Neden öyle düşünüyorsun?`;
+  if (s.tur === 'konusma' || s.tur === 'prova') {
+    const t = benTalk(it);
+    if (!t) return '';
+    const sure = benMin(Math.round((t.son - t.bas) / 6e4)), ek = benBeside(t)[0];
+    return t.prova ? `Bugün ${sure} boyunca aynı sözleri tekrarladın${ek ? `, ekranda ${ek.ad} açıktı` : ''}. Ne üstünde çalışıyordun, içine sindi mi?`
+      : `Bugün ${t.kim ? `${benCut(t.kim, 40)} ile ` : ''}${sure} konuştun: ${benCut(t.konu, 80)}. Sen ne düşünüyordun, nereye vardınız?`;
+  }
   if (s.tur === 'ekran') { const top = benScreenTop(it); return top ? `Bugün ${benMin(top.min)} "${benCut(top.ad, 50)}" açıktı. Ne arıyordun, buldun mu?` : ''; }
   if (s.tur === 'harcama') return `Bugün ${t} için ${fmtAmount(-it.amount)} ₺ harcadın, her zamankinden çok. Neden buna değdi?`;
   if (s.tur === 'duygu') return `Bugün ${t} yazdın. Sana bunu hissettiren neydi?`;
@@ -357,7 +401,7 @@ function benStyle(list) {
 function benStyleAll() {
   const src = Object.values(benData().tarz), ans = state.items.filter(i => i.soru && benOpen(i)).map(i => i.title);
   if (ans.length >= 5) src.push(benStyle(ans));
-  const heard = state.items.filter(i => benIsHeard(i) && benOpen(i)).flatMap(i => benOwnLines(`${i.title}\n${i.note || ''}`).map(l => l.replace(BEN_FELT, '')));
+  const heard = state.items.filter(i => benIsHeard(i) && benOpen(i) && !benTalk(i)?.prova).flatMap(i => benOwnLines(`${i.title}\n${i.note || ''}`).map(l => l.replace(BEN_FELT, '')));
   if (heard.length >= 20) { const { soz, kalip, bas } = benStyle(heard); if (src.length) src.push({ soz, kalip, bas }); }
   if (!src.length) return null;
   const out = benStyle([]);
@@ -598,7 +642,9 @@ function benRecall(q, limit = 20) {
 function benEvidenceText(x) {
   if (x.tur === 'gecmis') { const e = benData().gecmis[x.k]; return `${e.g}: ${benPastText(e)}`; }
   const i = benById(x.id), k = i.karar, heard = benIsHeard(i);
-  const l = [`${localISO(new Date(i.id))}: ${heard ? `söylediklerim: ${benCut(benOwnLines(`${i.title}\n${i.note || ''}`).map(l => l.replace(BEN_FELT, ' ($1)')).join(' / '), 500)}` : benCut(i.title, 300)}`];
+  const t = benTalk(i), yan = t && benBesideText(t);
+  const l = [`${localISO(new Date(i.id))}: ${heard ? `${t ? `${benCut(i.title, 200)}. ` : ''}${t?.prova ? '' : 'söylediklerim: '}${benCut(benOwnLines(`${i.title}\n${i.note || ''}`).map(l => l.replace(BEN_FELT, ' ($1)')).join(' / '), t ? 900 : 500)}` : benCut(i.title, 300)}`];
+  if (yan) l.push(`aynı sırada ekranda: ${yan}`);
   if (i.amount) l.push(`${fmtAmount(i.amount)} ₺`);
   if (k?.secim) l.push(`seçtiğim: ${benCut(k.secim, 200)}`);
   if (k?.diger) l.push(`öbür seçenek: ${benCut(k.diger, 200)}`);
