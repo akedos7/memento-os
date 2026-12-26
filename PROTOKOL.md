@@ -277,10 +277,13 @@ Serbest metin, kullanıcının Memento'ya yazdığı gibi.
 
 | Alan | Zorunlu | Anlamı |
 |---|---|---|
-| `metin` | evet | En çok 1000 karakter. |
+| `metin` | evet | En çok 1000 karakter; satır sonları boşluğa döner. |
+| `ayrinti` | hayır | Başlığın altında duran uzun metin, en çok 5000 karakter; satır sonları korunur. |
 | `alan`, `klasor` | hayır | Memento'daki hedef (`finans` / `cashflow` gibi). İkisi de geçerliyse oraya gider; yoksa Memento'nun sınıflandırıcısı karar verir. |
 | `resim` | hayır | Notla saklanacak küçük JPEG, dolgulu base64 (base64url değil), en çok 400000 karakter. 2 MB'lık zarf sınırına sığması gönderenin işidir. |
 | `tamamlandi` | hayır | `true` ise yapılmış olarak yazılır (Felid'in "kum temizlendi" kaydı gibi). |
+
+Doppler her konuşmayı bir `not` olarak yollar (`hafiza` / `zettel`, kimlik `soz-<başladığı an>`). `metin` konuşmanın ne zaman, kiminle ve ne üstüne olduğunu, `ayrinti` ana hatlarını söyler. `ayrinti`da saatle başlayan satır (`14:07 ...`) söylenmiş sözdür; başkasınınkinde saatten sonra `Ad: ` gelir, öteki satırlar saatle başlamaz.
 
 Felid (`envanter` / `home`) ve Pulsar (`finans` / `market`, günde bir özet) bu türü kullanır.
 
